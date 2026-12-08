@@ -120,6 +120,11 @@ const keyboardMode = () => {
     connection:demoMode ? 'DEMO' : $('connection-state').textContent
   };
   if(resolved.scope==='separator'){status.mode='RESIZE';status.position='Arrows resize · Shift: 40px · Home/End bounds';status.pane=document.activeElement.getAttribute('aria-label');}
+  if(resolved.scope==='attention'){
+    const attention=typeof workActivity!=='undefined'?workActivity.attention:null;
+    status.mode='ATTENTION';status.pane='attention';
+    status.position='Row '+(attention?.items.length?attention.index+1:0)+'/'+(attention?.items.length??0)+' · '+(ActivityState.lenses[attention?.lens]??'Attention locations');
+  }
   if(typeof navigationStatus==='function'&&['chat','navigator','picker','pickerBrowse'].includes(resolved.scope))Object.assign(status,navigationStatus(status));
   if (['dialog','text','chatControl','editorPrompt'].includes(resolved.scope)) status.position = resolved.scope === 'editorPrompt' ? 'Vim search / Ex input' : resolved.scope === 'chatControl' ? 'Native chat action' : 'Native form controls';
   $('mode').textContent = status.mode;
