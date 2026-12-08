@@ -235,7 +235,13 @@ async function commitPicker() {
   }
 }
 
-$('find').onclick = () => showPicker('centralSearch');
+let findOrigin=null;
+$('find').addEventListener('pointerdown',()=>{findOrigin=document.activeElement;});
+$('find').onclick = () => {
+  if(findOrigin?.isConnected)findOrigin.focus({preventScroll:true});
+  findOrigin=null;
+  showPicker('centralSearch');
+};
 $('close-picker').onclick = () => picker.close();
 picker.onclose = () => {
   if (picker.open) return;

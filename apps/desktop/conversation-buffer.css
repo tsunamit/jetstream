@@ -42,4 +42,10 @@
   white-space: normal;
   color: var(--hl-warn, #e2c078);
   font: inherit;
+  width: 100%;
+  text-align: left;
+  padding: 3px var(--content-gutter,14px);
+  background: var(--hl-normal-nc,#191e24);
+  border: 0;
+  border-top: 1px solid var(--hl-border,#353e48);
 }

@@ -116,7 +116,8 @@ const health=document.createElement('span');health.id='stream-health';health.cla
 const crew=document.createElement('span');crew.id='crew-health';crew.className='muted';
 const output=document.createElement('button');output.id='new-output';output.type='button';output.textContent='New output ↓';output.hidden=true;
 output.onclick=()=>{if(window.ConversationBuffer)window.ConversationBuffer.follow();else {transcript.scrollTop=transcript.scrollHeight;output.hidden=true;}};
-$('thread-code').after(health,crew,output);
+$('thread-code').after(health,crew);
+$('conversation').append(output);
 transcript.addEventListener('scroll',()=>{if(!window.ConversationBuffer&&transcript.scrollHeight-transcript.scrollTop-transcript.clientHeight<40)output.hidden=true;},{passive:true});
 client.onStream(batch=>{
   if (batch.context && batch.context!==providerInfo?.scope || batch.token!==liveStream.token || batch.id!==liveStream.id || document.hidden || changingConnection) return;

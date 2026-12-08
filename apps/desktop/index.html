@@ -7,6 +7,9 @@
   <title>Jetstream</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="activity.css">
+  <link rel="stylesheet" href="attention-list.css">
+  <link rel="stylesheet" href="conversation-buffer.css">
+  <link rel="stylesheet" href="command-discovery.css">
   <link rel="stylesheet" href="workspace-theme.css">
   <script defer src="reference-targets.js"></script>
   <script defer src="rich.bundle.js"></script>
@@ -23,6 +26,7 @@
   <script defer src="stream-state.js"></script>
   <script defer src="unread-state.js"></script>
   <script defer src="activity-state.js"></script>
+  <script defer src="attention-list.js"></script>
   <script defer src="navigation.js"></script>
   <script defer src="reload-view.js"></script>
   <script defer src="renderer.js"></script>
@@ -37,6 +41,7 @@
   <script defer src="layout-view.js"></script>
   <script defer src="navigation-frames.js"></script>
   <script defer src="keyboard.js"></script>
+  <script defer src="command-discovery.js"></script>
   <script defer src="local-find-view.js"></script>
   <script defer src="activity-view.js"></script>
   <script defer src="stream-view.js"></script>
@@ -80,6 +85,7 @@
         <span id="message-health" role="status"></span>
       </div>
     </section>
+      <div id="attention-host"></div>
       <div id="reply-resize" class="split-handle" role="separator" tabindex="0" aria-label="Reply height" aria-orientation="horizontal" aria-controls="composer" title="Drag to resize reply · Up/Down · Home/End · double-click to reset"></div>
       <form id="composer" aria-labelledby="composer-title" tabindex="-1">
         <div class="workspace-winbar" id="reply-winbar"><span id="composer-title">Reply</span><span id="reply-buffer-state"></span><span id="reply-buffer-mode"></span></div>

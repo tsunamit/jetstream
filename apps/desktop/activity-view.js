@@ -5,7 +5,7 @@ const workActivity={
     if(workTree.state.updated>this.updated){this.data=workTree.state.data;this.updated=workTree.state.updated;}
     else if(!this.updated)this.data=catalog||this.data;
   },
-  async openSplit(lens='needs',host){
+  async openSplit(lens='needs',host=$('attention-host')??undefined){
     if(changingConnection||document.querySelector('dialog[open]'))return;
     clearKeySequence();
     if(!globalThis.AttentionList){

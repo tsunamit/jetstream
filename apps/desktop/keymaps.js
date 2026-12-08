@@ -206,7 +206,21 @@
   function continuations(bindings, sequence) {
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
-  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, composerBinding, continuations};
+  function continuationGroups(bindings, sequence) {
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFollow:'Conversation',toggleToolActivity:'View'};
+    const groups=new Map();
+    for(const binding of continuations(bindings,sequence)){
+      const key=binding.keys[sequence.length];
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(binding);
+    }
+    return [...groups].map(([key,items])=>{
+      const leaf=items.find(item=>item.keys.length===sequence.length+1);
+      const labels=[...new Set(items.map(item=>item.scope==='windows'?'Windows':names[item.id]??actions[item.id][0]))];
+      return {key,label:leaf?actions[leaf.id][0]:'+ '+(labels.length===1?labels[0]:'Commands'),count:items.length};
+    });
+  }
+  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, composerBinding, continuations, continuationGroups};
   if (typeof module !== 'undefined') module.exports = api;
   else root.Keymaps = api;
 })(globalThis);

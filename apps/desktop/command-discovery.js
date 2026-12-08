@@ -39,10 +39,10 @@
       const heading=document.createElement('strong');
       heading.textContent=snapshot.map(displayKey).join(' ')+' · '+scope+' · Esc cancel';
       panel.append(heading);
-      for(const binding of bindings) {
+      for(const group of Keymaps.continuationGroups(bindings,snapshot)) {
         const row=document.createElement('div'),key=document.createElement('kbd'),label=document.createElement('span');
-        key.textContent=binding.keys.slice(snapshot.length).map(displayKey).join(' ');
-        label.textContent=Keymaps.actions[binding.id][0];
+        key.textContent=displayKey(group.key);
+        label.textContent=group.label;
         row.append(key,label);panel.append(row);
       }
       panel.hidden=false;

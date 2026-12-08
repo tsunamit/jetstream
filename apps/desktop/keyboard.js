@@ -53,12 +53,18 @@ for(const [id,[surface,action]] of Object.entries(navigationActions))keyHandlers
 keyHandlers.pickerBrowseMode=browsePicker;
 function focusWindow(target) {
   if(target==='navigator' && $('navigator').hidden) toggleSidebar(true,false);
-  if (target === pane && effectiveScope().scope !== 'chatControl') return;
+  const receiving=target==='composer'?composer.focused():target==='conversation'?document.activeElement===$('conversation'):Boolean(document.activeElement.closest('#navigator'));
+  if (target === pane && receiving) return;
   if (target === 'composer') { if (!draft.disabled) composer.view.focus(); }
   else if (target === 'navigator') (navigatorRows().find(row=>row.dataset.id===thread?.id) ?? navigatorRows()[0] ?? $('navigator')).focus();
   else $(target).focus();
 }
 function moveWindow(direction) {
+  if(effectiveScope().scope==='attention'){
+    if(matchMedia('(max-height:550px)').matches)workActivity.attention?.close(false);
+    focusWindow({h:'navigator',j:'composer',k:'conversation',l:'conversation'}[direction]);
+    return;
+  }
   const destinations={navigator:{l:'conversation'},conversation:{h:'navigator',j:'composer'},composer:{h:'navigator',k:'conversation'}};
   focusWindow(destinations[pane]?.[direction] ?? pane);
 }

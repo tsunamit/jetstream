@@ -59,6 +59,11 @@ button { background: transparent; }
 #navigator { padding: 0 12px 14px; background: var(--hl-normal-nc); }
 .workspace-winbar { background: var(--hl-winbar-nc); color: var(--hl-comment); border-bottom: 1px solid var(--hl-border); min-height: 29px; padding: 4px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .workspace-active>.workspace-winbar { background: var(--hl-winbar); color: var(--hl-winbar-fg); }
+#conversation:focus,#navigator:focus,#composer:focus { outline: none; }
+#threads button:focus { background: var(--hl-cursorline); color: var(--hl-fg); box-shadow: inset 2px 0 var(--hl-select); outline: none; }
+#threads button:focus .thread-meta { color: var(--hl-comment); }
+#threads button[aria-current="true"] .thread-name::before { content: "● "; color: var(--hl-select); }
+#conversation { grid-template-rows: auto minmax(40px,1fr) auto; }
 #tree-winbar { margin: 0 -12px 14px; position: sticky; top: 0; z-index: 3; }
 #conversation .thread-head { padding: 4px var(--content-gutter,14px); max-height: none; overflow: visible; flex-wrap: nowrap; }
 #conversation .thread-head>div { display: flex; align-items: center; gap: 10px; min-width: 0; }

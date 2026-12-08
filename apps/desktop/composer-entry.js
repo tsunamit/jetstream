@@ -76,7 +76,7 @@ class Controller {
           '.cm-scroller':{fontFamily:'var(--ui-font,ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace)',minHeight:'70px',maxHeight:'180px',overflow:'auto',lineHeight:'var(--ui-line,21px)'},
           '.cm-content':{padding:'6px 0',whiteSpace:'pre-wrap'},'.cm-line':{padding:'0'},
           '.cm-placeholder':{color:'var(--hl-comment,#919ca7)'},
-          '&.cm-focused':{outline:'2px solid var(--focus,#a8c7b0)',outlineOffset:'2px'},'.cm-cursor, .cm-dropCursor':{borderLeftColor:'var(--hl-select,#a8c7b0)'},
+          '&.cm-focused':{outline:'none'},'.cm-cursor, .cm-dropCursor':{borderLeftColor:'var(--hl-select,#a8c7b0)'},
           '.cm-vimMode .cm-fat-cursor':{background:'var(--hl-select,#a8c7b0)',color:'var(--hl-select-fg,#17251d)',border:'none'},
           '&.cm-focused .cm-selectionBackground,.cm-selectionBackground':{backgroundColor:'var(--hl-visual,#675578)'},
           '.cm-panels':{backgroundColor:'var(--hl-normal-nc,#191e24)',color:'var(--hl-fg,#d5dbdf)'},'.cm-panels input':{font:'inherit'}
