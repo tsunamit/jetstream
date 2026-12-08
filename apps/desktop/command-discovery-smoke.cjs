@@ -1,0 +1,75 @@
+const {_electron}=require('./test-support.cjs');
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+(async()=>{
+  const profile=await fs.mkdtemp(path.join(os.tmpdir(),'jetstream-discovery-'));let app;
+  try {
+    app=await _electron.launch({args:['.','--demo','--no-sandbox','--user-data-dir='+profile],env:{...process.env,CAPY_API_KEY:''}});
+    const page=await app.firstWindow();page.setDefaultTimeout(10000);
+    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    await page.waitForFunction(()=>typeof keyReady!=='undefined'&&keyReady&&!navigating&&!messageBusy);
+    await page.addStyleTag({url:'file://'+path.join(__dirname,'command-discovery.css')});
+    await page.addScriptTag({url:'file://'+path.join(__dirname,'command-discovery.js')});
+    await page.evaluate(()=>{
+      globalThis.commandCatalogReads=0;
+      const activity=client.activity.bind(client);
+      client.activity=(...args)=>{commandCatalogReads++;return activity(...args);};
+    });
+    const shot=async name=>{
+      if(!process.argv[2])return;
+      await fs.mkdir(process.argv[2],{recursive:true});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const png=await app.evaluate(async({BrowserWindow})=>{
+        const window=BrowserWindow.getAllWindows()[0];
+        if(window.isVisible()||window.isFocused())throw Error('Hidden proof requires an unfocused invisible window');
+        return (await window.capturePage()).toPNG().toString('base64');
+      });
+      await fs.writeFile(path.join(process.argv[2],name+'.png'),Buffer.from(png,'base64'));
+    };
+    await page.evaluate(()=>{composer.normal();composer.setText('Unsent original draft\nsecond line');draft.setSelectionRange(3,3);composer.view.focus();});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const snapshot=()=>page.evaluate(()=>({thread:thread.id,index:historyIndex,text:draft.value,selection:composer.view.state.selection.toJSON(),mode:composer.mode(),pane,scroll:transcript.scrollTop}));
+    const original=await snapshot();
+    await page.keyboard.type(' pp');await page.locator('#picker[open]').waitFor();
+    assert.equal(await page.evaluate(()=>commandCatalogReads),0,'Command discovery never requires a provider catalog request');
+    await page.locator('#picker-search').fill('sidebar');
+    await shot('production-mock-command-picker');
+    assert.equal(await page.evaluate(()=>thread.id),original.thread);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await snapshot(),original,'Cancel restores exact draft, mode, selection, pane, thread, history and reading position');
+    assert.equal(await page.evaluate(()=>composer.focused()),true);
+    await page.evaluate(async()=>{await saveKeymaps({...Keymaps.defaults(keyMac),timeout:3000});});
+    await page.evaluate(()=>focusWindow('conversation'));
+    await page.keyboard.type(' ');
+    await page.locator('#command-prefix:not([hidden])').waitFor();
+    assert.match(await page.locator('#command-prefix').innerText(),/Commands for current window/);
+    await shot('production-mock-prefix');
+    await page.keyboard.press('Escape');assert.equal(await page.locator('#command-prefix').isVisible(),false);
+    await page.evaluate(async()=>{await saveKeymaps({...Keymaps.defaults(keyMac),leader:',',mappings:{commands:['<leader>xx'],centralSearch:['<leader>sf'],toggleSidebar:[]}});});
+    await page.keyboard.type(',s');await page.locator('#command-prefix:not([hidden])').waitFor();
+    assert.match(await page.locator('#command-prefix').innerText(),/Search captains/);
+    assert.doesNotMatch(await page.locator('#command-prefix').innerText(),/Show \/ hide sidebar/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>commandDescriptors({scope:'chat',inComposer:false}).find(item=>item.id==='chatFold').available),false,'Absent optional fold module does not advertise a working command');
+    await page.keyboard.type(',xx');await page.locator('#picker[open]').waitFor();
+    await page.locator('#picker-search').fill('sidebar');
+    assert.match(await page.locator('#preview-text').innerText(),/Unmapped/);
+    await page.evaluate(()=>{globalThis.commandRuns=0;const original=keyHandlers.toggleSidebar;keyHandlers.toggleSidebar=()=>{commandRuns++;return original();};});
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(()=>commandRuns),1,'Enter dispatches the registry handler exactly once');
+    assert.equal(await page.evaluate(()=>picker.open),false);
+    await page.evaluate(()=>focusWindow('conversation'));
+    await page.locator('#command-entry').click();await page.locator('#picker[open]').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>document.activeElement===$('conversation')),true,'Mouse entry cancels back to the originating window');
+    await page.locator('#keymaps-button').click();
+    await page.locator('#map-leader').focus();await page.keyboard.type(',s');
+    assert.equal(await page.locator('#command-prefix').isVisible(),false,'Unrelated configuration field owns literal input');
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>{composer.view.focus();composer.normal();});
+    await page.keyboard.type(':');await page.keyboard.type(',s');
+    assert.equal(await page.locator('#command-prefix').isVisible(),false,'Vim command prompt owns literal input');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(errors,[]);
+    console.log('PASS production Mock commands, delayed prefix, custom bindings/unmaps, exact cancellation, one Enter dispatch, mouse entry, unrelated fields and Vim prompts; hidden Electron');
+  } finally {await app?.close();await fs.rm(profile,{recursive:true,force:true});}
+})().catch(error=>{console.error(error);process.exitCode=1;});

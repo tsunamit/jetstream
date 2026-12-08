@@ -3,13 +3,11 @@ let keySequence = [], keyTimer, keyScope = '', keyReady = false, keyCount = '';
 let keyConfigIssue = '';
 let keyRepairConfig = null;
 const settingsDialog = $('keymaps-settings');
-const compactShell=matchMedia('(max-width:720px)');
-function compactChatActions() { $('chat-actions').open=!compactShell.matches; }
-compactShell.addEventListener('change',compactChatActions);compactChatActions();
 const keyHandlers = {
   openConfig:()=>desk.openConfig(),
   reloadConfig:()=>desk.reloadConfig().then(applyUserConfig),
   workActivity:()=>workActivity.open(),
+  attentionList:()=>workActivity.openSplit?.('needs'),
   conversationModel:()=>conversationControls.open(),
   chatReference:openCurrentReference,
   resetLayout:()=>layoutView.reset(),
@@ -25,6 +23,7 @@ const keyHandlers = {
   normal: normalDraft, send: () => $('composer').requestSubmit($('send')),
   help: () => $('help').click(), settings: () => $('keymaps-button').click(),
   centralSearch: () => showPicker('centralSearch'),
+  commands: () => showPicker('commands'),
   resultsGlobal: () => showPicker('results'),
   threads: () => showPicker('threads'), running: () => showPicker('running'),
   captains: () => showPicker('captains'),
@@ -39,7 +38,10 @@ for (const motion of ['Left','Right','Down','Up','Word','BackWord','Start','End'
   keyHandlers['draft' + motion] = () => draftMove(motion);
 }
 Object.assign(keyHandlers, {
-  chatPreviousMessage:() => chatMessage(-1), chatNextMessage:() => chatMessage(1),
+  chatPreviousMessage:() => globalThis.ConversationBuffer ? ConversationBuffer.moveMessage(-1) : chatMessage(-1),
+  chatNextMessage:() => globalThis.ConversationBuffer ? ConversationBuffer.moveMessage(1) : chatMessage(1),
+  chatFold:()=>globalThis.ConversationBuffer?.toggleFold(),
+  chatFollow:()=>globalThis.ConversationBuffer?.follow(),
   chatVisual:() => chatVisual(), chatVisualLine:() => chatVisual(true), chatYank:yankChat, chatCancel:cancelChatVisual,
   chatSearch:openChatSearch, chatNextMatch:() => findChat(1), chatPreviousMatch:() => findChat(-1), chatActivate:activateChatObject,
   draftAppend:() => insertDraft(true), draftDelete:() => editDraft('Delete'), draftDeleteLine:() => editDraft('DeleteLine'),
@@ -69,6 +71,7 @@ function clearKeySequence() {
   keySequence = [];
   keyCount = '';
   clearTimeout(keyTimer);
+  globalThis.CommandDiscovery?.hide();
   keyboardMode();
 }
 function replayEditorPrefix() {
@@ -113,6 +116,7 @@ function renderKeyHints() {
   $('chat-copy').title = 'Copy selection' + keyHint('chatYank');
   $('active-keys').textContent = ['switchPane','reply','help'].map(id => (mappingLabel(id) || 'unmapped') + ' ' + Keymaps.actions[id][0].toLowerCase()).join(' · ');
   pickerHints();
+  globalThis.CommandDiscovery?.refresh();
   $('active-shortcuts').replaceChildren(...Object.entries(Keymaps.actions).filter(([id])=>visibleAction(id,keyConfig)).flatMap(([id, [label, scope]]) => {
     const dt = document.createElement('dt'), dd = document.createElement('dd');
     dt.textContent = mappingLabel(id) || 'Unmapped'; dd.textContent = label + ' · ' + scope;
@@ -178,6 +182,7 @@ function composerAppBinding(binding) {
 function effectiveScope(target = document.activeElement) {
   const dialog = target.closest('dialog[open]') ?? document.querySelector('dialog[open]');
   if (dialog) return {scope:dialog===picker && [search,$('picker-list')].includes(target) ? target===search?'picker':'pickerBrowse' : 'dialog',dialog,inComposer:false};
+  if(target.closest('#attention-list') && !target.matches('input,textarea,select,button,a') && !target.isContentEditable)return {scope:'attention',inComposer:false};
   if(target.matches('.split-handle'))return {scope:'separator',inComposer:false};
   const inComposer = draft.contains(target);
   if (inComposer) return {scope:composer.prompt(target)?'editorPrompt':composer.mode()==='insert'?'composer':'composerNormal',inComposer:true};
@@ -186,8 +191,38 @@ function effectiveScope(target = document.activeElement) {
   return {scope:text?'text':pane==='composer'?'composerWindow':pane==='conversation'?'chat':'navigator',inComposer:false};
 }
 function runKeyAction(id,count=1) {
+  if (!actionAvailable(id)) return;
   try { Promise.resolve(keyHandlers[id](count)).catch(fail); }
   catch(error) { fail(error); }
+}
+function actionAvailable(id) {
+  if (typeof keyHandlers[id] !== 'function') return false;
+  if (id === 'attentionList' && typeof workActivity.openSplit !== 'function') return false;
+  if (['chatFold','chatFollow'].includes(id) && (!globalThis.ConversationBuffer || !thread || referenceTarget)) return false;
+  if (id === 'chatFold' && !ConversationBuffer.canFold()) return false;
+  if (['captains'].includes(id) && !capability('hierarchy').supported) return false;
+  if (['results','resultsGlobal','pins','pin','pin1','pin2','pin3','pin4'].includes(id) && !demoMode) return false;
+  if (['reply','send','windowDown'].includes(id) && draft.disabled) return false;
+  if (['markRead','markUnread','pin'].includes(id) && !thread) return false;
+  if (id === 'send' && $('send').disabled) return false;
+  return true;
+}
+function bindingInContext(binding, context) {
+  const {scope,inComposer} = context;
+  return (!inComposer || composerAppBinding(binding)) &&
+    (Keymaps.activeScopes(scope).includes(binding.scope) || inComposer && binding.id === 'send' ||
+    ['chatControl','composerWindow','separator'].includes(scope) && ['back','forward'].includes(binding.id) ||
+    scope === 'chatControl' && binding.id === 'chatReference' && (context.target ?? document.activeElement).closest('[data-reference],.image-button'));
+}
+function commandDescriptors(context = effectiveScope()) {
+  return Object.entries(Keymaps.actions).filter(([id]) => visibleAction(id,keyConfig)).map(([id,[label,scope]]) => ({
+    id,label,scope,bindings:keyBindings.filter(binding=>binding.id===id),
+    available:actionAvailable(id) && bindingInContext({id,scope,keys:[]},context),
+    dispatch:()=>runKeyAction(id)
+  }));
+}
+function prefixContinuations(sequence, context = effectiveScope()) {
+  return Keymaps.continuations(keyBindings,sequence).filter(binding => actionAvailable(binding.id) && bindingInContext(binding,context));
 }
 document.addEventListener('keydown', event => {
   if (!keyReady || event.defaultPrevented) return;
@@ -239,8 +274,7 @@ document.addEventListener('keydown', event => {
     event.preventDefault();keyCount=(keyCount+token).slice(0,3);clearTimeout(keyTimer);keyTimer=setTimeout(clearKeySequence,keyConfig.timeout);return;
   }
   const sequence = [...keySequence, token];
-  const active = Keymaps.activeScopes(scope);
-  const candidates = keyBindings.filter(b => (!inComposer || composerAppBinding(b)) && (active.includes(b.scope) || inComposer && b.id==='send' || ['chatControl','composerWindow','separator'].includes(scope)&&['back','forward'].includes(b.id) || scope==='chatControl' && (b.scope==='windows'||b.id==='chatReference'&&target.closest('[data-reference],.image-button'))) && sequence.every((key, index) => b.keys[index] === key));
+  const candidates = keyBindings.filter(b => actionAvailable(b.id) && bindingInContext(b,{scope,inComposer,target}) && sequence.every((key, index) => b.keys[index] === key));
   if (!candidates.length) { if(inComposer)replayEditorPrefix();clearKeySequence(); return; }
   event.preventDefault();
   if(inComposer) event.stopPropagation();
@@ -253,6 +287,7 @@ document.addEventListener('keydown', event => {
     keySequence = sequence;
     clearTimeout(keyTimer);
     keyTimer = setTimeout(expireKeySequence, keyConfig.timeout);
+    globalThis.CommandDiscovery?.schedule(sequence);
     keyboardMode();
   }
 }, true);
