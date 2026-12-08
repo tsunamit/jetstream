@@ -1,25 +1,25 @@
-#attention-list{--attention-line:var(--WinSeparator,var(--line,#35414a));position:fixed;inset:auto 0 0;z-index:10;height:min(360px,44vh);box-sizing:border-box;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--Normal,#171c21);color:var(--Normal-fg,var(--ink,#d3d9df));border-top:1px solid var(--attention-line);font:var(--ui-size,14px)/var(--ui-line,21px) var(--ui-font,monospace);overflow:hidden}
+#attention-list{--attention-line:var(--hl-border,var(--line,#35414a));position:fixed;inset:auto 0 0;z-index:10;height:min(360px,44vh);box-sizing:border-box;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--hl-normal,#171c21);color:var(--hl-fg,var(--ink,#d3d9df));border-top:1px solid var(--attention-line);font:var(--ui-size,14px)/var(--ui-line,21px) var(--ui-font,monospace);overflow:hidden}
 #attention-list[hidden]{display:none}
 #attention-list.attention-docked{position:relative;inset:auto;width:100%;height:100%;min-height:180px}
 body.attention-open{padding-bottom:min(360px,44vh);box-sizing:border-box}
 #attention-list *{box-sizing:border-box;font:inherit}
-#attention-list header,#attention-list footer{position:static;display:flex;align-items:center;gap:12px;padding:3px 10px;background:var(--WinBar,#242d35);min-width:0;flex-wrap:wrap}
+#attention-list header,#attention-list footer{position:static;display:flex;align-items:center;gap:12px;padding:3px 10px;background:var(--hl-normal-nc,#242d35);min-width:0;flex-wrap:wrap}
 #attention-list strong{font-weight:600}
 #attention-list nav{display:flex;gap:6px;flex:1;flex-wrap:wrap}
 #attention-list button{border:0;border-radius:0;background:transparent;color:inherit;padding:0 4px;cursor:pointer}
-#attention-list button[aria-pressed=true]{background:var(--PmenuSel,#354840)}
-#attention-list :focus-visible{outline:2px solid var(--Search,#e5c56f);outline-offset:-2px}
-.attention-health{padding:2px 10px;color:var(--Comment,var(--muted,#9ca9b4));white-space:nowrap;overflow:auto}
+#attention-list button[aria-pressed=true]{background:var(--hl-select,#354840)}
+#attention-list :focus-visible{outline:2px solid var(--hl-search,#e5c56f);outline-offset:-2px}
+.attention-health{padding:2px 10px;color:var(--hl-comment,var(--muted,#9ca9b4));white-space:nowrap;overflow:auto}
 .attention-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,2fr);min-height:0}
 #attention-board{overflow:auto;min-height:0;outline:none;overscroll-behavior:contain}
-#attention-board:focus-visible{outline:2px solid var(--Search,#e5c56f);outline-offset:-2px}
+#attention-board:focus-visible{outline:2px solid var(--hl-search,#e5c56f);outline-offset:-2px}
 .attention-row{display:grid;grid-template-columns:3ch 17ch minmax(18ch,1fr) minmax(16ch,1fr) 14ch;gap:10px;padding:2px 10px;min-width:780px;cursor:pointer;border-bottom:1px solid var(--attention-line)}
-.attention-row[aria-selected=true]{background:var(--CursorLine,#2b3943)}
-.attention-number,.attention-location,.attention-source{color:var(--Comment,var(--muted,#9ca9b4))}
-.attention-state{color:var(--DiagnosticInfo,#aec9de);white-space:nowrap}
+.attention-row[aria-selected=true]{background:var(--hl-cursorline,#2b3943)}
+.attention-number,.attention-location,.attention-source{color:var(--hl-comment,var(--muted,#9ca9b4))}
+.attention-state{color:var(--hl-info,#aec9de);white-space:nowrap}
 .attention-title,.attention-location{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .attention-preview{overflow:auto;border-left:1px solid var(--attention-line);padding:4px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
 .attention-preview p{margin:6px 0}
-.attention-preview p:last-child,.attention-preview>div{color:var(--Comment,var(--muted,#9ca9b4))}
+.attention-preview p:last-child,.attention-preview>div{color:var(--hl-comment,var(--muted,#9ca9b4))}
 .attention-empty{padding:4px 10px;margin:0}
 @media(max-width:720px){#attention-list{height:48vh;max-height:480px}body.attention-open{padding-bottom:48vh}.attention-layout{grid-template-columns:minmax(0,1fr) minmax(180px,1fr)}#attention-list header,#attention-list footer{gap:4px}}
