@@ -31,7 +31,7 @@
     markRead: ['Mark thread read (loaded tail)', 'navigation', ['<leader>mr']],
     markUnread: ['Mark thread unread', 'navigation', ['<leader>mu']],
     settings: ['Keymaps settings', 'navigation', ['<leader>,']],
-    resultsGlobal: ['Recent results (including from reply)', 'global', ['<D-S-k>']],
+    resultsGlobal: ['Quick opener (including from reply)', 'global', ['<D-S-k>']],
     threads: ['Recent threads · all projects', 'navigation', ['<leader>rt']],
     captains: ['Recent captain visits', 'navigation', ['<leader>rc']],
     running: ['Running picker', 'navigation', ['<leader>rr']],

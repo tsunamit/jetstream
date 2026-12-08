@@ -383,6 +383,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     const atBottom = oldHeight - oldScroll - transcript.clientHeight < 40;
     const entries = $('entries');
     const referenceControl=referenceFocus();
+    const readingRestore=window.ConversationBuffer?.captureUpdate({initial,target:Boolean(updateTarget&&!navigationTouched&&!cached),pendingRestore:Boolean(pendingViewRestore&&!navigationTouched)});
     entries.replaceChildren(...nodes);
     if(referenceControl&&document.activeElement===document.body)restoreReferenceFocus(referenceControl);
     messageState = state;
@@ -396,6 +397,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     else if (!state.next && !older && !cached && !stalled && !demoMode) nextDelay = 15000;
     $('message-health').textContent = cached ? 'Cached history · checking for updates…' : stalled ? 'Messages still settling or cursor unchanged. Retry to continue.' : state.next ? autoPages >= 200 ? 'Paused after 200 pages. More history remains; Refresh continues.' : 'Loading history toward latest… ' + state.pages + ' pages loaded.' : 'Loaded through the latest available page.';
     transcript.scrollTop = older ? oldScroll + transcript.scrollHeight - oldHeight : (!navigationTouched && initial || atBottom && (!navigationTouched || pane === 'conversation') && chatAnchor === null) ? transcript.scrollHeight : oldScroll;
+    readingRestore?.({older});
     const target = updateTarget && [...entries.children].find(node => node.dataset.messageId === updateTarget);
     if (target) { target.classList.add('jump-target'); if (!navigationTouched && !cached) target.scrollIntoView({block:'center'}); }
     if (pendingViewRestore) {

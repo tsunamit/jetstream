@@ -201,7 +201,7 @@ function actionAvailable(id) {
   if (['chatFold','chatFollow'].includes(id) && (!globalThis.ConversationBuffer || !thread || referenceTarget)) return false;
   if (id === 'chatFold' && !ConversationBuffer.canFold()) return false;
   if (['captains'].includes(id) && !capability('hierarchy').supported) return false;
-  if (['results','resultsGlobal','pins','pin','pin1','pin2','pin3','pin4'].includes(id) && !demoMode) return false;
+  if (['results','pins','pin','pin1','pin2','pin3','pin4'].includes(id) && !demoMode) return false;
   if (['reply','send','windowDown'].includes(id) && draft.disabled) return false;
   if (['markRead','markUnread','pin'].includes(id) && !thread) return false;
   if (id === 'send' && $('send').disabled) return false;
