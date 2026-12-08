@@ -6,7 +6,7 @@ const layoutView={
     const side=LayoutState.clamp(this.config.sidebarWidth,b.sidebarMin,b.sidebarMax),size=LayoutState.replySize(this.config.replyHeight,this.naturalHeight,main.clientHeight,b,this.drag?.key==='replyHeight'),reply=size.height;
     document.body.dataset.layout='true';document.body.dataset.centeredReading=String(this.config.centeredReading);
     main.style.setProperty('--sidebar-width',side+'px');main.style.setProperty('--reply-height',reply+'px');
-    const width=main.clientWidth-(document.body.classList.contains('sidebar-hidden')?0:side+6);
+    const width=$('conversation').clientWidth;
     main.style.setProperty('--content-gutter',LayoutState.gutter(width,this.config.centeredReading)+'px');
     main.style.setProperty('--chat-head-max',Math.max(24,main.clientHeight-reply-46)+'px');
     for(const [id,value,min,max] of [['sidebar-resize',side,b.sidebarMin,b.sidebarMax],['reply-resize',reply,size.min,b.replyMax]]){
@@ -14,6 +14,7 @@ const layoutView={
     }
     $('centered-reading').checked=this.config.centeredReading;
     composer.measure(true);restore();this.restore=captureReadingLayout(false);
+    window.WorkspaceShell?.setWindow(pane);
   },
   geometry(event){
     if(!this.ready||event.detail.id!==composer.id)return;
