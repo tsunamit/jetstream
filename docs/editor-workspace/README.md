@@ -70,6 +70,8 @@ Integrate A–D only after reviewing their diffs. Own final script/style wiring,
 
 ## Verification and delivery
 
+Implementation threads: **JETS-53** (A: shell/theme), **JETS-54** (B: commands/discovery), **JETS-55** (C: conversation buffers), **JETS-56** (D: attention/activity). **JETS-52** owns design and integration. Each implementation thread reports its scoped PR and interface requirements back to JETS-52; the final combined PR targets `main`. The design PR is `tsunamit/jetstream#1`; implementation PRs initially target its `capy/design-the-neovim-style` branch. No PR merge is authorized by the rebuild request.
+
 Each stream adds focused tests without weakening existing tests, runs relevant suites and build, opens a ready PR through the project tools, and reports its branch/head SHA and wiring requirements. Do not call prototype screenshots proof of production behavior.
 
 Integration must run `npm test`, `npm run build`, and relevant hidden Electron smoke suites with temporary profiles and Mock/fake API only. Linux may require `xvfb-run` and `--no-sandbox`; keep these test-harness choices out of production security defaults.
