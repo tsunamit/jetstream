@@ -1,6 +1,7 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import mermaid from 'mermaid';
+import './conversation-buffer.js';
 
 const escape = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const httpsURL = value => {
@@ -67,6 +68,7 @@ async function render(item, threadId, scope = () => true) {
   const renderButton = (label, action) => button(label, action, scope);
   const root = document.createElement('div');
   root.className = 'markdown';
+  if (item.callId || item.source === 'tool' && item.id) root.dataset.conversationCall = item.callId || item.id;
   const images = [];
   const targets = [];
   const context = {attachments:item.attachments,references:item.references};
@@ -210,6 +212,6 @@ async function render(item, threadId, scope = () => true) {
     }
   }
   for(const table of root.querySelectorAll('table'))scrollable(table,'Table · scroll with arrow keys');
-  return root;
+  return window.ConversationBuffer.wrapTool(root, item, threadId);
 }
 window.richText = {render,scrollable};
