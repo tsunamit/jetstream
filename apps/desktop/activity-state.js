@@ -1,6 +1,14 @@
 (function(root){
   const columns=['Needs you','Recently finished','Working'];
   const needs=item=>item.needsYou===true||Boolean(item.ask?.key);
+  const lenses={needs:'Needs me',running:'Running',recent:'Recent',all:'All contexts'};
+  const contexts=data=>[...new Map([...(data.threads||[]),...(data.captains||[]).map(i=>({...i,isCaptain:true}))].map(i=>[i.id,{...i,parentId:i.parentId||i.captain?.jamId}])).values()].filter(item=>!item.archived&&item.status!=='archived');
+  function status(item){
+    if(needs(item))return 'needs-me';
+    if(item.status==='failed')return 'failed';
+    if(item.queuedAt)return 'queued';
+    return ['working','waiting','idle'].includes(item.status)?item.status:'unknown';
+  }
   class State {
     constructor(){this.sent=new Map();this.finished=new Map();this.turns=new Map();this.delivered=new Set();}
     sentReply(id,at=Date.now()){
@@ -30,6 +38,15 @@
       return false;
     }
     read(id,started){if(this.finished.get(id)?.at<=started)this.finished.delete(id);}
+    locations(data,{lens='needs',now=Date.now(),stale=false}={}){
+      return contexts(data).map(item=>{
+        const completion=this.finished.get(item.id),sentAt=this.sent.get(item.id)||0;
+        const source=needs(item)?'API attention':completion?'Observed turn':sentAt?'Local reply':'API context';
+        return {...item,title:item.title||item.name||'Untitled thread',completion,sentAt,source,state:status(item),stale,
+          location:[data.projects?.find(p=>p.id===item.projectId)?.name,item.code||item.id].filter(Boolean).join(' / ')};
+      }).filter(item=>lens==='all'||lens==='needs'&&needs(item)||lens==='running'&&(item.status==='working'||item.queuedAt&&item.status!=='failed')||lens==='recent'&&(item.completion||item.sentAt&&now-item.sentAt<86400000))
+        .sort((a,b)=>(b.completion?.at||b.sentAt||Date.parse(b.lastActivityAt||b.updatedAt||'')||0)-(a.completion?.at||a.sentAt||Date.parse(a.lastActivityAt||a.updatedAt||'')||0)||a.id.localeCompare(b.id));
+    }
     groups(data,now=Date.now()){
       const items=[...new Map([...(data.threads||[]),...(data.captains||[]).map(i=>({...i,isCaptain:true}))].map(i=>[i.id,{...i,parentId:i.parentId||i.captain?.jamId}])).values()];
       const groups=columns.map(()=>[]);
@@ -48,5 +65,5 @@
       return groups;
     }
   }
-  const api={State,columns,needs};if(typeof module!=='undefined')module.exports=api;else root.ActivityState=api;
+  const api={State,columns,needs,lenses,status,contexts};if(typeof module!=='undefined')module.exports=api;else root.ActivityState=api;
 })(globalThis);
