@@ -6,8 +6,10 @@
     localNextMatch: ['Window: next local match', 'localMatch', ['n']],
     localPreviousMatch: ['Window: previous local match', 'localMatch', ['N']],
     workActivity: ['Work overview', 'navigation', ['<leader>k']],
+    attentionList: ['Attention list', 'navigation', ['<leader>q']],
     conversationModel: ['Model for next message', 'navigation', ['<leader>tm']],
     centralSearch: ['Search captains and threads', 'navigation', ['<leader>pf']],
+    commands: ['Commands for current window', 'navigation', ['<leader>pp']],
     toggleSidebar: ['Show / hide sidebar', 'navigation', ['<leader>e']],
     toggleToolActivity: ['Show / hide public tool activity', 'navigation', ['<leader>vt']],
     newThread: ['New thread', 'navigation', ['<leader>tn']],
@@ -29,7 +31,7 @@
     markRead: ['Mark thread read (loaded tail)', 'navigation', ['<leader>mr']],
     markUnread: ['Mark thread unread', 'navigation', ['<leader>mu']],
     settings: ['Keymaps settings', 'navigation', ['<leader>,']],
-    resultsGlobal: ['Recent results (including from reply)', 'global', ['<D-S-k>']],
+    resultsGlobal: ['Quick opener (including from reply)', 'global', ['<D-S-k>']],
     threads: ['Recent threads · all projects', 'navigation', ['<leader>rt']],
     captains: ['Recent captain visits', 'navigation', ['<leader>rc']],
     running: ['Running picker', 'navigation', ['<leader>rr']],
@@ -58,7 +60,9 @@
     chatWord:['Chat: next word','chat',['w']], chatBackWord:['Chat: previous word','chat',['b']],
     chatStart:['Chat: line start','chat',['0']], chatEnd:['Chat: line end','chat',['$']],
     chatFirst:['Chat: first character','chat',['gg']], chatLast:['Chat: last character','chat',['G']],
-    chatPreviousMessage:['Chat: previous message','chat',['{']], chatNextMessage:['Chat: next message','chat',['}']],
+    chatPreviousMessage:['Chat: previous message','chat',['{','[n']], chatNextMessage:['Chat: next message','chat',['}',']n']],
+    chatFold:['Chat: toggle public tool output','chat',['<leader>cz']],
+    chatFollow:['Chat: follow latest output','chat',['<leader>cf']],
     chatVisual:['Chat: character visual selection','chat',['v']], chatVisualLine:['Chat: line visual selection','chat',['V']],
     chatYank:['Chat: yank visual selection','chat',['y']], chatCancel:['Chat: cancel visual selection','chat',['<Esc>']],
     chatSearch:['Chat: search text','chat',['/']], chatNextMatch:['Chat: next match','chat',['n']], chatPreviousMatch:['Chat: previous match','chat',['N']],
@@ -121,7 +125,7 @@
   }
   function activeScopes(scope) {
     if(scope==='localMatch')return ['localMatch','localWindow'];
-    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(['navigator','chat','composerNormal'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','chatControl','composerNormal','composer','composerWindow','separator'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse'].includes(scope) ? ['global'] : [])];
+    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(['navigator','chat','composerNormal'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','chatControl','composerNormal','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse'].includes(scope) ? ['global'] : [])];
   }
   function overlaps(a, b) {
     return ['navigator','chat','composerNormal','composer','picker','pickerBrowse','text','localMatch'].some(scope => {
@@ -199,7 +203,24 @@
     if (binding.id === 'reply' && binding.keys.length===1 && ['i','o','a'].includes(binding.keys[0])) return false;
     return ['windows','navigation','composerNormal'].includes(binding.scope);
   }
-  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, composerBinding};
+  function continuations(bindings, sequence) {
+    return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
+  }
+  function continuationGroups(bindings, sequence) {
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFollow:'Conversation',toggleToolActivity:'View'};
+    const groups=new Map();
+    for(const binding of continuations(bindings,sequence)){
+      const key=binding.keys[sequence.length];
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(binding);
+    }
+    return [...groups].map(([key,items])=>{
+      const leaf=items.find(item=>item.keys.length===sequence.length+1);
+      const labels=[...new Set(items.map(item=>item.scope==='windows'?'Windows':names[item.id]??actions[item.id][0]))];
+      return {key,label:leaf?actions[leaf.id][0]:'+ '+(labels.length===1?labels[0]:'Commands'),count:items.length};
+    });
+  }
+  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, composerBinding, continuations, continuationGroups};
   if (typeof module !== 'undefined') module.exports = api;
   else root.Keymaps = api;
 })(globalThis);

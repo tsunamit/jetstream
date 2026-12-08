@@ -3,6 +3,7 @@ let collection = 'results', selected = 0, matches = [], catalog = null;
 let origin = null, originRow = null;
 let pickerQuerySnapshot = null;
 let pickerRequest = 0, pickerLoading = false, pickerError = '';
+let commandContext = null;
 const pickerCollections = new Map();
 function cyclePickerCollection(delta) {
   const tabs=[...$('picker-tabs').querySelectorAll('button')].filter(button=>!button.disabled);
@@ -24,7 +25,7 @@ function cancelPickerQuery() {
 const visits = new Map(), viewed = new Set();
 let visitOrder = 0;
 function recordVisit(item) { if (item) visits.set(item.id, ++visitOrder); }
-const labels = { centralSearch:'Search captains and threads', threads:'Recent threads · all projects', captains:'Recent captain visits', running:'What’s running', needs:'What needs me', results:'Recent results', pins:'Your quick jumps' };
+const labels = { commands:'Commands for current window', centralSearch:'Search captains and threads', threads:'Recent threads · all projects', captains:'Recent captain visits', running:'What’s running', needs:'What needs me', results:'Recent results', pins:'Your quick jumps' };
 let pins = [];
 let pinsKey = 'demo-pins';
 try {
@@ -94,10 +95,13 @@ function renderPicker(preserve = true, reveal = !preserve) {
     const known=messageCache.get(item.id)?.items.findLast(entry=>['user','assistant'].includes(entry.source)&&typeof entry.text==='string'&&entry.text.trim());
     return known&&!item.ask?.text?{...item,detail:'Loaded message · '+known.text.trim().slice(0,600)}:item;
   });
+  if(collection==='commands')matches=commandDescriptors(commandContext).filter(item=>item.available && fuzzy(search.value,item.label+' '+item.id+' '+item.scope)).map(item=>({
+    ...item,title:item.label,detail:item.scope+' · '+(mappingLabel(item.id)||'Unmapped · available here')
+  }));
   if(identity){const index=matches.findIndex(item=>item.id===identity);if(index>=0)selected=index;}
   selected = Math.max(0, Math.min(selected, matches.length - 1));
   $('picker-title').textContent = collection==='centralSearch'?'Search captains and threads':labels[collection];
-  search.placeholder=collection==='centralSearch'?'Search titles, available codes, or projects…':'Search titles, codes, or updates…';
+  search.placeholder=collection==='commands'?'Search command labels or stable IDs…':collection==='centralSearch'?'Search titles, available codes, or projects…':'Search titles, codes, or updates…';
   for (const button of $('picker-tabs').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.picker === collection));
   }
@@ -115,11 +119,12 @@ function renderPicker(preserve = true, reveal = !preserve) {
     const meta = document.createElement('span');
     meta.className='thread-meta';
     const context = contexts.find(t => t.id === item.threadId);
-    const projectName = catalog.projects.find(p => p.id === context?.projectId)?.name;
+    const projectName = data.projects.find(p => p.id === context?.projectId)?.name;
     meta.textContent = context?.code + ' · ' + projectName + (context?' · '+WorkTree.status(context):'') + (context?.parentId ? ' · crew of ' + contexts.find(t => t.id === context.parentId)?.title : '') + ' · ' +
       (['threads','captains','pins'].includes(collection) && visits.has(item.threadId) ? 'session visit #' + visits.get(item.threadId) : item.minutes != null ? item.minutes + 'm ago · sample activity' : 'not visited this session') +
       (collection === 'results' ? viewed.has(item.id) ? ' · viewed' : ' · new' : '');
     if(collection==='centralSearch')meta.textContent=[item.isCaptain?'Captain':'Thread',context?.code,projectName||'No project',context?.queuedAt?'queued':context?.status||'idle',context?.parentId?'crew of '+(contexts.find(t=>t.id===context.parentId)?.title||context.captain?.name||context.parentId):null,item.reason==='Unread'?null:item.reason].filter(Boolean).join(' · ');
+    if(collection==='commands')meta.textContent=item.detail;
     const details=document.createElement('span');details.className='row-details';details.textContent=meta.textContent;meta.replaceChildren(details);row.title=[item.title,details.textContent].join(' · ');
     row.append(title, meta);
     if(context){workIndicator(row,context,!workTree.state.stale&&Date.now()-workTree.state.updated<120000||context.id===liveStream.id&&liveStream.state==='streaming');if(typeof readState!=='undefined')readState.decorate(row,context);}
@@ -135,13 +140,14 @@ function renderPicker(preserve = true, reveal = !preserve) {
   }));
   const item = matches[selected];
   $('picker-open').disabled = !item;
-  $('picker-open').textContent=collection==='centralSearch'?'Open context':'Open thread';
+  $('picker-open').textContent=collection==='commands'?'Run command':collection==='centralSearch'?'Open context':'Open thread';
   const context = contexts.find(t => t.id === item?.threadId);
   $('preview-meta').textContent = item ? collection==='results'?'TURN RESULT':'' : 'NO MATCHES';
   $('preview-title').textContent = item?.title ?? (pickerLoading ? 'Loading available contexts…' : pickerError ? 'Catalog unavailable' : 'Try a different search');
   $('preview-text').textContent = item?.detail ?? 'Search by thread title, code, or words in an update.';
   $('preview-note').textContent = collection === 'captains' ? 'Only captain contexts you opened this session appear here. Visit a captain from its project navigator first. Visits are not API activity timestamps; ordinary crew threads do not count as captain visits.' : collection === 'threads' ? demoMode ? 'All demo projects. Session visits come first, then sample activity; no live API activity or transcript search.' : 'All accessible API projects. Session visits come first. No transcript full-text search or historical result feed.' : collection === 'results' && item ? 'Enter opens this specific update. Viewing it marks it as read in this demo session.' :
     'Preview only. Your current thread and draft stay untouched until you press Enter.';
+  if(collection==='commands')$('preview-note').textContent='Current window: '+commandContext.scope+'. Preview only; Enter runs the selected command once. Escape cancels.';
   if (item) {
     if(collection==='centralSearch')$('preview-note').textContent='Titles, available codes and projects · matching crew appears when you type. Preview only; Enter opens the context. No global message search.';
     search.setAttribute('aria-activedescendant', 'picker-option-' + selected);
@@ -159,11 +165,12 @@ async function showPicker(next) {
   if (document.querySelector('dialog[open]:not(#picker)')) return;
   const request = ++pickerRequest;
   const wasOpen=picker.open, browsing=wasOpen&&document.activeElement===$('picker-list');
+  if(!wasOpen)commandContext=effectiveScope();
   if(wasOpen)pickerCollections.set(collection,{query:search.value,id:matches[selected]?.id,index:selected,scroll:$('picker-list').scrollTop});
   else pickerCollections.clear();
   try {
+    $('picker').querySelector('header .muted').textContent=next==='commands'?'Commands · current window · explicit commit only':demoMode?'Mock · simulated activity / session visits · no live API':'Live API · all accessible projects · historical results and pins unavailable';
     if(!demoMode) {
-      $('picker').querySelector('header .muted').textContent='Live API · all accessible projects · historical results and pins unavailable';
       $('picker').querySelector('[data-picker="results"]').disabled=true;
       $('picker').querySelector('[data-picker="pins"]').disabled=true;
       if(next==='results'||next==='pins')next='threads';
@@ -179,7 +186,7 @@ async function showPicker(next) {
     pickerQuerySnapshot=null;
     selected = saved?.index ?? 0;
     search.value = saved?.query ?? '';
-    pickerLoading = !catalog || !demoMode; pickerError = '';
+    pickerLoading = next!=='commands' && (!catalog || !demoMode); pickerError = '';
     renderPicker(false);
     if(saved?.id){const index=matches.findIndex(item=>item.id===saved.id);if(index>=0){selected=index;renderPicker();}}
     if(browsing)browsePicker();else search.focus();
@@ -202,8 +209,16 @@ async function showPicker(next) {
 }
 
 async function commitPicker() {
+  if (!picker.open) return;
   const item = matches[selected];
   if (!item) return;
+  if(collection==='commands') {
+    const target=origin;
+    picker.close();
+    target?.isConnected && target.focus({preventScroll:true});
+    runKeyAction(item.id);
+    return;
+  }
   try {
     const context = CentralSearch.contexts(catalog).find(t => t.id === item.threadId);
     origin = null;
@@ -220,7 +235,13 @@ async function commitPicker() {
   }
 }
 
-$('find').onclick = () => showPicker('centralSearch');
+let findOrigin=null;
+$('find').addEventListener('pointerdown',()=>{findOrigin=document.activeElement;});
+$('find').onclick = () => {
+  if(findOrigin?.isConnected)findOrigin.focus({preventScroll:true});
+  findOrigin=null;
+  showPicker('centralSearch');
+};
 $('close-picker').onclick = () => picker.close();
 picker.onclose = () => {
   if (picker.open) return;

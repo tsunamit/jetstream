@@ -6,6 +6,7 @@ const liveStream = {
     this.revision++; clearTimeout(this.timer); clearTimeout(this.statusTimer); this.dirty = false;this.needsCommit=true;
     this.timer=null;this.statusTimer=null;this.subagents=new Map();$('crew-health').textContent='';
     $('new-output').hidden = true;
+    window.ConversationBuffer?.status();
     if (!item || document.hidden) {client.stream(null).catch(()=>{});return;}
     if(this.record.historyLimited){this.state='limited';client.stream(null).catch(()=>{});this.health();return;}
     if(!capability('stream').supported){this.state='unavailable';this.health();return;}
@@ -39,7 +40,8 @@ const liveStream = {
       this.needsCommit=false;
       const nodes = committing ? await messageNodes(items,id) : [...$('entries').children].filter(n=>!n.dataset.preview);
       if (token !== this.token || revision !== this.revision || id !== thread?.id) {this.dirty=true;this.needsCommit ||= committing;return;}
-      const atTail = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 40 && chatAnchor === null;
+      const readingRestore = window.ConversationBuffer?.captureUpdate();
+      const atTail = window.ConversationBuffer ? window.ConversationBuffer.canFollow() : transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 40 && chatAnchor === null && window.getSelection()?.isCollapsed !== false;
       const scroll = transcript.scrollTop;
       const readingPreview=chatProjection?.pieces.some(p=>p.start<=chatPosition&&p.end>chatPosition&&(p.node.parentElement||p.node).closest('[data-preview]'));
       const position = committing ? chatLocation(chatPosition) : null, anchor = committing ? chatLocation(chatAnchor) : null;
@@ -61,10 +63,12 @@ const liveStream = {
         if (!node) {
           node = document.createElement('article'); node.dataset.preview=call; node.dataset.messageId=item.id; node.dataset.role='assistant';node.dataset.source=item.source;
           const header=document.createElement('header'); header.textContent=item.source==='tool'?'TOOL · live summary':'CAPY · writing · source preview';
-          const body=document.createElement('div');body.className='markdown stream-source';const pre=document.createElement('pre');body.append(pre);node.append(header,body);entries.append(node);
+          const body=document.createElement('div');body.className='markdown stream-source';const pre=document.createElement('pre');body.append(pre);node.append(header,window.ConversationBuffer?.wrapTool(body,item,id) ?? body);entries.append(node);
         }
         const pre=node.querySelector('pre');
         if (pre.textContent !== item.text) pre.textContent=item.text;
+        const summary=node.querySelector('.conversation-fold > summary');
+        if(summary)summary.textContent='Public tool output · '+item.text.split('\n').length+' lines · live source preview';
       }
       if (messageState.started) messageCache.set(id,messageState);
       if(committing) {
@@ -74,6 +78,7 @@ const liveStream = {
       if ((committing || readingPreview) && ['conversation','transcript'].includes(document.activeElement.id)) paintChat(false);
       if (atTail) transcript.scrollTop=transcript.scrollHeight;
       else {transcript.scrollTop=scroll;$('new-output').hidden=false;}
+      readingRestore?.();
       if (this.presentationRestore?.id === id) { this.presentationRestore.restore(); this.presentationRestore = null; }
       this.health();
       if(typeof readState!=='undefined' && !presenting)readState.schedule();
@@ -110,9 +115,10 @@ const liveStream = {
 const health=document.createElement('span');health.id='stream-health';health.className='muted';
 const crew=document.createElement('span');crew.id='crew-health';crew.className='muted';
 const output=document.createElement('button');output.id='new-output';output.type='button';output.textContent='New output ↓';output.hidden=true;
-output.onclick=()=>{transcript.scrollTop=transcript.scrollHeight;output.hidden=true;$('conversation').focus({preventScroll:true});reconcileChatCursor();paintChat(false);};
-$('thread-code').after(health,crew,output);
-transcript.addEventListener('scroll',()=>{if(transcript.scrollHeight-transcript.scrollTop-transcript.clientHeight<40)output.hidden=true;},{passive:true});
+output.onclick=()=>{if(window.ConversationBuffer)window.ConversationBuffer.follow();else {transcript.scrollTop=transcript.scrollHeight;output.hidden=true;}};
+$('thread-code').after(health,crew);
+$('conversation').append(output);
+transcript.addEventListener('scroll',()=>{if(!window.ConversationBuffer&&transcript.scrollHeight-transcript.scrollTop-transcript.clientHeight<40)output.hidden=true;},{passive:true});
 client.onStream(batch=>{
   if (batch.context && batch.context!==providerInfo?.scope || batch.token!==liveStream.token || batch.id!==liveStream.id || document.hidden || changingConnection) return;
   let changed=false;

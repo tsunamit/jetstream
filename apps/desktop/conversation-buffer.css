@@ -1,0 +1,51 @@
+#entries > article {
+  border-top: 1px solid var(--hl-border, #38434b);
+  padding-block: 16px;
+}
+#entries > article > header {
+  display: flex;
+  gap: 1ch;
+  align-items: baseline;
+  color: var(--hl-comment, #98a5af);
+  font: inherit;
+  margin-bottom: 1lh;
+}
+#entries .message-role {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  color: var(--hl-info, #a7c5df);
+  font-weight: 600;
+}
+.conversation-fold {
+  border-block: 1px solid var(--hl-border, #38434b);
+  margin-block: 1lh;
+}
+.conversation-fold > summary {
+  cursor: pointer;
+  padding-block: 0.35lh;
+  color: var(--hl-comment, #98a5af);
+  font: inherit;
+}
+.conversation-fold > summary:focus-visible {
+  outline: 2px solid var(--hl-info, #a7c5df);
+  outline-offset: 2px;
+}
+.conversation-fold > .markdown {
+  padding-inline-start: 2ch;
+}
+#new-output {
+  white-space: normal;
+  color: var(--hl-warn, #e2c078);
+  font: inherit;
+  width: 100%;
+  text-align: left;
+  padding: 3px var(--content-gutter,14px);
+  background: var(--hl-normal-nc,#191e24);
+  border: 0;
+  border-top: 1px solid var(--hl-border,#353e48);
+}

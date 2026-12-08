@@ -2,6 +2,21 @@
 
 A keyboard-first Electron client for Capy. It browses projects, threads, and conversations; it does not run a shell.
 
+## Editor workspace
+
+The work tree, conversation, and reply are windows with active/inactive winbars. A dot marks the open conversation; moving the tree cursor does not open another thread. Enter commits navigation. Typography uses one 14px/21px monospace grid across Markdown, controls, pickers, and CodeMirror; existing zoom still applies.
+
+- **Find:** `Space p f` opens thread search with results and a provisional preview. Escape restores the originating window/cursor; Enter opens the result.
+- **Commands:** `Space p p` or **Commands** opens available actions for the current window. Pause after a prefix for which-key-style next-key groups. Labels and bindings come from the configured action registry, including remaps/unmaps.
+- **Read:** `{` / `}` and `[n` / `]n` move between messages. Public tool output can fold with `Space c z` at its message or by clicking its summary. Folds start expanded, preserve their contents/state, and expose a visible header anchor. Search covers loaded visible text; expand a fold to search its body. Existing `[m` / `]m` still load history pages.
+- **Follow:** reading, selecting, or folding pauses tail-follow. A changed-message action appears below the transcript; click it or use `Space c f` to follow latest. Clear a native/Visual selection first; following never silently discards it.
+- **Reply:** the reply remains a CodeMirror Vim buffer. Window movement preserves editing mode and draft. Enter is a newline; sending still requires the explicit queue action or configured send chord.
+- **Attention:** `Space q` opens a quickfix-like split with Needs me / Running / Recent / All contexts lenses and a preview. Enter/click opens context only, never approves, retries, sends, or creates. Escape restores origin; window chords leave the list. Very short screens maximize attention temporarily and restore the other windows when it closes.
+
+Recent attention entries are observed turns/local replies from this app session, not a server completion feed. Unknown, failed, and stale states remain explicit. Secondary connection and conversation controls are under their action menus; Keymaps stays in the bottom message strip. Mouse controls remain available.
+
+The design storyboard lives in `../../docs/editor-workspace/`. It is a synthetic prototype, separate from the actual desktop client. Run `npm test`, `npm run build`, and `xvfb-run -a npm run workspace-smoke -- /path/to/screenshots` on Linux for the integrated Mock workflow and six production-renderer captures. The smoke uses temporary profiles and labeled simulated transcripts/attention data; it makes no real API calls and verifies no send/create occurs.
+
 ## Run locally on Mac
 
 Canonical development folder: `/Users/ryan/Developer/jetstream`. Use Node 22.12+ on this Mac:

@@ -1,5 +1,46 @@
 const workActivity={
-  model:new ActivityState.State(),data:{threads:[],captains:[],projects:[]},groups:[[],[],[]],column:0,rows:[0,0,0],layout:'columns',origin:null,originId:null,request:0,timer:null,paintTimer:null,loading:false,error:'',
+  model:new ActivityState.State(),data:{threads:[],captains:[],projects:[]},groups:[[],[],[]],column:0,rows:[0,0,0],layout:'list',origin:null,originId:null,request:0,timer:null,paintTimer:null,loading:false,error:'',updated:0,attention:null,
+  visible(){return this.dialog.open||Boolean(this.attention&&!this.attention.element.hidden);},
+  prime(){
+    if(workTree.state.updated>this.updated){this.data=workTree.state.data;this.updated=workTree.state.updated;}
+    else if(!this.updated)this.data=catalog||this.data;
+  },
+  async openSplit(lens='needs',host=$('attention-host')??undefined){
+    if(changingConnection||document.querySelector('dialog[open]'))return;
+    clearKeySequence();
+    if(!globalThis.AttentionList){
+      if(!this.attentionModule)this.attentionModule=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');script.src='attention-list.js';script.onload=resolve;script.onerror=()=>{this.attentionModule=null;script.remove();reject(Error('Could not load attention list'));};document.head.append(script);
+      });
+      await this.attentionModule;
+    }
+    if(changingConnection||document.querySelector('dialog[open]'))return;
+    if(!document.querySelector('link[href="attention-list.css"]')){const style=document.createElement('link');style.rel='stylesheet';style.href='attention-list.css';document.head.append(style);}
+    if(this.attention&&!this.attention.element.hidden){this.attention.setLens(lens);return;}
+    this.origin=document.activeElement;this.originId=this.origin.closest('#threads button')?.dataset.id;
+    this.restoreReading=captureReadingLayout();
+    this.prime();this.error='';this.loading=false;
+    if(!this.attention)this.attention=new AttentionList({
+      snapshot:lens=>({items:this.model.locations(this.data,{lens,stale:this.stale()}),health:this.health()}),
+      preview:item=>this.preview(item),
+      open:item=>openThread(item,{projectId:item.projectId,focus:'conversation'}).catch(fail),
+      refresh:()=>this.refresh(),onClose:restore=>this.closed(restore)
+    });
+    this.attention.show(lens,host);
+    await this.refresh();
+  },
+  stale(){return Boolean(this.error||!this.updated||Date.now()-this.updated>120000||!demoMode&&workTree.state.stale);},
+  health(){return (demoMode?'Mock contexts':'Available API contexts')+' · '+(this.error?'Stale · '+this.error:this.loading?'Refreshing…':this.stale()?'Unknown / stale snapshot':'Current snapshot')+' · recent: observed turns / local replies only · 60s polling';},
+  preview(item){
+    const loaded=messageCache.get(item.id)?.items.findLast(entry=>['assistant','user'].includes(entry.source)&&typeof entry.text==='string'&&entry.text.trim());
+    return item.ask?.text||item.completion?.text||(loaded?'Loaded message · '+loaded.text.slice(0,1200):'Latest message not loaded. Open the conversation to inspect context. No decision details inferred.');
+  },
+  closed(restore=true){
+    ++this.request;clearTimeout(this.timer);clearTimeout(this.paintTimer);this.timer=null;this.paintTimer=null;this.loading=false;
+    const origin=this.origin;this.origin=null;
+    if(restore&&origin){if(origin.isConnected)origin.focus({preventScroll:true});else if(this.originId)workTree.focus(this.originId);else $('conversation').focus({preventScroll:true});this.restoreReading?.();}
+    this.restoreReading=null;keyboardMode();
+  },
   selected(){return this.groups[this.column][this.rows[this.column]];},
   accepted(id){this.model.sentReply(id);this.paintSoon();},
   observed(id,frame){
@@ -9,29 +50,30 @@ const workActivity={
   },
   read(id,started){this.model.read(id,started);this.paintSoon();},
   setLayout(layout){this.layout=layout;this.render(true,true);this.board.focus({preventScroll:true});},
-  paintSoon(){if(!this.dialog.open||this.paintTimer)return;this.paintTimer=setTimeout(()=>{this.paintTimer=null;if(this.dialog.open)this.render();},100);},
+  paintSoon(){if(!this.visible()||this.paintTimer)return;this.paintTimer=setTimeout(()=>{this.paintTimer=null;if(this.dialog.open)this.render();this.attention?.render();},100);},
   async open(){
     clearKeySequence();
     if(changingConnection||document.querySelector('dialog[open]'))return;
+    if(this.attention&&!this.attention.element.hidden)this.attention.close(true);
     this.origin=document.activeElement;this.originId=this.origin.closest('#threads button')?.dataset.id;
     this.restoreReading=captureReadingLayout();
-    this.data=workTree.state.updated?workTree.state.data:catalog||this.data;
+    this.prime();
     this.column=0;this.rows=[0,0,0];this.groups=this.model.groups(this.data);
     this.defaultPending=!this.groups.some(items=>items.length);
     const first=this.groups.findIndex(items=>items.length);if(first>=0)this.column=first;
     this.error='';this.loading=false;this.dialog.showModal();this.render(false,true);this.board.focus({preventScroll:true});
     await this.refresh();
   },
-  schedule(){clearTimeout(this.timer);this.timer=null;if(this.dialog.open&&!document.hidden)this.timer=setTimeout(()=>this.refresh(),60000);},
+  schedule(){clearTimeout(this.timer);this.timer=null;if(this.visible()&&!document.hidden)this.timer=setTimeout(()=>this.refresh(),60000);},
   async refresh(){
-    if(this.loading||!this.dialog.open||document.hidden||changingConnection)return;
-    const request=++this.request;this.loading=true;this.render();
+    if(this.loading||!this.visible()||document.hidden||changingConnection)return;
+    const request=++this.request;this.loading=true;if(this.dialog.open)this.render();this.attention?.render();
     try{
       const data=demoMode?await client.activity():await workTree.refresh(true);
-      if(request!==this.request||!this.dialog.open)return;
-      this.data=data;this.error='';
-    }catch(error){if(request===this.request&&this.dialog.open)this.error=error.message||'Refresh failed';}
-    finally{if(request===this.request){this.loading=false;if(this.dialog.open){this.render();this.schedule();}}}
+      if(request!==this.request||!this.visible())return;
+      this.data=data;this.error='';this.updated=Date.now();
+    }catch(error){if(request===this.request&&this.visible())this.error=error.message||'Refresh failed';}
+    finally{if(request===this.request){this.loading=false;if(this.visible()){if(this.dialog.open)this.render();this.attention?.render();this.schedule();}}}
   },
   render(preserve=true,reveal=false){
     const scrolls=[...this.board.querySelectorAll('.activity-rows')].map(node=>node.scrollTop),boardScroll=this.board.scrollTop,previewScroll=$('activity-preview').scrollTop;
@@ -52,12 +94,12 @@ const workActivity={
         const row=document.createElement('div');row.className='activity-card';row.id='activity-option-'+column+'-'+index;row.dataset.id=item.id;row.setAttribute('role','option');row.setAttribute('aria-selected',String(column===this.column&&index===this.rows[column]));
         const name=document.createElement('strong');name.className='thread-name';name.textContent=item.title;
         const meta=document.createElement('span');meta.className='thread-meta';
-        const details=document.createElement('span');details.className='row-details';details.textContent=this.meta(item);meta.append(details);
+        const details=document.createElement('span');details.className='row-details';details.textContent=[this.stale()?'stale snapshot':null,ActivityState.status(item),item.completion?'observed turn':item.sentAt?'local reply':'API context',this.meta(item)].filter(Boolean).join(' · ');meta.append(details);
         row.title=[item.title,this.meta(item)].join(' · ');
         row.append(name,meta);
         workIndicator(row,item,!workTree.state.stale&&Date.now()-workTree.state.updated<120000||item.id===liveStream.id&&liveStream.state==='streaming');
         if(typeof readState!=='undefined')readState.decorate(row,item);
-        row.onclick=()=>this.select(column,index);row.ondblclick=()=>this.commit();list.append(row);
+        row.onclick=()=>{this.select(column,index);this.commit();};list.append(row);
       }
       if(!this.groups[column].length){const empty=document.createElement('p');empty.className='activity-empty';empty.textContent=['No explicit asks in the available contexts.','No unacknowledged settled turns observed this session. Other conversations may have finished outside this app’s stream.','No working, queued or recently replied-to contexts available.'][column];list.append(empty);}
       section.append(heading,list);this.board.append(section);
@@ -65,12 +107,11 @@ const workActivity={
     const item=this.selected();
     $('activity-preview-meta').textContent=ActivityState.columns[this.column];
     $('activity-preview-title').textContent=item?.title||'Nothing here yet';
-    const loaded=item&&messageCache.get(item.id)?.items.findLast(entry=>['assistant','user'].includes(entry.source)&&typeof entry.text==='string'&&entry.text.trim());
-    $('activity-preview-text').textContent=item?.ask?.text||item?.completion?.text||(loaded?'Loaded message · '+loaded.text.slice(0,1200):item?'Latest message not loaded. Open the conversation to catch up.':'Use h/l to check another column.');
+    $('activity-preview-text').textContent=item?this.preview(item):'Use h/l to check another section.';
     $('activity-preview-note').textContent='Preview only · does not mark read. Finished tracks observed turns in this app session, not completed tasks.';
-    $('activity-health').textContent=(demoMode?'Demo contexts':'Available API contexts')+' · '+(this.error?'Stale · '+this.error:this.loading?'Loading / refreshing…':'Current snapshot')+' · finished: observed turns only · recent replies: this app session · other work: visible 60s polling';
+    $('activity-health').textContent=this.health();
     $('activity-open').disabled=!item;
-    $('activity-keys').textContent='BROWSE · h/l '+(this.layout==='list'?'sections':'columns')+' · j/k cards · Enter open · Esc cancel';
+    $('activity-keys').textContent='BROWSE · h/l '+(this.layout==='list'?'sections':'columns')+' · j/k rows · Enter open · Esc cancel';
     this.board.setAttribute('aria-label',this.layout==='list'?'Sectioned work list · j/k cards, h/l sections':'Work columns · h/l columns, j/k cards');
     this.board.querySelectorAll('.activity-rows').forEach((node,index)=>node.scrollTop=scrolls[index]??0);this.board.scrollTop=boardScroll;$('activity-preview').scrollTop=previewScroll;
     if(item){this.board.setAttribute('aria-activedescendant','activity-option-'+this.column+'-'+this.rows[this.column]);if(reveal)$('activity-option-'+this.column+'-'+this.rows[this.column]).scrollIntoView({block:'nearest',inline:'nearest'});}else this.board.removeAttribute('aria-activedescendant');
@@ -92,7 +133,7 @@ const workActivity={
   }
 };
 const activityDialog=document.createElement('dialog');activityDialog.id='work-activity';activityDialog.setAttribute('aria-labelledby','activity-title');
-const activityHeader=document.createElement('header'),activityTitle=document.createElement('h2');activityTitle.id='activity-title';activityTitle.textContent='Work overview';
+const activityHeader=document.createElement('header'),activityTitle=document.createElement('h2');activityTitle.id='activity-title';activityTitle.textContent='Activity / locations';
 const activityClose=document.createElement('button');activityClose.textContent='Esc · Close';activityClose.onclick=()=>activityDialog.close();
 const activityViewToggle=document.createElement('div');activityViewToggle.id='activity-view-toggle';activityViewToggle.setAttribute('role','group');activityViewToggle.setAttribute('aria-label','Activity layout');
 for(const [layout,label] of [['columns','Columns'],['list','List']]){const button=document.createElement('button');button.type='button';button.dataset.layout=layout;button.textContent=label;button.onclick=()=>workActivity.setLayout(layout);activityViewToggle.append(button);}
@@ -111,9 +152,6 @@ workActivity.dialog=activityDialog;workActivity.board=activityBoard;
 activityDialog.addEventListener('keydown',event=>workActivity.key(event));
 activityDialog.addEventListener('close',()=>{
   if(activityDialog.open)return;
-  ++workActivity.request;clearTimeout(workActivity.timer);clearTimeout(workActivity.paintTimer);workActivity.timer=null;workActivity.paintTimer=null;workActivity.loading=false;
-  if(workActivity.origin){const origin=workActivity.origin;workActivity.origin=null;if(origin.isConnected)origin.focus({preventScroll:true});else if(workActivity.originId)workTree.focus(workActivity.originId);else $('conversation').focus({preventScroll:true});workActivity.restoreReading?.();}
-  workActivity.restoreReading=null;
-  keyboardMode();
+  workActivity.closed();
 });
-document.addEventListener('visibilitychange',()=>{clearTimeout(workActivity.timer);workActivity.timer=null;if(!document.hidden&&activityDialog.open)workActivity.refresh();});
+document.addEventListener('visibilitychange',()=>{clearTimeout(workActivity.timer);workActivity.timer=null;if(!document.hidden&&workActivity.visible())workActivity.refresh();});
