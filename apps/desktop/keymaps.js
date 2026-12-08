@@ -6,8 +6,10 @@
     localNextMatch: ['Window: next local match', 'localMatch', ['n']],
     localPreviousMatch: ['Window: previous local match', 'localMatch', ['N']],
     workActivity: ['Work overview', 'navigation', ['<leader>k']],
+    attentionList: ['Attention list', 'navigation', ['<leader>q']],
     conversationModel: ['Model for next message', 'navigation', ['<leader>tm']],
     centralSearch: ['Search captains and threads', 'navigation', ['<leader>pf']],
+    commands: ['Commands for current window', 'navigation', ['<leader>pp']],
     toggleSidebar: ['Show / hide sidebar', 'navigation', ['<leader>e']],
     toggleToolActivity: ['Show / hide public tool activity', 'navigation', ['<leader>vt']],
     newThread: ['New thread', 'navigation', ['<leader>tn']],
@@ -58,7 +60,9 @@
     chatWord:['Chat: next word','chat',['w']], chatBackWord:['Chat: previous word','chat',['b']],
     chatStart:['Chat: line start','chat',['0']], chatEnd:['Chat: line end','chat',['$']],
     chatFirst:['Chat: first character','chat',['gg']], chatLast:['Chat: last character','chat',['G']],
-    chatPreviousMessage:['Chat: previous message','chat',['{']], chatNextMessage:['Chat: next message','chat',['}']],
+    chatPreviousMessage:['Chat: previous message','chat',['{','[n']], chatNextMessage:['Chat: next message','chat',['}',']n']],
+    chatFold:['Chat: toggle public tool output','chat',['<leader>cz']],
+    chatFollow:['Chat: follow latest output','chat',['<leader>cf']],
     chatVisual:['Chat: character visual selection','chat',['v']], chatVisualLine:['Chat: line visual selection','chat',['V']],
     chatYank:['Chat: yank visual selection','chat',['y']], chatCancel:['Chat: cancel visual selection','chat',['<Esc>']],
     chatSearch:['Chat: search text','chat',['/']], chatNextMatch:['Chat: next match','chat',['n']], chatPreviousMatch:['Chat: previous match','chat',['N']],
@@ -121,7 +125,7 @@
   }
   function activeScopes(scope) {
     if(scope==='localMatch')return ['localMatch','localWindow'];
-    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(['navigator','chat','composerNormal'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','chatControl','composerNormal','composer','composerWindow','separator'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse'].includes(scope) ? ['global'] : [])];
+    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(['navigator','chat','composerNormal'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','chatControl','composerNormal','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse'].includes(scope) ? ['global'] : [])];
   }
   function overlaps(a, b) {
     return ['navigator','chat','composerNormal','composer','picker','pickerBrowse','text','localMatch'].some(scope => {
@@ -199,7 +203,10 @@
     if (binding.id === 'reply' && binding.keys.length===1 && ['i','o','a'].includes(binding.keys[0])) return false;
     return ['windows','navigation','composerNormal'].includes(binding.scope);
   }
-  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, composerBinding};
+  function continuations(bindings, sequence) {
+    return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
+  }
+  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, composerBinding, continuations};
   if (typeof module !== 'undefined') module.exports = api;
   else root.Keymaps = api;
 })(globalThis);
