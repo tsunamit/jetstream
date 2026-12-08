@@ -7,6 +7,7 @@
   <title>Jetstream</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="activity.css">
+  <link rel="stylesheet" href="workspace-theme.css">
   <script defer src="reference-targets.js"></script>
   <script defer src="rich.bundle.js"></script>
   <script defer src="keymaps.js"></script>
@@ -41,16 +42,19 @@
   <script defer src="stream-view.js"></script>
   <script defer src="unread-view.js"></script>
   <script defer src="user-settings.js"></script>
+  <script defer src="workspace-shell.js"></script>
 </head>
 <body>
   <header class="top">
     <div class="brand"><span aria-hidden="true">▰</span> Jetstream</div>
     <button id="toggle-sidebar" type="button" aria-controls="navigator" aria-expanded="true">Hide sidebar</button>
     <button id="new-thread-top-button" type="button">New thread</button>
-    <div class="actions"><button id="back" disabled>← Back</button><button id="forward" disabled>Forward →</button><button id="find">Jump</button><label>Mode <select id="connection-mode" aria-label="Connection mode"><option value="mock">Mock</option><option value="live">Live</option></select></label><span id="connection-state" class="badge">OFFLINE</span><button id="connect">Connect</button><button id="help">? Shortcuts</button><button id="keymaps-button">Keymaps</button></div>
+    <button id="find">Find thread</button>
+    <details id="workspace-actions"><summary>Workspace actions</summary><div class="actions"><button id="back" disabled>← Back</button><button id="forward" disabled>Forward →</button><label>Mode <select id="connection-mode" aria-label="Connection mode"><option value="mock">Mock</option><option value="live">Live</option></select></label><span id="connection-state" class="badge">OFFLINE</span><button id="connect">Connect</button><button id="help">? Shortcuts</button></div></details>
   </header>
   <main>
     <aside id="navigator" tabindex="0" aria-label="Navigator">
+      <div class="workspace-winbar" id="tree-winbar"><span>work tree</span><span aria-hidden="true">▾</span></div>
       <label for="projects">PROJECT</label><select id="projects" disabled></select>
       <div class="tree-toolbar"><button id="new-thread-button">New thread</button><button id="work-tree-button">Work tree</button></div>
       <div id="filter-state"><span id="filter-summary"></span><button id="clear-filters" type="button" hidden>Clear filters</button></div>
@@ -65,9 +69,9 @@
     </aside>
     <div id="sidebar-resize" class="split-handle" role="separator" tabindex="0" aria-label="Sidebar width" aria-orientation="vertical" aria-controls="navigator" title="Drag to resize sidebar · Left/Right · Home/End · double-click to reset"></div>
     <section id="conversation" tabindex="0" aria-label="Conversation">
-      <header class="thread-head">
-        <div><div class="conversation-identity"><div id="thread-code" class="eyebrow">WORKSPACE</div></div><h1 id="title">Open a thread</h1><span id="conversation-runtime" class="muted">Agent host: no conversation selected</span><div class="conversation-controls"><span id="conversation-last-model" class="muted">Model: no conversation selected</span><button id="conversation-model" type="button" disabled>Next message model · Choose</button></div></div>
-        <div><details id="chat-actions" open><summary>Chat actions</summary><div><button id="chat-cursor">Chat cursor</button><button id="chat-select">Select text</button><button id="chat-copy">Copy selection</button><button id="toggle-tool-activity" type="button" aria-pressed="true">Tool activity: shown</button></div></details><button id="refresh" disabled>Refresh</button><span id="tool-visibility-status" class="muted" hidden>Tool activity hidden</span></div>
+      <header class="thread-head workspace-winbar" id="conversation-winbar">
+        <div><div class="conversation-identity"><div id="thread-code" class="eyebrow">WORKSPACE</div></div><h1 id="title">Open a thread</h1></div>
+        <div><span class="workspace-readonly">read-only</span><details id="chat-actions"><summary>Conversation actions</summary><div><button id="chat-cursor">Chat cursor</button><button id="chat-select">Select text</button><button id="chat-copy">Copy selection</button><button id="toggle-tool-activity" type="button" aria-pressed="true">Tool activity: shown</button><button id="refresh" disabled>Refresh</button><span id="conversation-runtime" class="muted">Agent host: no conversation selected</span><div class="conversation-controls"><span id="conversation-last-model" class="muted">Model: no conversation selected</span><button id="conversation-model" type="button" disabled>Next message model · Choose</button></div></div></details><span id="tool-visibility-status" class="muted" hidden>Tool activity hidden</span></div>
       </header>
       <div id="transcript" tabindex="0" aria-label="Transcript">
         <button id="earlier" hidden>Earlier messages</button>
@@ -78,12 +82,13 @@
     </section>
       <div id="reply-resize" class="split-handle" role="separator" tabindex="0" aria-label="Reply height" aria-orientation="horizontal" aria-controls="composer" title="Drag to resize reply · Up/Down · Home/End · double-click to reset"></div>
       <form id="composer" aria-labelledby="composer-title" tabindex="-1">
-        <div id="composer-title">Reply</div>
+        <div class="workspace-winbar" id="reply-winbar"><span id="composer-title">Reply</span><span id="reply-buffer-state"></span><span id="reply-buffer-mode"></span></div>
         <div id="draft" aria-label="Reply editor"></div>
-        <div class="composer-actions"><span id="notice" role="status"></span><button id="edit-reply" type="button" aria-label="Edit reply">Edit</button><button id="send" type="submit" disabled>Queue reply</button></div>
+        <div class="composer-actions"><button id="edit-reply" type="button" aria-label="Edit reply">Edit</button><button id="send" type="submit" disabled>Queue reply</button></div>
       </form>
   </main>
   <footer id="statusline" aria-label="Editor status"><span id="mode">NORMAL</span><span id="pane">navigator</span><span id="status-context"></span><span id="status-position"></span><span id="status-sequence" aria-live="polite"></span><span id="status-connection"></span><span class="keys" id="active-keys"></span></footer>
+  <div id="workspace-message" aria-label="Workspace messages"><span id="notice" role="status" aria-live="polite"></span><button id="keymaps-button">Keymaps</button></div>
   <dialog id="shortcuts">
     <form method="dialog"><header><h2>Keyboard shortcuts</h2><button aria-label="Close shortcuts">Close</button></header></form>
     <p>Tab moves focus. Enter activates focused buttons. Escape cancels dialogs/pending sequences and keeps the composer in Normal. The composer uses CodeMirror Vim (counts, operators, text objects, Visual/block, search, registers, macros, undo/redo, dot), not a Neovim runtime. Keymaps can be changed from the header.</p><dl id="active-shortcuts"></dl>
