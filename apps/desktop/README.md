@@ -31,6 +31,25 @@ Use `/opt/homebrew/bin` on PATH if Node is not active in your shell. Tower is no
 
 Mock mode uses sample data and makes no API calls, even with a saved credential. The header’s **Mode: Live / Mock** selector switches without restarting the app. Live uses the current session credential, otherwise the environment credential or saved key, and opens **Connect** if none exists. Validation failure keeps the previous mode and data. Replies in Mock stay local; real sends still require explicit submit and use queued delivery.
 
+## Web client (desktop browsers and iPad)
+
+The same renderer runs in a browser. `web/server.cjs` is a small Node host that replaces Electron's preload/IPC bridge: `web/desk.js` exposes the same `window.desk` surface over same-origin HTTP POST, and provider streams, config changes and source updates arrive over one Server-Sent Events connection. Provider, API, dedupe, validation and keymap code are the existing modules; nothing in the Mac app changes.
+
+```sh
+npm ci && npm run build
+npm run web                      # http://127.0.0.1:4310, Mock unless CAPY_API_KEY is set
+node web/server.cjs --watch --host=0.0.0.0 --port=4310   # LAN / iPad
+JETSTREAM_WEB_TOKEN=<24+ chars> CAPY_API_KEY=capy_... node web/server.cjs --host=0.0.0.0
+```
+
+- **Updates without rebuilding:** `--watch` serves files straight from this folder. CSS changes swap in place; renderer changes show **Reload now**. Drafts are stashed in host memory before reload and on page hide, so typing survives. Host (`.cjs`) changes need a host restart.
+- **Live safety:** on localhost Live works as on the Mac. Beyond localhost, Live and Connect are refused unless `JETSTREAM_WEB_TOKEN` is set; then every request needs the token cookie (open `/?token=...` once per device). A key entered in Connect stays in host memory for the session; it is never returned to the browser or written to disk.
+- **Keyboard:** Space leader, Ctrl-P/Ctrl-N, CodeMirror Vim and pickers are the desktop bindings. The web host adds `Ctrl-[` as Escape outside the editor (iPad keyboards often lack Escape; the editor already maps it) and keeps Ctrl-P/Ctrl-S from reaching print/save. Apple devices, including iPad, use Mac modifier semantics.
+- **Browser limits:** Chrome on Windows/Linux reserves Ctrl-N, Ctrl-T and Ctrl-W; pages cannot intercept them. Use the picker-scoped Ctrl-N/P or j/k there, or install the page as an app. Safari and iPadOS reserve some Cmd shortcuts (Cmd-Tab, Cmd-Space, Cmd-H, Cmd-W). On iPad, remap Caps Lock to Escape under Settings → General → Keyboard → Hardware Keyboard → Modifier Keys, or use `jk`/`Ctrl-[`. Add to Home Screen for a full-screen standalone window.
+- **Not in the browser:** Open config (edit `<data>/config.json` on the host, then Reload config), Electron zoom (use browser zoom), Keychain storage and Dev renderer checkpoints.
+
+`npm run web-smoke -- /path/to/screenshots` starts an isolated Mock host and drives Chromium (`CHROMIUM_PATH` if not at a standard path): j/k vs Enter, Ctrl-P/N in tree and picker, Space p f, Ctrl-[, Insert typing, drafts across thread switches and reloads, a Mock send, iPad platform detection, request guards, and keydown-to-paint timings.
+
 ## macOS standalone preview
 
 On an Apple Silicon Mac with Node 22.12+, run `npm ci && npm run pack`. This creates and ad-hoc signs `dist/Jetstream-darwin-arm64/Jetstream.app`. First launch starts in Mock; later launches restore the selected mode from `connection.json` under Electron userData. Live startup validates its credential before showing connected data. This is a local preview, not notarized or published. `--demo` always overrides to Mock; otherwise `--live` or `CAPY_API_KEY` overrides to Live. At startup, environment takes precedence over a saved key but is never saved automatically. A manually entered key becomes the active session credential. Do not package over a running session’s bundle: package in fresh staging and exchange whole bundles, retaining the old one until that session exits.

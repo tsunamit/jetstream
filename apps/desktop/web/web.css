@@ -1,0 +1,9 @@
+.web-host body{height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+.web-host #zoom-indicator,.web-host #open-config{display:none}
+.web-host{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+.web-ipad body{-webkit-tap-highlight-color:transparent}
+.web-ipad input,.web-ipad select,.web-ipad textarea{font-size:max(16px,1em)}
+#web-update{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1001;display:flex;gap:10px;align-items:center;max-width:90vw;background:var(--hl-normal,#202629);color:var(--hl-fg,#e6ebe7);border:1px solid var(--hl-border,#789b83);padding:3px 8px;font:inherit}
+#web-update[hidden]{display:none}
+#web-update button[hidden]{display:none}
+html[data-web-events=reconnecting] #status-connection::after{content:" · host reconnecting";color:var(--hl-warn,#d7a65f)}
