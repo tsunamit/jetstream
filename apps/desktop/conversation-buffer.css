@@ -1,7 +1,7 @@
 body[data-layout] #entries > article {
-  --turn-column: 6ch;
+  --turn-column: 8ch;
   padding: 3px var(--content-gutter, 14px) 3px calc(var(--content-gutter, 14px) + var(--turn-column));
-  background: linear-gradient(var(--hl-border), var(--hl-border)) calc(var(--content-gutter, 14px) + .5ch) 0 / 1px 100% no-repeat;
+  background: linear-gradient(var(--hl-border), var(--hl-border)) calc(var(--content-gutter, 14px) + 5.5ch) 0 / 1px 100% no-repeat;
 }
 body[data-layout] #entries > article[data-role="user"] {
   margin-top: 14px;
@@ -38,22 +38,16 @@ body[data-layout] #entries > article[data-role="user"]:first-child {
   color: var(--hl-info, #a7c5df);
   font-weight: 600;
 }
-#entries > article:is([data-role="user"], .turn-answer) > header > .message-role {
+#entries > article:is([data-role="user"], [data-source="assistant"]) > header > .message-role {
   position: absolute;
   left: var(--content-gutter, 14px);
+  font-weight: 700;
 }
-#entries > article.turn-answer > header > .message-role {
-  background: var(--hl-normal);
-}
-#entries > article[data-source="assistant"]:not(.turn-answer) > header > .message-role {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+#entries > article[data-role="user"] > header > .message-role {
+  color: var(--hl-select, #a8c7b0);
 }
 #entries > article[data-source="assistant"]:not(.turn-answer) > .markdown {
-  color: var(--hl-comment);
+  color: color-mix(in srgb, var(--hl-fg) 55%, var(--hl-comment));
 }
 body[data-layout] #entries > article.turn-answer {
   padding-block: 7px;
@@ -63,6 +57,13 @@ body[data-layout] #entries > article[data-source="tool"] {
 }
 body[data-layout] #entries > article[data-role="user"] + article[data-source="tool"] {
   padding-top: 3px;
+}
+#entries > article[data-role="user"] + article[data-source="tool"]::before {
+  content: "AI";
+  position: absolute;
+  left: var(--content-gutter, 14px);
+  color: var(--hl-info, #a7c5df);
+  font-weight: 700;
 }
 #entries > article[data-source="tool"] > header,
 #entries > article[hidden] {

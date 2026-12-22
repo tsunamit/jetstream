@@ -450,7 +450,7 @@ async function messageNodes(items, id) {
       const header = document.createElement('header');
       const date = document.createElement('time');
       const label = document.createElement('span');
-      label.textContent = ({ user:'YOU', assistant:'CAPY', agent:'AGENT' })[item.source] ?? String(item.source ?? 'EVENT').toUpperCase();
+      label.textContent = ({ user:'YOU', assistant:'AI', agent:'AGENT' })[item.source] ?? String(item.source ?? 'EVENT').toUpperCase();
       label.className = 'message-role';
       if(item.liveDelivery){const status=document.createElement('span');status.className='send-status';status.textContent='Delivered live · history syncing';header.append(status);}
       if(item.outgoingState){
