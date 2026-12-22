@@ -96,6 +96,13 @@ async function latency(page, key, changed) {
     await page.keyboard.press('i');
     assert.match((await state(page)).mode, /INSERT/);
     results.insertCharMs = await latency(page, 'x', () => draft.value.endsWith('x'));
+    const caret = await page.evaluate(async () => {
+      const node = document.querySelector('#draft .cm-cursor-primary.cm-cursor'), layer = node.parentElement, seen = new Set();
+      const until = performance.now() + 1500;
+      while (performance.now() < until) { seen.add(Number(getComputedStyle(layer).opacity) > 0.5); await new Promise(requestAnimationFrame); }
+      return {width:node.getBoundingClientRect().width, blinks:seen.size === 2};
+    });
+    assert.deepEqual(caret, {width:2, blinks:true}, 'Insert shows a 2px blinking caret');
     await page.keyboard.type('ello from the web');
     await page.keyboard.press('Escape');
     now = await state(page);
@@ -130,6 +137,9 @@ async function latency(page, key, changed) {
     await page.keyboard.type('queued from web smoke');
     await page.keyboard.press('Control+Enter');
     await page.waitForFunction(() => [...document.querySelectorAll('#entries *')].some(node => node.textContent === 'queued from web smoke'));
+    await page.keyboard.type('queued with ctrl s');
+    await page.keyboard.press('Control+s');
+    await page.waitForFunction(() => [...document.querySelectorAll('#entries *')].some(node => node.textContent === 'queued with ctrl s') && draft.value === '');
     results.sent = true;
 
     const ipad = await browser.newPage({viewport:{width:1180, height:820}, userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', hasTouch:true, isMobile:false});
@@ -139,7 +149,7 @@ async function latency(page, key, changed) {
     assert.equal(await ipad.evaluate(() => document.documentElement.classList.contains('web-ipad')), true);
     assert.equal(await ipad.evaluate(() => desk.keymaps().then(value => value.mac)), true, 'iPad uses Apple modifier semantics');
     await ipad.waitForFunction(() => document.fonts.check('14px "JetBrains Mono"') && getComputedStyle(document.body).fontFamily.startsWith('"JetBrains Mono"'));
-    await ipad.waitForFunction(() => document.getElementById('send').dataset.webHint === 'Ctrl+Enter / ⌘+Enter');
+    await ipad.waitForFunction(() => document.getElementById('send').dataset.webHint === 'Ctrl+Enter / ⌘+Enter / Ctrl+s / ⌘+s');
     await ipad.keyboard.press('i');
     await ipad.keyboard.type('line one');
     await ipad.keyboard.press('Enter');
@@ -150,8 +160,27 @@ async function latency(page, key, changed) {
     await ipad.waitForFunction(() => [...document.querySelectorAll('#entries *')].some(node => node.textContent.includes('line two')) && draft.value === '');
     results.ipadCmdReturnSent = true;
     const saved = await ipad.evaluate(() => desk.saveConfig('keymaps', keyConfig, userSettings.revision).then(state => state.config.keymaps.mappings.send));
-    assert.deepEqual(saved, ['<C-Enter>', '<M-Enter>'], 'Apple clients can save keymaps; the host keeps its portable default');
+    assert.deepEqual(saved, ['<C-Enter>', '<M-Enter>', '<C-s>', '<M-s>'], 'Apple clients can save keymaps; the host keeps its portable default');
     assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8')).keymaps.mappings.send, undefined);
+    const cdp = await ipad.context().newCDPSession(ipad);
+    const iosKey = async (modifiers, code, text) => {
+      await ipad.keyboard.type(text);
+      await cdp.send('Input.dispatchKeyEvent', {type:'rawKeyDown', modifiers, key:'Unidentified', code, windowsVirtualKeyCode:229, nativeVirtualKeyCode:229});
+      await cdp.send('Input.dispatchKeyEvent', {type:'keyUp', modifiers, key:'Unidentified', code, windowsVirtualKeyCode:229, nativeVirtualKeyCode:229});
+      await ipad.waitForFunction(value => [...document.querySelectorAll('#entries *')].some(node => node.textContent === value) && draft.value === '', text);
+    };
+    await iosKey(2, 'Enter', 'ctrl return with keyCode 229');
+    await iosKey(4, 'Enter', 'cmd return with keyCode 229');
+    await iosKey(4, 'KeyS', 'cmd s with keyCode 229');
+    results.ios229ChordsSent = true;
+    await ipad.keyboard.press('Control+h');
+    await ipad.keyboard.press('Control+l');
+    await ipad.keyboard.press('i');
+    await ipad.keyboard.type('plain 229 stays with the editor');
+    await cdp.send('Input.dispatchKeyEvent', {type:'rawKeyDown', modifiers:0, key:'Unidentified', code:'Enter', windowsVirtualKeyCode:229, nativeVirtualKeyCode:229});
+    await ipad.waitForTimeout(150);
+    assert.equal(await ipad.evaluate(() => draft.value.startsWith('plain 229 stays with the editor')), true, 'unmodified IME-style keys never send');
+    await ipad.keyboard.press('Control+a'); await ipad.keyboard.press('Backspace'); await ipad.keyboard.press('Escape');
     if (shots) await ipad.screenshot({path:path.join(shots, 'web-ipad-landscape.png')});
     await ipad.setViewportSize({width:820, height:1180});
     if (shots) await ipad.screenshot({path:path.join(shots, 'web-ipad-portrait.png')});

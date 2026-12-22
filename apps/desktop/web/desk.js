@@ -5,16 +5,17 @@
   const ipad = /iPad/.test(platform) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   document.documentElement.classList.add('web-host');
   if (ipad) document.documentElement.classList.add('web-ipad');
-  const appleDefaults = () => globalThis.Keymaps?.defaults(true).mappings ?? {send:['<C-Enter>', '<M-Enter>']};
+  const appleDefaults = () => ({...(apple ? globalThis.Keymaps?.defaults(true).mappings : {}), send:apple ? ['<C-Enter>', '<M-Enter>', '<C-s>', '<M-s>'] : ['<C-Enter>', '<C-s>']});
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   function appleKeymaps(keymaps) {
-    if (!apple || !keymaps?.mappings || typeof keymaps.mappings !== 'object') return keymaps;
+    if (!keymaps?.mappings || typeof keymaps.mappings !== 'object') return keymaps;
     const mappings = {...keymaps.mappings};
     for (const [id, keys] of Object.entries(appleDefaults())) if (!Object.hasOwn(mappings, id)) mappings[id] = keys;
+    try { globalThis.Keymaps?.compile({...keymaps, mappings}, apple); } catch { return keymaps; }
     return {...keymaps, mappings};
   }
   function hostKeymaps(keymaps) {
-    if (!apple || !keymaps?.mappings || typeof keymaps.mappings !== 'object') return keymaps;
+    if (!keymaps?.mappings || typeof keymaps.mappings !== 'object') return keymaps;
     const mappings = {...keymaps.mappings};
     for (const [id, keys] of Object.entries(appleDefaults())) if (same(mappings[id], keys)) delete mappings[id];
     return {...keymaps, mappings};
@@ -124,8 +125,20 @@
     }
   };
 
+  const physical = {Enter:'Enter', NumpadEnter:'Enter', BracketLeft:'[', BracketRight:']', Comma:',', Period:'.', Slash:'/', Semicolon:';', Quote:"'", Minus:'-', Equal:'=', Backquote:'`', Backslash:'\\', Space:' '};
+  function physicalKey(event) {
+    const letter = /^Key([A-Z])$/.exec(event.code)?.[1], digit = /^Digit([0-9])$/.exec(event.code)?.[1];
+    return letter ? (event.shiftKey ? letter : letter.toLowerCase()) : digit ?? physical[event.code] ?? null;
+  }
   function capture(event) {
     if (event.defaultPrevented || event.isComposing) return;
+    if ((event.ctrlKey || event.metaKey) && event.isTrusted && (event.keyCode === 229 || ['Unidentified', 'Process', 'Dead'].includes(event.key))) {
+      const key = physicalKey(event);
+      if (!key) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      event.target.dispatchEvent(new KeyboardEvent('keydown', {key, code:event.code, ctrlKey:event.ctrlKey, metaKey:event.metaKey, shiftKey:event.shiftKey, altKey:event.altKey, repeat:event.repeat, bubbles:true, cancelable:true, composed:true}));
+      return;
+    }
     if (event.ctrlKey && !event.metaKey && !event.altKey && (event.key === '[' || event.code === 'BracketLeft') && !event.target.closest?.('.cm-editor')) {
       event.preventDefault(); event.stopImmediatePropagation();
       event.target.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', code:'Escape', bubbles:true, cancelable:true, composed:true}));
@@ -136,6 +149,19 @@
     if (event.ctrlKey && !event.metaKey && !event.altKey && ['p', 's'].includes(event.key.toLowerCase())) event.preventDefault();
   }
   addEventListener('keydown', capture, true);
+  if (location.hash === '#keys') {
+    const rows = [];
+    const panel = document.createElement('pre'); panel.id = 'web-keys'; panel.setAttribute('aria-hidden', 'true');
+    const show = event => {
+      const mods = ['ctrl', 'meta', 'alt', 'shift'].filter(name => event[name + 'Key']).join('+') || '-';
+      const where = event.target.closest?.('#composer') ? 'reply' : event.target.closest?.('dialog') ? 'dialog' : event.target.closest?.('#navigator') ? 'tree' : event.target.closest?.('#conversation') ? 'chat' : 'page';
+      rows.unshift((event.isTrusted ? '' : 'synthetic ') + 'key=' + JSON.stringify(event.key) + ' code=' + event.code + ' keyCode=' + event.keyCode + ' mods=' + mods + ' composing=' + event.isComposing + ' handled=' + event.defaultPrevented + ' in=' + where);
+      rows.length = Math.min(rows.length, 10);
+      panel.textContent = 'Key check (#keys) · newest first\n' + rows.join('\n');
+      if (!panel.isConnected) document.body.append(panel);
+    };
+    addEventListener('keydown', event => setTimeout(() => show(event), 0), true);
+  }
   addEventListener('keydown', guard);
 
   const copyText = async text => {

@@ -13,3 +13,5 @@
 #web-update button[hidden]{display:none}
 html[data-web-events=reconnecting] #status-connection::after{content:" · host reconnecting";color:var(--hl-warn,#d7a65f)}
 #send[data-web-hint]::after{content:' · ' attr(data-web-hint);opacity:.75}
+#web-keys{position:fixed;right:8px;top:8px;z-index:1002;max-width:min(720px,92vw);margin:0;padding:6px 8px;background:#0d1012;color:#cfe3d4;border:1px solid #789b83;font:12px/1.4 var(--ui-font,monospace);white-space:pre-wrap;pointer-events:none}
+.web-host #draft .cm-editor .cm-cursor-primary.cm-cursor{border-left:2px solid var(--focus,#e6ebe7);margin-left:-1px}
