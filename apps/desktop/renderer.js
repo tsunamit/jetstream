@@ -229,7 +229,7 @@ async function openThread(item, options = {}) {
     updateTarget = options.target ?? null;
     if (updateTarget) {
       const card = [...$('entries').children].find(node => node.dataset.messageId === updateTarget);
-      if (card) { card.classList.add('jump-target'); card.scrollIntoView({ block: 'center' }); }
+      if (card) { window.ConversationBuffer?.reveal(card); card.classList.add('jump-target'); card.scrollIntoView({ block: 'center' }); }
     }
     if (options.focus) $(options.focus).focus();
     else if (document.activeElement === $('navigator') || !document.activeElement.closest('aside, #conversation, #composer')) (navigatorRows().find(row=>row.dataset.id===item?.id) ?? $('navigator')).focus();
@@ -385,6 +385,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     const referenceControl=referenceFocus();
     const readingRestore=window.ConversationBuffer?.captureUpdate({initial,target:Boolean(updateTarget&&!navigationTouched&&!cached),pendingRestore:Boolean(pendingViewRestore&&!navigationTouched)});
     entries.replaceChildren(...nodes);
+    window.ConversationBuffer?.group();
     if(referenceControl&&document.activeElement===document.body)restoreReferenceFocus(referenceControl);
     messageState = state;
     messageCache.delete(id); messageCache.set(id, state);
@@ -399,7 +400,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     transcript.scrollTop = older ? oldScroll + transcript.scrollHeight - oldHeight : (!navigationTouched && initial || atBottom && (!navigationTouched || pane === 'conversation') && chatAnchor === null) ? transcript.scrollHeight : oldScroll;
     readingRestore?.({older});
     const target = updateTarget && [...entries.children].find(node => node.dataset.messageId === updateTarget);
-    if (target) { target.classList.add('jump-target'); if (!navigationTouched && !cached) target.scrollIntoView({block:'center'}); }
+    if (target) { window.ConversationBuffer?.reveal(target); target.classList.add('jump-target'); if (!navigationTouched && !cached) target.scrollIntoView({block:'center'}); }
     if (pendingViewRestore) {
       if (!navigationTouched) { restorePaneState(id, pendingViewRestore.modal); restoreReferenceFocus(pendingViewRestore.referenceFocus); transcript.scrollTop = pendingViewRestore.scroll; }
       pendingViewRestore = null;

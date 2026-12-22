@@ -67,9 +67,9 @@ const liveStream = {
         }
         const pre=node.querySelector('pre');
         if (pre.textContent !== item.text) pre.textContent=item.text;
-        const summary=node.querySelector('.conversation-fold > summary');
-        if(summary)summary.textContent='Public tool output · '+item.text.split('\n').length+' lines · live source preview';
+        window.ConversationBuffer?.updateTool(node,item);
       }
+      window.ConversationBuffer?.group();
       if (messageState.started) messageCache.set(id,messageState);
       if(committing) {
         chatPosition=restoreChatLocation(position) ?? chatPosition;

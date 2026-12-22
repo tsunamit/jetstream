@@ -88,11 +88,15 @@ body[data-layout] #composer .composer-actions { margin-top: 3px; }
 .tree-row:focus, li button:focus { background: var(--hl-cursorline); outline: 1px solid var(--focus); outline-offset: -1px; }
 li button[aria-current="true"] { color: var(--hl-select); border-color: transparent; background: transparent; }
 li button[aria-current="true"]:focus { background: var(--hl-cursorline); }
-#entries { gap: 21px; }
+#entries { gap: 0; margin-top: 0; }
 article { padding: 7px 0; }
 article[data-role="user"] { background: #1c2229; }
-article header { margin-bottom: 10px; color: var(--hl-comment); }
-.markdown h1,.markdown h2,.markdown h3,.markdown h4,.markdown h5,.markdown h6 { font-weight: 700; color: var(--hl-info); margin: 21px 0 10px; }
+article header { margin-bottom: 0; color: var(--hl-comment); }
+.markdown h1,.markdown h2,.markdown h3,.markdown h4,.markdown h5,.markdown h6 { font-weight: 700; color: var(--hl-info); margin: 14px 0 4px; }
+.markdown p,.markdown ul,.markdown ol,.markdown blockquote,.markdown table { margin-block: 7px; }
+.markdown li+li { margin-top: 0; }
+.markdown th,.markdown td { padding: 3px 14px; }
+.markdown .code-block,.markdown .attachment { margin-block: 7px; }
 .markdown pre { padding: 7px 14px; background: #1c2229; }
 .markdown blockquote { border-left: 1px solid var(--hl-nontext); padding: 7px 14px; background: transparent; }
 .code-toolbar { padding: 4px 14px; }

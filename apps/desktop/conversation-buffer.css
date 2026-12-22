@@ -1,6 +1,6 @@
 #entries > article {
   border-top: 1px solid var(--hl-border, #38434b);
-  padding-block: 16px;
+  padding-block: 7px;
 }
 #entries > article > header {
   display: flex;
@@ -8,7 +8,7 @@
   align-items: baseline;
   color: var(--hl-comment, #98a5af);
   font: inherit;
-  margin-bottom: 1lh;
+  margin-bottom: 0;
 }
 #entries .message-role {
   position: static;
@@ -21,17 +21,51 @@
   color: var(--hl-info, #a7c5df);
   font-weight: 600;
 }
-.conversation-fold {
-  border-block: 1px solid var(--hl-border, #38434b);
-  margin-block: 1lh;
+#entries > article[data-source="tool"] {
+  border-top: 0;
+  padding-block: 0;
 }
-.conversation-fold > summary {
+#entries > article[data-source="tool"] > header,
+#entries > article[hidden] {
+  display: none;
+}
+#entries > article:not([data-source="tool"]) + article[data-source="tool"] {
+  padding-top: 3px;
+}
+#entries > article[data-source="tool"]:not(:has(+ article[data-source="tool"])) {
+  padding-bottom: 3px;
+}
+.conversation-fold > summary,
+#transcript .tool-run {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 0 2ch;
+  border: 0;
+  background: transparent;
   cursor: pointer;
-  padding-block: 0.35lh;
   color: var(--hl-comment, #98a5af);
   font: inherit;
+  text-align: left;
+  text-indent: -2ch;
+  overflow-wrap: anywhere;
 }
-.conversation-fold > summary:focus-visible {
+.conversation-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.conversation-fold > summary::before,
+#transcript .tool-run::before {
+  content: "▸ ";
+}
+.conversation-fold[open] > summary::before,
+#transcript .tool-run[aria-expanded="true"]::before {
+  content: "▾ ";
+}
+.tool-run-member > .conversation-fold {
+  margin-inline-start: 2ch;
+}
+.conversation-fold > summary:focus-visible,
+#transcript .tool-run:focus-visible {
   outline: 2px solid var(--hl-info, #a7c5df);
   outline-offset: 2px;
 }

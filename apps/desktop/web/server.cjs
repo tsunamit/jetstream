@@ -314,7 +314,7 @@ async function start() {
   userConfig.start();
   if (!fs.existsSync(path.join(root, 'rich.bundle.js')) || !fs.existsSync(path.join(root, 'composer.bundle.js'))) await buildBundles(root);
   if (live) {
-    watch({directory:root, build:changes => changes.some(name => /-entry\.js$|^package\.json$/.test(name)) ? buildBundles(root) : Promise.resolve(), emit:event => {
+    watch({directory:root, build:changes => changes.some(name => /-entry\.js$|^(conversation-buffer\.js|package\.json)$/.test(name)) ? buildBundles(root) : Promise.resolve(), emit:event => {
       if (event.type === 'error') return broadcast('update', {type:'error', message:event.message});
       version = Date.now().toString(36);
       broadcast('update', {type:event.type === 'style' ? 'style' : event.type === 'restart' ? 'restart' : 'renderer', version, changes:event.changes});

@@ -4,17 +4,18 @@
     thread(scope, id) {
       if (!this.scopes.has(scope)) this.scopes.set(scope, new Map());
       const threads = this.scopes.get(scope);
-      if (!threads.has(id)) threads.set(id, {folds:new Map(), following:true, pending:new Set()});
+      if (!threads.has(id)) threads.set(id, {folds:new Map(), expanded:false, following:true, pending:new Set()});
       return threads.get(id);
     }
     snapshot(scope, id) {
       const state = this.thread(scope, id);
-      return {folds:[...state.folds], following:state.following, pending:[...state.pending]};
+      return {folds:[...state.folds], expanded:state.expanded, following:state.following, pending:[...state.pending]};
     }
     restore(scope, id, value) {
       if (!value) return;
       const state = this.thread(scope, id);
       state.folds = new Map(value.folds ?? []);
+      state.expanded = value.expanded === true;
       state.following = value.following !== false;
       state.pending = new Set(value.pending ?? []);
     }
@@ -27,6 +28,41 @@
     const call = node.dataset.preview || node.querySelector?.('[data-conversation-call]')?.dataset.conversationCall;
     return call ? 'call:' + call : node.dataset.messageId || node.dataset.entryKey;
   };
+  const isOpen = (saved, key) => saved.folds.get(key) ?? saved.expanded;
+  const setText = (node, value) => {
+    if (node.firstChild) { if (node.firstChild.data !== value) node.firstChild.data = value; }
+    else node.append(value);
+  };
+  const paintFold = (fold, open) => {
+    fold.open = open;
+    fold.querySelector('.markdown').hidden = !open;
+    fold.querySelector('.tool-detail').hidden = open;
+  };
+  const runKeys = nodes => nodes.map(node => 'run:' + node.querySelector('.conversation-fold').dataset.foldKey);
+  const runOpen = keys => keys.map(key => current().folds.get(key)).find(value => value !== undefined) ?? current().expanded;
+  function summarize(item) {
+    const lines = String(item.text ?? '').trim().split('\n'), first = [...lines[0].trim()];
+    return ' · ' + (first.length > 72 ? first.slice(0, 71).join('') + '…' : first.join('')) + (lines.length > 1 ? ' · +' + (lines.length - 1) + ' lines' : '');
+  }
+  function runLabel(nodes) {
+    const counts = new Map();
+    for (const node of nodes) {
+      const name = node.querySelector('.tool-name').textContent;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return nodes.length + ' tools · ' + [...counts].map(([name, count]) => name + (count > 1 ? ' ×' + count : '')).join(', ');
+  }
+  function change(update, control) {
+    const anchor = visible => control ? control.getBoundingClientRect().top : adapter.cursorTop?.(visible) ?? null;
+    const top = anchor(true), restore = adapter.capture(false);
+    update();
+    adapter.invalidate();
+    restore();
+    const next = top === null ? null : anchor(false);
+    if (next !== null) adapter.viewport.scrollTop += next - top;
+    api.pause();
+    if (control) adapter.focusFold(control);
+  }
   const api = {
     State,
     configure(value) { adapter = value; },
@@ -34,9 +70,9 @@
     restore(value) {
       state.restore(scope(), adapter?.id(), value);
       for (const fold of adapter?.entries.querySelectorAll('.conversation-fold') ?? []) {
-        fold.open = current().folds.get(fold.dataset.foldKey) !== false;
-        fold.querySelector('.markdown').hidden = !fold.open;
+        paintFold(fold, isOpen(current(), fold.dataset.foldKey));
       }
+      api.group();
       api.status();
     },
     wrapTool(body, item, threadId) {
@@ -47,37 +83,113 @@
       fold.dataset.foldKey = key;
       const ownerScope = scope();
       const saved = state.thread(ownerScope, threadId);
-      fold.open = saved.folds.get(key) !== false;
-      body.hidden = !fold.open;
       const summary = document.createElement('summary');
-      summary.textContent = 'Public tool output · ' + String(item.text ?? '').split('\n').length + ' lines';
-      summary.title = 'Collapsed output is excluded from conversation search. Expand to search its contents.';
+      const name = document.createElement('span'), detail = document.createElement('span');
+      name.className = 'tool-name';
+      name.textContent = item.tool || 'tool';
+      detail.className = 'tool-detail';
+      detail.textContent = summarize(item);
+      summary.append(name, detail);
+      summary.title = (item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) + ' · ' : '') + 'Collapsed output is excluded from conversation search. Expand to search its contents.';
       fold.append(summary, body);
+      paintFold(fold, isOpen(saved, key));
       const remember = () => {
         body.hidden = !fold.open;
+        detail.hidden = fold.open;
         if (adapter?.id() === threadId && scope() === ownerScope) saved.folds.set(key, fold.open);
       };
       fold.addEventListener('toggle', remember);
       summary.addEventListener('click', event => {
         if (!adapter || adapter.id() !== threadId || scope() !== ownerScope) return;
         event.preventDefault();
-        api.setFold(fold, !fold.open);
+        api.setFold(fold, !fold.open, event.detail ? summary : null);
       });
       return fold;
     },
-    setFold(fold, open) {
-      const restore = adapter.capture(false);
-      fold.open = open;
-      fold.querySelector('.markdown').hidden = !open;
-      current().folds.set(fold.dataset.foldKey, open);
+    updateTool(node, item) {
+      const detail = node.querySelector('.tool-detail');
+      if (detail) setText(detail, summarize(item));
+    },
+    group() {
+      if (!root.document || !adapter) return;
+      const runs = [];
+      let run = null;
+      for (const node of adapter.entries.children) {
+        if (!node.querySelector(':scope > .conversation-fold')) { run = null; continue; }
+        if (!run) runs.push(run = []);
+        run.push(node);
+      }
+      for (const nodes of runs) {
+        const grouped = nodes.length > 1, open = !grouped || runOpen(runKeys(nodes));
+        let header = nodes.map(node => node.querySelector(':scope > .tool-run')).find(Boolean);
+        for (const node of nodes) {
+          for (const stale of node.querySelectorAll(':scope > .tool-run')) if (stale !== header || !grouped) stale.remove();
+        }
+        if (grouped) {
+          if (!header) {
+            header = document.createElement('button');
+            header.type = 'button';
+            header.className = 'tool-run';
+            header.addEventListener('click', event => api.setRun(header, header.getAttribute('aria-expanded') !== 'true', event.detail ? header : null));
+          }
+          if (header.parentElement !== nodes[0]) nodes[0].prepend(header);
+          setText(header, runLabel(nodes));
+          header.setAttribute('aria-expanded', String(open));
+        }
+        nodes.forEach((node, index) => {
+          node.toolRun = grouped ? header : null;
+          node.toolRunNodes = grouped ? nodes : null;
+          node.classList.toggle('tool-run-member', grouped);
+          node.hidden = !open && index > 0;
+          node.querySelector(':scope > .conversation-fold').hidden = !open;
+        });
+      }
+    },
+    setRun(header, open, control) {
+      const nodes = header.closest('article').toolRunNodes;
+      change(() => {
+        for (const key of runKeys(nodes)) current().folds.set(key, open);
+        api.group();
+      }, control);
+    },
+    setAll(open) {
+      change(() => {
+        current().folds.clear();
+        current().expanded = open;
+        for (const fold of adapter.entries.querySelectorAll('.conversation-fold')) paintFold(fold, open);
+        api.group();
+      });
+    },
+    reveal(node) {
+      if (!node?.toolRun || node.toolRun.getAttribute('aria-expanded') === 'true') return;
+      for (const key of runKeys(node.toolRunNodes)) current().folds.set(key, true);
+      api.group();
       adapter.invalidate();
-      restore();
-      api.pause();
+    },
+    setFold(fold, open, control) {
+      change(() => {
+        paintFold(fold, open);
+        current().folds.set(fold.dataset.foldKey, open);
+      }, control);
     },
     canFold() { return Boolean(adapter?.foldAtCursor()); },
     toggleFold() {
       const fold = adapter?.foldAtCursor();
-      if (fold) api.setFold(fold, !fold.open);
+      if (!fold) return;
+      if (fold.matches('.tool-run')) api.setRun(fold, fold.getAttribute('aria-expanded') !== 'true');
+      else api.setFold(fold, !fold.open);
+    },
+    openFold() {
+      const fold = adapter?.foldAtCursor();
+      if (fold?.matches('.tool-run')) api.setRun(fold, true);
+      else if (fold && !fold.open) api.setFold(fold, true);
+    },
+    closeFold() {
+      const fold = adapter?.foldAtCursor();
+      if (!fold) return;
+      const run = fold.closest('article').toolRun;
+      if (fold.open) api.setFold(fold, false);
+      else if (run) api.setRun(run, false);
     },
     moveMessage(delta) { api.pause(); adapter?.moveMessage(delta); },
     pause() { if (adapter?.id()) current().following = false; },
@@ -103,6 +215,7 @@
       const restore = adapter.capture(false);
       return ({older = false} = {}) => {
         if (adapter.id() !== id || scope() !== ownerScope) return;
+        api.group();
         adapter.invalidate();
         if (following && !adapter.selected() && !older) {
           adapter.viewport.scrollTop = adapter.viewport.scrollHeight;
