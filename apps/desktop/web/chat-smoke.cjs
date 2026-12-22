@@ -118,7 +118,7 @@ const near = (a, b, message) => assert.ok(Math.abs(a - b) <= 1.5, message + ': '
       fs.mkdirSync(shots, {recursive:true});
       const capture = async (name, viewport, prepare) => {
         const view = await open(fixture.base, viewport);
-        await view.evaluate(() => { $('conversation').focus(); chatPosition = 0; paintChat(); ConversationBuffer.pause(); transcript.scrollTop = 0; });
+        await view.evaluate(() => { $('conversation').focus(); chatPosition = 0; paintChat(); ConversationBuffer.pause(); transcript.scrollTop = 0; keyboardMode(); });
         if (prepare) await prepare(view);
         await view.waitForTimeout(400); await view.screenshot({path:path.join(shots, name + '.png')}); await view.close();
       };

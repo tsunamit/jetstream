@@ -3,12 +3,17 @@
 }
 #entries > article {
   display: grid;
-  grid-template-columns: 4ch 6ch minmax(0, 1fr);
+  grid-template-columns: 1ch minmax(0, 1fr);
   column-gap: 1ch;
   padding-block: 3px;
 }
+#entries > article::before {
+  content: "•" / "";
+  grid-area: 1 / 1;
+  color: var(--hl-info, #a7c5df);
+}
 #entries > article > * {
-  grid-column: 3;
+  grid-column: 2;
   min-width: 0;
 }
 #entries > article > header {
@@ -16,58 +21,56 @@
   color: var(--hl-comment, #98a5af);
 }
 #entries > article > header > * {
-  grid-column: 3;
+  grid-column: 2;
   justify-self: start;
 }
-#entries > article > header > .message-role {
-  position: static;
-  grid-area: 1 / 1;
-  width: auto;
-  height: auto;
-  margin: 0;
-  overflow: visible;
-  clip-path: none;
-  color: var(--hl-info, #a7c5df);
-}
 #entries > article > header > time {
-  grid-area: 1 / 2;
+  display: none;
 }
-#entries > article > .markdown {
-  grid-row: 1;
-}
+#entries > article > .markdown,
 #entries > article > header > a {
   grid-row: 1;
 }
 #entries > article:has(> header > a) > .markdown {
   grid-row: 2;
 }
-#entries > article[data-source="agent"] > header > time {
-  justify-self: end;
+#entries > article[data-source="agent"]::before {
+  content: "◆" / "";
 }
 #entries > article:not([data-source="user"], [data-source="assistant"], [data-source="agent"], [data-source="tool"]) {
-  grid-template-rows: var(--ui-line, 21px) auto;
   > header > .message-role {
-    grid-column: 1 / 3;
-  }
-  > header > time {
-    grid-area: 2 / 1;
+    position: static;
+    grid-row: 1;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
   }
   > .markdown {
-    grid-row: 1 / span 2;
+    grid-row: 2;
   }
 }
 #entries > article[data-role="user"] {
   padding-block: 4px;
-  border-top: 1px solid var(--hl-border, #38434b);
   background: var(--hl-winbar-nc, #242c35);
-  box-shadow: inset 3px 0 var(--hl-select, #a8c7b0);
 }
-#entries > article[data-role="user"] > header > .message-role {
+#entries > article[data-role="user"]::before {
+  content: "›" / "";
   color: var(--hl-select, #a8c7b0);
+  font-weight: 700;
+}
+#entries > article[data-role="user"] > .markdown > p:first-child {
   font-weight: 700;
 }
 #entries > article[data-source="tool"] {
   padding-block: 0;
+}
+#entries > article[data-source="tool"]::before {
+  content: none;
+}
+#entries > article[data-source="tool"] > :is(.tool-run, .conversation-fold) {
+  grid-column: 1 / -1;
 }
 #entries > article[data-source="tool"] > header,
 #entries > article[hidden] {
@@ -97,15 +100,6 @@
 #entries .code-toolbar,
 #entries .code-toolbar button {
   padding-block: 0;
-}
-@container (max-width: 440px) {
-  #entries > article > .markdown,
-  #entries > article > :is(.tool-run, .conversation-fold) {
-    grid-column: 1 / -1;
-  }
-  #entries > article > .markdown {
-    grid-row: 2;
-  }
 }
 .conversation-fold > summary,
 #transcript .tool-run {

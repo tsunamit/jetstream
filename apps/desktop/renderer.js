@@ -119,6 +119,11 @@ const keyboardMode = () => {
     sequence:keySequence.length ? 'KEYS ' + keySequence.map(displayKey).join(' ') : '',
     connection:demoMode ? 'DEMO' : $('connection-state').textContent
   };
+  if(!inDraft&&pane==='conversation'){
+    const piece=chatText().pieces.find(p=>p.start<=chatPosition&&p.end>chatPosition),node=piece?.node.nodeType===Node.TEXT_NODE?piece.node.parentElement:piece?.node;
+    const time=node?.closest('article')?.querySelector(':scope > header > time')?.textContent;
+    if(time)status.context=time+' · '+status.context;
+  }
   if(resolved.scope==='separator'){status.mode='RESIZE';status.position='Arrows resize · Shift: 40px · Home/End bounds';status.pane=document.activeElement.getAttribute('aria-label');}
   if(resolved.scope==='attention'){
     const attention=typeof workActivity!=='undefined'?workActivity.attention:null;
