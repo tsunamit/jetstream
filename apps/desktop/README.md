@@ -38,9 +38,10 @@ The same renderer runs in a browser. `web/server.cjs` is a small Node host that 
 ```sh
 npm ci && npm run build
 npm run web                      # http://127.0.0.1:4310, Mock unless CAPY_API_KEY is set
-node web/server.cjs --watch --host=0.0.0.0 --port=4310   # LAN / iPad
-JETSTREAM_WEB_TOKEN=<24+ chars> CAPY_API_KEY=capy_... node web/server.cjs --host=0.0.0.0
+JETSTREAM_WEB_TOKEN=<24+ chars> npm run web   # then, for iPad: tailscale serve 4310
 ```
+
+Other devices need HTTPS. Over plain `http://<LAN address>` the browser withholds APIs the renderer needs, and composing and sending do not work. Keep the host on localhost and put an HTTPS proxy such as `tailscale serve` in front of it. Use one device at a time: the host keeps a single live stream and one connection for all clients.
 
 - **Updates without rebuilding:** `--watch` serves files straight from this folder. CSS changes swap in place; renderer changes show **Reload now**. Drafts are stashed in host memory before reload and on page hide, so typing survives. Host (`.cjs`) changes need a host restart.
 - **Live safety:** on localhost Live works as on the Mac. Beyond localhost, Live and Connect are refused unless `JETSTREAM_WEB_TOKEN` is set; then every request needs the token cookie (open `/?token=...` once per device). A key entered in Connect stays in host memory for the session; it is never returned to the browser or written to disk.
