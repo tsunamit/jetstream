@@ -465,7 +465,7 @@ async function messageNodes(items, id) {
         }
       }
       card.setAttribute('aria-label', label.textContent === 'YOU' ? 'Your message' : label.textContent + ' message');
-      date.textContent = item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+      date.textContent = item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hourCycle:'h23'}) : '';
       let text;
       if(item.outgoingLocal){text=document.createElement('div');text.className='markdown outgoing-text';text.textContent=item.text;}
       else text=await window.richText.render(item, id, () => thread?.id === id ? navigationRequest : null);

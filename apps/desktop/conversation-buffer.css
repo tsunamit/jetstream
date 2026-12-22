@@ -1,39 +1,111 @@
+#transcript {
+  padding-top: 0;
+}
 #entries > article {
-  border-top: 1px solid var(--hl-border, #38434b);
-  padding-block: 7px;
+  display: grid;
+  grid-template-columns: 4ch 6ch minmax(0, 1fr);
+  column-gap: 1ch;
+  padding-block: 3px;
+}
+#entries > article > * {
+  grid-column: 3;
+  min-width: 0;
 }
 #entries > article > header {
-  display: flex;
-  gap: 1ch;
-  align-items: baseline;
+  display: contents;
   color: var(--hl-comment, #98a5af);
-  font: inherit;
-  margin-bottom: 0;
 }
-#entries .message-role {
+#entries > article > header > * {
+  grid-column: 3;
+  justify-self: start;
+}
+#entries > article > header > .message-role {
   position: static;
+  grid-area: 1 / 1;
   width: auto;
   height: auto;
   margin: 0;
   overflow: visible;
   clip-path: none;
-  white-space: normal;
   color: var(--hl-info, #a7c5df);
-  font-weight: 600;
+}
+#entries > article > header > time {
+  grid-area: 1 / 2;
+}
+#entries > article > .markdown {
+  grid-row: 1;
+}
+#entries > article > header > a {
+  grid-row: 1;
+}
+#entries > article:has(> header > a) > .markdown {
+  grid-row: 2;
+}
+#entries > article[data-source="agent"] > header > time {
+  justify-self: end;
+}
+#entries > article:not([data-source="user"], [data-source="assistant"], [data-source="agent"], [data-source="tool"]) {
+  grid-template-rows: var(--ui-line, 21px) auto;
+  > header > .message-role {
+    grid-column: 1 / 3;
+  }
+  > header > time {
+    grid-area: 2 / 1;
+  }
+  > .markdown {
+    grid-row: 1 / span 2;
+  }
+}
+#entries > article[data-role="user"] {
+  padding-block: 4px;
+  border-top: 1px solid var(--hl-border, #38434b);
+  background: var(--hl-winbar-nc, #242c35);
+  box-shadow: inset 3px 0 var(--hl-select, #a8c7b0);
+}
+#entries > article[data-role="user"] > header > .message-role {
+  color: var(--hl-select, #a8c7b0);
+  font-weight: 700;
 }
 #entries > article[data-source="tool"] {
-  border-top: 0;
   padding-block: 0;
 }
 #entries > article[data-source="tool"] > header,
 #entries > article[hidden] {
   display: none;
 }
-#entries > article:not([data-source="tool"]) + article[data-source="tool"] {
-  padding-top: 3px;
+#entries .markdown :where(p, ul, ol, blockquote, table, .code-block, .attachment) {
+  margin-block: 4px;
 }
-#entries > article[data-source="tool"]:not(:has(+ article[data-source="tool"])) {
-  padding-bottom: 3px;
+#entries .markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 7px 0 0;
+}
+#entries .markdown > :first-child {
+  margin-top: 0;
+}
+#entries .markdown > :last-child {
+  margin-bottom: 0;
+}
+#entries .markdown li :is(ul, ol) {
+  margin-block: 0;
+}
+#entries .markdown :is(th, td, blockquote) {
+  padding-block: 0;
+}
+#entries .markdown pre {
+  padding-block: 3px;
+}
+#entries .code-toolbar,
+#entries .code-toolbar button {
+  padding-block: 0;
+}
+@container (max-width: 440px) {
+  #entries > article > .markdown,
+  #entries > article > :is(.tool-run, .conversation-fold) {
+    grid-column: 1 / -1;
+  }
+  #entries > article > .markdown {
+    grid-row: 2;
+  }
 }
 .conversation-fold > summary,
 #transcript .tool-run {
