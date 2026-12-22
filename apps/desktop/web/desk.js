@@ -5,7 +5,28 @@
   const ipad = /iPad/.test(platform) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   document.documentElement.classList.add('web-host');
   if (ipad) document.documentElement.classList.add('web-ipad');
-  const withPlatform = value => value && typeof value === 'object' && typeof value.mac === 'boolean' ? {...value, mac:apple} : value;
+  const appleDefaults = () => globalThis.Keymaps?.defaults(true).mappings ?? {send:['<C-Enter>', '<M-Enter>']};
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function appleKeymaps(keymaps) {
+    if (!apple || !keymaps?.mappings || typeof keymaps.mappings !== 'object') return keymaps;
+    const mappings = {...keymaps.mappings};
+    for (const [id, keys] of Object.entries(appleDefaults())) if (!Object.hasOwn(mappings, id)) mappings[id] = keys;
+    return {...keymaps, mappings};
+  }
+  function hostKeymaps(keymaps) {
+    if (!apple || !keymaps?.mappings || typeof keymaps.mappings !== 'object') return keymaps;
+    const mappings = {...keymaps.mappings};
+    for (const [id, keys] of Object.entries(appleDefaults())) if (same(mappings[id], keys)) delete mappings[id];
+    return {...keymaps, mappings};
+  }
+  function withPlatform(value) {
+    if (!value || typeof value !== 'object' || typeof value.mac !== 'boolean') return value;
+    const result = {...value, mac:apple};
+    if (result.config?.keymaps) result.config = {...result.config, keymaps:appleKeymaps(result.config.keymaps)};
+    else if (result.config?.mappings) result.config = appleKeymaps(result.config);
+    if (result.repairKeymaps?.mappings) result.repairKeymaps = appleKeymaps(result.repairKeymaps);
+    return result;
+  }
   async function request(name, args, keepalive = false) {
     const response = await fetch('desk/' + name, {method:'POST', keepalive, credentials:'same-origin', headers:{'Content-Type':'application/json', 'X-Jetstream-Desk':'1'}, body:JSON.stringify({args})});
     if (!response.ok) return {error:response.status === 401 || response.status === 403 ? 'Web host refused the request (' + response.status + '). Reload the page.' : 'Web host returned HTTP ' + response.status + '.', code:'provider'};
@@ -13,6 +34,8 @@
   }
   let providerContext;
   const invoke = name => async (...args) => {
+    if (name === 'saveConfig' && args[0] === 'keymaps') args[1] = hostKeymaps(args[1]);
+    if (name === 'saveKeymaps') args[0] = hostKeymaps(args[0]);
     const result = await request(name, args);
     if (result.error) throw Object.assign(new Error(result.error), {code:result.code});
     if (name === 'status' && !providerContext) providerContext = result.value.provider;
@@ -37,7 +60,7 @@
   const events = new EventSource('desk/events');
   const dispatch = (kind, value) => { for (const callback of listeners[kind]) { try { callback(value); } catch (error) { console.error(error); } } };
   events.addEventListener('stream', event => dispatch('stream', JSON.parse(event.data)));
-  events.addEventListener('config', event => dispatch('config', withPlatform(JSON.parse(event.data))));
+  events.addEventListener('config', event => { dispatch('config', withPlatform(JSON.parse(event.data))); queueMicrotask(sendHint); });
   events.addEventListener('version', event => {
     const {version} = JSON.parse(event.data);
     if (loadedVersion === null) loadedVersion = version;
@@ -143,7 +166,17 @@
     provider:{...Object.fromEntries(Object.entries(providerMethods).map(([name, operation]) => [name, providerInvoke(operation)])), onStream:listen('stream')},
     onStream:listen('stream'), onConfig:listen('config'), onZoom:listen('zoom'), onDev:listen('dev'), web};
   Object.defineProperty(window, 'desk', {value:Object.freeze(surface), writable:false, configurable:false});
+  function sendHint() {
+    const button = document.getElementById('send');
+    if (!button || typeof mappingLabel !== 'function') return;
+    let label = '';
+    try { label = mappingLabel('send'); } catch {}
+    if (label) button.dataset.webHint = label; else delete button.dataset.webHint;
+  }
+  document.addEventListener('focusin', event => { if (event.target.closest?.('#composer')) sendHint(); });
   document.addEventListener('DOMContentLoaded', () => {
+    const send = document.getElementById('send');
+    if (send) new MutationObserver(sendHint).observe(send, {attributes:true, attributeFilter:['title']});
     const remember = document.getElementById('remember-key');
     if (remember) { remember.checked = false; remember.disabled = true; remember.parentElement.lastChild.textContent = ' Session only · the web host keeps the key in memory'; }
     const note = document.querySelector('#key-form > p');

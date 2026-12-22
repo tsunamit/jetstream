@@ -228,22 +228,22 @@ async function invoke(name, args) {
   }
 }
 
-const types = {'.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.json':'application/manifest+json', '.html':'text/html; charset=utf-8'};
+const types = {'.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.json':'application/manifest+json', '.html':'text/html; charset=utf-8', '.woff2':'font/woff2'};
 const security = {'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer', 'X-Frame-Options':'DENY', 'Cross-Origin-Opener-Policy':'same-origin'};
 function staticPath(pathname) {
   const name = decodeURIComponent(pathname.slice(1));
-  if (/^web\/(desk\.js|web\.css|manifest\.webmanifest|icon\.svg)$/.test(name)) return path.join(__dirname, name.slice(4));
+  if (/^web\/(desk\.js|web\.css|manifest\.webmanifest|icon\.svg|fonts\/[a-z0-9-]+\.woff2)$/.test(name)) return path.join(__dirname, name.slice(4));
   if (/^assets\/[a-z0-9-]+\.png$/.test(name)) return path.join(root, name);
   if (/^[a-z0-9-]+(\.bundle)?\.(js|css)$/.test(name) && !name.endsWith('-entry.js') && !name.startsWith('dev-')) return path.join(root, name);
   return null;
 }
-const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'";
+const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'";
 async function page() {
   const html = await fsp.readFile(path.join(root, 'index.html'), 'utf8');
   return html
     .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '<meta http-equiv="Content-Security-Policy" content="' + csp.replace("; frame-ancestors 'none'", '') + '">')
     .replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">\n  <meta name="apple-mobile-web-app-capable" content="yes">\n  <meta name="mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-title" content="Jetstream">\n  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n  <meta name="theme-color" content="#151819">\n  <link rel="manifest" href="web/manifest.webmanifest">\n  <link rel="icon" href="web/icon.svg">\n  <link rel="apple-touch-icon" href="web/icon.svg">')
-    .replace('<link rel="stylesheet" href="workspace-theme.css">', '<link rel="stylesheet" href="workspace-theme.css">\n  <link rel="stylesheet" href="web/web.css">\n  <script src="web/desk.js"></script>');
+    .replace('<link rel="stylesheet" href="workspace-theme.css">', '<link rel="stylesheet" href="workspace-theme.css">\n  <link rel="preload" href="web/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="web/web.css">\n  <script src="web/desk.js"></script>');
 }
 function sameOrigin(request) {
   const site = request.headers['sec-fetch-site'];
