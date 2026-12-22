@@ -132,7 +132,7 @@
             header.className = 'tool-run';
             header.addEventListener('click', event => api.setRun(header, header.getAttribute('aria-expanded') !== 'true', event.detail ? header : null));
           }
-          if (header.parentElement !== nodes[0]) nodes[0].prepend(header);
+          if (header.parentElement !== nodes[0]) nodes[0].querySelector(':scope > .conversation-fold').before(header);
           setText(header, runLabel(nodes));
           header.setAttribute('aria-expanded', String(open));
         }

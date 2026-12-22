@@ -1,39 +1,128 @@
+#entries {
+  --measure: 88ch;
+  --gap: 10px;
+}
 #entries > article {
+  padding-block: var(--gap) 0;
+}
+#entries > article:last-child {
+  padding-bottom: var(--gap);
+}
+#entries > article[data-role="user"] {
   border-top: 1px solid var(--hl-border, #38434b);
   padding-block: 7px;
 }
+#entries > article:has(+ article[data-role="user"]) {
+  padding-bottom: 14px;
+}
+#entries > article[data-role="user"]:has(+ article[data-role="user"]) {
+  padding-bottom: 7px;
+}
+#entries > article[data-source="tool"] + article[data-source="tool"] {
+  padding-top: 0;
+}
+#entries > article[hidden] {
+  display: none;
+}
 #entries > article > header {
   display: flex;
-  gap: 1ch;
+  gap: 0 2ch;
   align-items: baseline;
   color: var(--hl-comment, #98a5af);
   font: inherit;
   margin-bottom: 0;
 }
+#entries > article > header > time {
+  order: 1;
+  margin-left: auto;
+}
 #entries .message-role {
   position: static;
+  order: -1;
   width: auto;
   height: auto;
   margin: 0;
   overflow: visible;
   clip-path: none;
   white-space: normal;
-  color: var(--hl-info, #a7c5df);
-  font-weight: 600;
+  color: inherit;
+  font-weight: 700;
 }
-#entries > article[data-source="tool"] {
-  border-top: 0;
-  padding-block: 0;
+#entries > article[data-role="user"] .message-role {
+  color: var(--hl-fg, #d5dbdf);
 }
-#entries > article[data-source="tool"] > header,
-#entries > article[hidden] {
+#entries > article:is([data-source="assistant"],[data-source="tool"]) + article[data-source="assistant"]:not([data-preview], :has(> .markdown > :is(.code-block,table):first-child)) > header {
+  float: right;
+  margin-left: 2ch;
+}
+#entries > article:is([data-source="assistant"],[data-source="tool"]) + article[data-source="assistant"] .message-role,
+#entries > article:is([data-source="assistant"],[data-source="tool"]) + article[data-source="tool"] > header {
   display: none;
 }
-#entries > article:not([data-source="tool"]) + article[data-source="tool"] {
-  padding-top: 3px;
+#entries .markdown > :is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6),
+#entries .outgoing-text {
+  max-width: var(--measure);
 }
-#entries > article[data-source="tool"]:not(:has(+ article[data-source="tool"])) {
-  padding-bottom: 3px;
+#entries .conversation-fold > .markdown > * {
+  max-width: 100%;
+}
+#entries .markdown > :where(p,ul,ol,blockquote,table,.code-block,.attachment) {
+  margin-block: var(--gap);
+}
+#entries .markdown > :is(h1,h2,h3,h4,h5,h6) {
+  margin-block: 14px 4px;
+}
+#entries .markdown > :is(h1,h2,h3,h4,h5,h6) + :not(h1,h2,h3,h4,h5,h6) {
+  margin-top: 4px;
+}
+#entries .markdown > :first-child {
+  margin-top: 0;
+}
+#entries .markdown > :last-child {
+  margin-bottom: 0;
+}
+#entries .markdown :is(ul,ol) {
+  padding-left: 3ch;
+}
+#entries .markdown ol:has(> li:nth-child(10)) {
+  padding-left: 4ch;
+}
+#entries .markdown li > :is(ul,ol) {
+  margin-block: 0;
+}
+#entries .markdown blockquote {
+  padding: 0 0 0 2ch;
+}
+#entries .markdown :not(pre) > code {
+  padding: 0;
+}
+#entries .markdown .code-block,
+#entries .markdown pre {
+  background: #1c2229;
+}
+#entries .markdown .code-toolbar {
+  padding: 3px 2ch 0;
+}
+#entries .markdown .code-toolbar button {
+  padding: 0;
+  color: inherit;
+}
+#entries .markdown pre {
+  padding: 0 2ch 5px;
+}
+#entries .markdown :is(th,td) {
+  padding: 0 4ch 0 0;
+  background: transparent;
+}
+#entries .markdown :is(th,td):last-child {
+  padding-right: 0;
+}
+#entries .markdown th {
+  font-weight: 700;
+  box-shadow: inset 0 -1px var(--hl-border, #38434b);
+}
+#entries .markdown tbody tr:nth-child(even) {
+  background: transparent;
 }
 .conversation-fold > summary,
 #transcript .tool-run {

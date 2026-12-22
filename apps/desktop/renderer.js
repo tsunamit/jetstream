@@ -450,7 +450,7 @@ async function messageNodes(items, id) {
       const header = document.createElement('header');
       const date = document.createElement('time');
       const label = document.createElement('span');
-      label.textContent = ({ user:'YOU', assistant:'CAPY', agent:'AGENT' })[item.source] ?? String(item.source ?? 'EVENT').toUpperCase();
+      label.textContent = ({ user:'YOU', assistant:'CAPY', tool:'CAPY', agent:'AGENT' })[item.source] ?? String(item.source ?? 'EVENT').toUpperCase();
       label.className = 'message-role';
       if(item.liveDelivery){const status=document.createElement('span');status.className='send-status';status.textContent='Delivered live · history syncing';header.append(status);}
       if(item.outgoingState){
@@ -464,7 +464,7 @@ async function messageNodes(items, id) {
           card.title=item.outgoingStatus+' · '+outgoing.items.get(item.clientKey).error;
         }
       }
-      card.setAttribute('aria-label', label.textContent === 'YOU' ? 'Your message' : label.textContent + ' message');
+      card.setAttribute('aria-label', label.textContent === 'YOU' ? 'Your message' : (item.source === 'tool' ? 'TOOL' : label.textContent) + ' message');
       date.textContent = item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
       let text;
       if(item.outgoingLocal){text=document.createElement('div');text.className='markdown outgoing-text';text.textContent=item.text;}
