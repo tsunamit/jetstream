@@ -112,6 +112,13 @@
     },
     group() {
       if (!root.document || !adapter) return;
+      let answered = false;
+      for (const node of [...adapter.entries.children].reverse()) {
+        if (node.dataset.role === 'user') answered = false;
+        const answer = !answered && node.dataset.source === 'assistant';
+        node.classList.toggle('turn-answer', answer);
+        answered ||= answer;
+      }
       const runs = [];
       let run = null;
       for (const node of adapter.entries.children) {
