@@ -1,0 +1,17 @@
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/jetbrains-mono-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/jetbrains-mono-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{--ui-font:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace}
+.web-host body{height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+.web-host #zoom-indicator,.web-host #open-config{display:none}
+.web-host{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+.web-ipad body{-webkit-tap-highlight-color:transparent}
+.web-ipad input,.web-ipad select,.web-ipad textarea{font-size:max(16px,1em)}
+#web-update{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1001;display:flex;gap:10px;align-items:center;max-width:90vw;background:var(--hl-normal,#202629);color:var(--hl-fg,#e6ebe7);border:1px solid var(--hl-border,#789b83);padding:3px 8px;font:inherit}
+#web-update[hidden]{display:none}
+#web-update button[hidden]{display:none}
+html[data-web-events=reconnecting] #status-connection::after{content:" · host reconnecting";color:var(--hl-warn,#d7a65f)}
+#send[data-web-hint]::after{content:' · ' attr(data-web-hint);opacity:.75}
+#web-keys{position:fixed;right:8px;top:8px;z-index:1002;max-width:min(720px,92vw);margin:0;padding:6px 8px;background:#0d1012;color:#cfe3d4;border:1px solid #789b83;font:12px/1.4 var(--ui-font,monospace);white-space:pre-wrap;pointer-events:none}
+.web-host #draft .cm-editor .cm-cursor-primary.cm-cursor{border-left:2px solid var(--focus,#e6ebe7);margin-left:-1px}

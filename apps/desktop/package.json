@@ -41,13 +41,15 @@
     "history-smoke": "node history-smoke.cjs",
     "picker-smoke": "node picker-smoke.cjs",
     "postinstall": "install-electron",
-    "pack": "electron-packager . 'Jetstream' --platform=darwin --arch=arm64 --out=dist --ignore='^/(dist|build|\\.gitignore|dev-.*|(Capy Terminal Dev|Jetstream Dev)\\.command|DEV\\.md|.*-smoke\\.cjs|smoke\\.cjs|.*\\.test\\.cjs|(README|PROVIDERS)\\.md|test-support\\.cjs|hidden-proof\\.cjs)$' --app-bundle-id=local.ryan.capy-terminal --overwrite",
+    "pack": "electron-packager . 'Jetstream' --platform=darwin --arch=arm64 --out=dist --ignore='^/(dist|build|\\.gitignore|dev-.*|(Capy Terminal Dev|Jetstream Dev)\\.command|DEV\\.md|.*-smoke\\.cjs|smoke\\.cjs|.*\\.test\\.cjs|(README|PROVIDERS)\\.md|test-support\\.cjs|hidden-proof\\.cjs|web)$' --app-bundle-id=local.ryan.capy-terminal --overwrite",
     "postpack": "codesign --force --deep --sign - 'dist/Jetstream-darwin-arm64/Jetstream.app'",
     "composer-smoke": "node composer-smoke.cjs",
     "halfpage-smoke": "node halfpage-smoke.cjs",
     "hidden-proof": "node hidden-proof.cjs",
     "windows-smoke": "node windows-smoke.cjs",
-    "branding-smoke": "node branding-smoke.cjs"
+    "branding-smoke": "node branding-smoke.cjs",
+    "web": "node web/server.cjs --watch",
+    "web-smoke": "node web/web-smoke.cjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",
