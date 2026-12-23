@@ -3,7 +3,11 @@
 @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/jetbrains-mono-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/jetbrains-mono-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 :root{--ui-font:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace}
-.web-host body{height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+.web-host body{zoom:var(--web-zoom,1);height:calc(100vh / var(--web-zoom,1));height:calc(100dvh / var(--web-zoom,1));padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+.web-host #workspace-message #keymaps-button{margin-right:0}
+#web-zoom{display:flex;background:var(--hl-statusline)}
+#web-zoom button{border:0;padding:0 6px;min-width:3ch;background:transparent;color:var(--hl-fg)}
+#web-zoom button:not(:disabled):hover{background:var(--hl-select);color:var(--hl-select-fg)}
 .web-host #zoom-indicator,.web-host #open-config{display:none}
 .web-host{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 .web-ipad body{-webkit-tap-highlight-color:transparent}
