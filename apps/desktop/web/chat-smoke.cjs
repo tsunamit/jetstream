@@ -44,6 +44,8 @@ const near = (a, b, message) => assert.ok(Math.abs(a - b) <= 1.5, message + ': '
     assert.match(text, /bash · pnpm playwright test offline-retry/, 'a single tool is its own line');
     assert.doesNotMatch(text, /31 passed \(31\)|retry-banner\.ts\n/, 'collapsed output is not in the buffer');
 
+    assert.equal(await page.locator('#entries button.tool-run, #entries button .tool-run').count(), 0, 'Safari does not paint the cursor highlight inside a button');
+
     await place(page, 'I’ll trace');
     await page.keyboard.press('j');
     assert.match((await read(page)).line, /^5 tools/, 'j lands on the collapsed run');

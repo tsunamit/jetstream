@@ -134,9 +134,10 @@
         }
         if (grouped) {
           if (!header) {
-            header = document.createElement('button');
-            header.type = 'button';
+            header = document.createElement('div');
+            header.setAttribute('role', 'button');
             header.className = 'tool-run';
+            header.addEventListener('mousedown', event => { if (event.detail > 1) event.preventDefault(); });
             header.addEventListener('click', event => api.setRun(header, header.getAttribute('aria-expanded') !== 'true', event.detail ? header : null));
           }
           if (header.parentElement !== nodes[0]) nodes[0].prepend(header);
