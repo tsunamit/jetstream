@@ -6,6 +6,7 @@
   "description": "Unknown harmless keys are preserved but ignored. Runtime additionally rejects private/unsafe field names and validates known command IDs, platform keys, scopes and shortcut collisions.",
   "properties": {
     "version": {"const": 1},
+    "theme": {"enum": ["default", "tokyo-night", "oled"], "default": "default"},
     "showToolActivity": {"type": "boolean", "default": true},
     "keymaps": {
       "type": "object",

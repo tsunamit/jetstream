@@ -5,7 +5,7 @@ const {createHash, randomUUID} = require('node:crypto');
 const Keymaps = require('./keymaps.js');
 const Layout = require('./layout-state.js');
 
-const defaults = mac => ({version:1, keymaps:Keymaps.defaults(mac), layout:Layout.defaults(), showToolActivity:true});
+const defaults = mac => ({version:1, theme:'default', keymaps:Keymaps.defaults(mac), layout:Layout.defaults(), showToolActivity:true});
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);
 function parseJSON(bytes) {
   try { return JSON.parse(bytes); }
@@ -27,6 +27,7 @@ function validate(value, mac) {
   }
   inspect(value);
   const config = {...defaults(mac), ...value};
+  if (!['default','tokyo-night','oled'].includes(config.theme)) throw Error('theme: expected default, tokyo-night or oled.');
   try { Keymaps.compile(config.keymaps, mac); } catch(error) { throw Error('keymaps: ' + error.message); }
   try { config.layout = Layout.config(config.layout); } catch(error) { throw Error('layout: ' + error.message); }
   if (typeof config.showToolActivity !== 'boolean') throw Error('showToolActivity: expected true or false.');

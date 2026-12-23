@@ -21,7 +21,10 @@ chords using the same keymap compiler as the app. An empty command array unmaps
 that command. Omitted command arrays use the app defaults. Composer editing and
 Visual/operator ownership are unchanged.
 
-The config contains only keymaps, pane sizes, centered reading and public tool
+Set `"theme": "tokyo-night"` or `"theme": "oled"` at the top level to switch
+palettes. Set `"theme": "default"` or omit the field for the original colors.
+
+The config contains only the theme, keymaps, pane sizes, centered reading and public tool
 visibility. No API keys, tokens, model choices, profiles, history, executable
 plugins or remote includes belong here. Private/unsafe field names are rejected,
 including inside unknown metadata. Harmless unknown JSON keys are retained by

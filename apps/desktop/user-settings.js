@@ -12,6 +12,7 @@ function applyUserConfig(state,force=false) {
     say($('layout-status').textContent);
   }
   clearKeySequence();
+  document.documentElement.dataset.theme=state.config.theme;
   keyConfig=state.config.keymaps;keyMac=state.mac;
   keyBindings=Keymaps.compile(keyConfig,keyMac);keyRepairConfig=state.repairKeymaps;keyReady=true;
   composer.cancelInsertChord();

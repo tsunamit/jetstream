@@ -12,5 +12,6 @@
     "replyHeight": 128,
     "centeredReading": true
   },
+  "theme": "default",
   "showToolActivity": true
 }
