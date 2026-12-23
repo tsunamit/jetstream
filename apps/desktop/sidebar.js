@@ -114,6 +114,7 @@ const workTree = {
       if(item.id===thread?.id)b.setAttribute('aria-current','true');
       if(row.children)b.setAttribute('aria-expanded',String(Boolean(row.expanded)));
       const meta=document.createElement('span');meta.className='thread-meta';meta.textContent=[item.code,!item.isProject?WorkTree.status(item):'',WorkTree.status(item)==='needs-you'?item.status:'',row.finished?'just finished turn → '+WorkTree.status(item):'',this.state.stale?'stale':'',!this.config.projectRoots?this.state.data.projects.find(p=>p.id===item.projectId)?.name:''].filter(Boolean).join(' · ');
+      if(document.documentElement.dataset.explorer && this.config.counts && row.children)meta.dataset.count=row.count;
       const details=document.createElement('span');details.className='row-details';details.textContent=meta.textContent;meta.replaceChildren(details);
       const type=document.createElement('span');type.className='tree-type row-details';type.textContent=item.isProject?'Project':item.isCaptain?'Captain':item.parentId?'Crew thread':'Thread';
       if(item.parentId){const parent=this.state.data.captains.find(i=>i.id===item.parentId);type.textContent+=' · crew of '+(parent?.title||parent?.name||'Captain not loaded');}
@@ -150,6 +151,50 @@ const workTree = {
   expand(id,value){const set=new Set(this.config.expanded);if(value??!set.has(id))set.add(id);else set.delete(id);this.config.expanded=[...set];this.render();this.save();}
 };
 let lastNavigatorId = null;
+if(document.documentElement.dataset.explorer){
+  workTree.enabled=true;
+  $('connect').hidden=true;
+  $('connection-mode').disabled=true;
+  const root=document.documentElement,bar=$('tree-winbar'),nav=$('navigator');
+  const views=['Base','Tree','Lines','Touch'];
+  const buttons=views.map(view=>{
+    const button=document.createElement('button');
+    button.textContent=view;
+    button.setAttribute('aria-pressed',String(view===root.dataset.explorer));
+    button.title=view+' · v cycles layouts from the tree';
+    button.onclick=()=>choose(view);
+    return button;
+  });
+  const options=document.createElement('button');
+  options.textContent='⋯';
+  options.title='Project, filters and actions';
+  options.setAttribute('aria-label',options.title);
+  options.setAttribute('aria-expanded','false');
+  options.onclick=()=>{
+    const open=nav.classList.toggle('show-options');
+    options.setAttribute('aria-expanded',String(open));
+    nav.scrollTop=0;
+  };
+  function choose(view){
+    root.dataset.explorer=view;
+    buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===view)));
+    options.hidden=view==='Base';
+    const rows=navigatorRows();
+    const target=rows.find(row=>row.dataset.id===(lastNavigatorId??thread?.id))??rows[0];
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'nearest'});
+    if(target && target.getBoundingClientRect().bottom+nav.scrollTop<=nav.getBoundingClientRect().bottom)nav.scrollTop=0;
+  }
+  bar.replaceChildren(...buttons,options);
+  nav.addEventListener('keydown',event=>{
+    if(!event.target.closest('#threads,#tree-winbar')||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    if(event.key==='v'){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      choose(views[(views.indexOf(root.dataset.explorer)+1)%views.length]);
+    }
+  },true);
+}
 toggleSidebar(sidebarVisible,false);
 $('toggle-sidebar').onclick=()=>toggleSidebar();
 document.addEventListener('focusin',event=>{const id=event.target.closest('#threads button')?.dataset.id;if(id)lastNavigatorId=id;});

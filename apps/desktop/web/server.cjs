@@ -28,7 +28,8 @@ const mac = process.env.JETSTREAM_WEB_MAC === '1';
 const token = option('token', process.env.JETSTREAM_WEB_TOKEN || '');
 delete process.env.JETSTREAM_WEB_TOKEN;
 const loopback = ['127.0.0.1', '::1', 'localhost'].includes(host);
-const liveAllowed = loopback || token.length >= 24;
+const explorer = process.argv.includes('--explorer');
+const liveAllowed = !explorer && (loopback || token.length >= 24);
 const environmentKey = liveAllowed ? process.env.CAPY_API_KEY ?? '' : '';
 delete process.env.CAPY_API_KEY;
 const liveRefused = 'Live mode needs an access token when the web host listens beyond localhost. Restart it with JETSTREAM_WEB_TOKEN (24+ characters).';
@@ -36,6 +37,27 @@ const liveRefused = 'Live mode needs an access token when the web host listens b
 const provider = new ProviderSession();
 const previews = new Previews();
 const fixture = demo();
+if (explorer) {
+  const {threads,captains,activity} = fixture.activity();
+  threads.find(t=>t.id==='t1').parentId='c1';
+  const groups = [
+    ['Release captain', ['Verify signing','Package arm64 build','Check rollback path','Publish release notes','Tag stable branch']],
+    ['Editor', ['Restore cursor position','Fix block selection','Map leader keys','Trim trailing spaces','Align gutter','Test split resizing','Search across buffers']],
+    ['Web client', ['Reconnect on wake','Cache font assets','Sync draft state','Polish empty states','Audit focus order','Compare touch targets','Restore tab history']],
+    ['Transport', ['Retry queued requests','Batch read receipts','Stream tool updates','Keep socket alive','Cancel stale reads','Measure latency']],
+    ['Design system', ['Contrast check','Review icons','Tune code blocks','Compare dark themes','Check zoom levels','Update snapshots']]
+  ];
+  for (const [i,[title,names]] of groups.entries()) {
+    const parentId = i ? `group${i}` : 'c1';
+    if (i) captains.push({id:parentId,projectId:'p1',code:`JET-C${i+2}`,title,status:'idle',isCaptain:true});
+    names.forEach((name,j) => threads.push({
+      id:`sample${i}-${j}`,projectId:'p1',parentId,code:`JET-${110+i*10+j}`,title:name,
+      status:j===2?'working':'idle',needsYou:j===4 && i%2===1,hasUnreads:j===1
+    }));
+    names.forEach((name,j)=>activity.push({id:`event${i}-${j}`,threadId:`sample${i}-${j}`,
+      title:name,kind:j===2?'running':'results',detail:`${title} · ${name}\n\nSample thread for keyboard navigation.`,minutes:i*10+j+1}));
+  }
+}
 const attachments = new Map();
 const creates = new Map();
 const sends = new Map();
@@ -99,12 +121,15 @@ const operations = {
     provider.stream(input);
   },
   workspaceConfig: async () => {
+    if (explorer) return {config:{...WorkTree.defaults(),projectRoots:true,sections:['captains','threads'],
+      expanded:['project:p1',...fixture.activity().captains.map(c=>c.id)]}};
     try {
       if ((await fsp.stat(treePath())).size > 64000) throw Error('Configuration is too large.');
       return {config:WorkTree.config(JSON.parse(await fsp.readFile(treePath(), 'utf8')))};
     } catch (error) { return {config:WorkTree.defaults(), error:error.code === 'ENOENT' ? '' : 'Saved work-tree settings were not changed: ' + error.message}; }
   },
   saveWorkspaceConfig: async value => {
+    if (explorer) return WorkTree.config(value);
     const config = WorkTree.config(value), destination = treePath();
     configWrite = configWrite.catch(() => {}).then(async () => {
       await fsp.mkdir(dataDirectory, {recursive:true});
@@ -241,6 +266,7 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inl
 async function page() {
   const html = await fsp.readFile(path.join(root, 'index.html'), 'utf8');
   return html
+    .replace('<html lang="en">', explorer ? '<html lang="en" data-explorer="Tree">' : '<html lang="en">')
     .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '<meta http-equiv="Content-Security-Policy" content="' + csp.replace("; frame-ancestors 'none'", '') + '">')
     .replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">\n  <meta name="apple-mobile-web-app-capable" content="yes">\n  <meta name="mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-title" content="Jetstream">\n  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n  <meta name="theme-color" content="#151819">\n  <link rel="manifest" href="web/manifest.webmanifest">\n  <link rel="icon" href="web/icon.svg">\n  <link rel="apple-touch-icon" href="web/icon.svg">')
     .replace('<link rel="stylesheet" href="workspace-theme.css">', '<link rel="stylesheet" href="workspace-theme.css">\n  <link rel="preload" href="web/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="web/web.css">\n  <script src="web/desk.js"></script>');
