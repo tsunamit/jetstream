@@ -87,8 +87,10 @@
     </section>
       <div id="attention-host"></div>
       <div id="reply-resize" class="split-handle" role="separator" tabindex="0" aria-label="Reply height" aria-orientation="horizontal" aria-controls="composer" title="Drag to resize reply · Up/Down · Home/End · double-click to reset"></div>
-      <form id="composer" aria-labelledby="composer-title" tabindex="-1">
-        <div class="workspace-winbar" id="reply-winbar"><span id="composer-title">Reply</span><span id="reply-buffer-state"></span><span id="reply-buffer-mode"></span></div>
+      <form id="composer" aria-labelledby="composer-title" aria-describedby="reply-buffer-state reply-buffer-mode" tabindex="-1">
+        <span class="sr-only" id="composer-title">Reply</span>
+        <span class="sr-only" id="reply-buffer-state"></span>
+        <span class="sr-only" id="reply-buffer-mode"></span>
         <div id="draft" aria-label="Reply editor"></div>
         <div class="composer-actions"><button id="edit-reply" type="button" aria-label="Edit reply">Edit</button><button id="send" type="submit" disabled>Queue reply</button></div>
       </form>

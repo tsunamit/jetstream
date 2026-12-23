@@ -72,11 +72,7 @@ button { background: transparent; }
 #title { font-weight: 400; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .conversation-identity { flex-shrink: 0; }
 #thread-code { color: var(--hl-select); font-weight: 400; }
-#composer #composer-title { margin: 0; }
 body[data-layout] #composer { padding-top: 0; padding-bottom: 7px; background: var(--hl-normal-nc); }
-#reply-winbar { margin: 0 calc(-1 * var(--content-gutter,32px)) 4px; padding-inline: var(--content-gutter,14px); }
-#reply-buffer-state { color: var(--hl-warn); margin-right: auto; }
-#reply-buffer-mode { color: inherit; }
 body[data-layout] #composer .composer-actions { margin-top: 3px; }
 #composer .composer-actions button { padding: 2px 7px; }
 #composer #send { background: transparent; color: var(--hl-select); }
@@ -125,7 +121,6 @@ article header { margin-bottom: 10px; color: var(--hl-comment); }
   #conversation .thread-head>div:first-child { display: flex; flex-wrap: wrap; gap: 0 7px; }
   #conversation .thread-head>div:last-child { display: block; }
   #conversation-runtime { grid-area: auto; }
-  #reply-buffer-mode { display: none; }
   #status-position { display: none; }
   #statusline>span { padding: 2px 7px; }
   #picker-preview { border-radius: 0; }

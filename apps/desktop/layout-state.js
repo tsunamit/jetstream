@@ -1,5 +1,5 @@
 (function(root){
-  const defaults=()=>({version:1,sidebarWidth:280,replyHeight:128,centeredReading:true});
+  const defaults=()=>({version:1,sidebarWidth:280,replyHeight:100,centeredReading:true});
   function config(value){
     if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!Object.hasOwn(defaults(),key)))throw Error('Invalid layout configuration.');
     const c={...defaults(),...value};
