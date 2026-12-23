@@ -26,6 +26,7 @@ const start = async () => {
     await page.goto(base);
     await page.waitForFunction(count => keyReady && !messageBusy && $('entries').children.length === count, fixture.base.length);
 
+    await page.waitForTimeout(1500);
     requests.length = 0;
     await page.evaluate(() => { client.cancelContent().catch(() => {}); return client.content(thread.id, {}); });
     assert.deepEqual(requests.slice(0, 3), ['cancel sent', 'cancel done', 'messages'], 'a read waits for the cancel sent before it');
