@@ -15,3 +15,36 @@ html[data-web-events=reconnecting] #status-connection::after{content:" · host r
 #send[data-web-hint]::after{content:' · ' attr(data-web-hint);opacity:.75}
 #web-keys{position:fixed;right:8px;top:8px;z-index:1002;max-width:min(720px,92vw);margin:0;padding:6px 8px;background:#0d1012;color:#cfe3d4;border:1px solid #789b83;font:12px/1.4 var(--ui-font,monospace);white-space:pre-wrap;pointer-events:none}
 .web-host #draft .cm-editor .cm-cursor-primary.cm-cursor{border-left:2px solid var(--focus,#e6ebe7);margin-left:-1px}
+
+#navigator { --ui-size:13px; --ui-line:18px; --tree-step:15px; padding:0; scroll-padding-top:32px; }
+#tree-winbar { margin:0; padding:0; gap:0; }
+#tree-winbar #projects { flex:1; min-width:0; margin:0; color:inherit; background-color:transparent; }
+#tree-winbar button { width:40px; }
+#tree-winbar :is(button,select) { height:30px; border:0; }
+#tree-winbar button[aria-expanded=true] { background:var(--hl-select); color:var(--hl-select-fg); }
+#navigator label[for=projects] { display:none; }
+#navigator > :is(.tree-toolbar,#tree-controls,#filter-state,#pins,#activity-links) { padding-inline:8px; }
+#navigator:not(.tree-options-visible) > :is(.tree-toolbar,#pins,#activity-links,#filter-state:has(#clear-filters[hidden])),
+#navigator:not(.tree-options-visible) #tree-controls > :not(#tree-health[data-stale=true]) { display:none; }
+#threads, #threads li { margin:0; }
+#threads .tree-section, #threads-heading {
+  --ui-size:11px; color:var(--hl-comment); background:var(--hl-winbar-nc);
+  margin:0; padding:1px 9px; letter-spacing:.08em;
+}
+#navigator #threads button {
+  height:24px; padding:0 7px 0 calc(6px + var(--tree-step) * var(--tree-depth,0)) !important;
+  gap:3px; border:0;
+}
+#threads .thread-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#threads [data-kind=project] { color:var(--hl-select); }
+#threads [data-kind=captain] { color:var(--hl-info); }
+#threads [aria-expanded] .thread-name { line-height:24px!important; }
+#navigator #threads .tree-disclosure { color:inherit; width:16px; line-height:24px!important; }
+#threads .thread-meta[data-count]::after { content:attr(data-count); }
+#navigator #threads .tree-row[aria-level]::before,
+#navigator #threads .tree-row[aria-level]::after { content:none; }
+#navigator #threads [data-kind=thread][data-parent]:not([data-parent=""])::before {
+  content:""; position:absolute; inset:0 auto 0 calc(var(--tree-step) * var(--tree-depth) - 5px);
+  width:8px; border-left:1px solid #485864;
+  background:linear-gradient(#485864,#485864) left center / 8px 1px no-repeat;
+}
