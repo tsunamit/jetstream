@@ -395,7 +395,15 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     if (cached) nextDelay = 100;
     else if (state.next && !stalled && !older && autoPages < 200) nextDelay = 100;
     else if (!state.next && !older && !cached && !stalled && !demoMode) nextDelay = 15000;
-    $('message-health').textContent = cached ? 'Cached history · checking for updates…' : stalled ? 'Messages still settling or cursor unchanged. Retry to continue.' : state.next ? autoPages >= 200 ? 'Paused after 200 pages. More history remains; Refresh continues.' : 'Loading history toward latest… ' + state.pages + ' pages loaded.' : 'Loaded through the latest available page.';
+    const health = $('message-health');
+    if (!cached && !stalled && !state.next) {
+      const complete = document.createElement('span');
+      complete.className = 'sr-only';
+      complete.textContent = 'Loaded through the latest available page.';
+      health.replaceChildren(complete);
+    } else {
+      health.textContent = cached ? 'Cached history · checking for updates…' : stalled ? 'Messages still settling or cursor unchanged. Retry to continue.' : autoPages >= 200 ? 'Paused after 200 pages. More history remains; Refresh continues.' : 'Loading history toward latest… ' + state.pages + ' pages loaded.';
+    }
     transcript.scrollTop = older ? oldScroll + transcript.scrollHeight - oldHeight : (!navigationTouched && initial || atBottom && (!navigationTouched || pane === 'conversation') && chatAnchor === null) ? transcript.scrollHeight : oldScroll;
     readingRestore?.({older});
     const target = updateTarget && [...entries.children].find(node => node.dataset.messageId === updateTarget);
