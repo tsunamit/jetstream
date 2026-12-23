@@ -41,6 +41,7 @@ const creates = new Map();
 const sends = new Map();
 const sessionDrafts = new Map();
 const clients = new Set();
+const pages = new Map();
 let readController = new AbortController();
 let transcriptController = new AbortController();
 let workspaceRead, connection, userConfig, version = Date.now().toString(36);
@@ -50,9 +51,9 @@ const broadcast = (event, data) => {
   const frame = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
   for (const client of clients) client.write(frame);
 };
-const emitStream = batch => {
+const emitStream = (batch, page) => {
   for (const frame of batch.events) if (frame.event === 'transcript') for (const a of frame.data.attachments || []) attachments.set(batch.id + ':' + a.file.fileId, a.file);
-  broadcast('stream', {...batch, context:provider.scope});
+  pages.get(page)?.write('event: stream\ndata: ' + JSON.stringify({...batch, context:provider.scope}) + '\n\n');
 };
 const treePath = () => path.join(dataDirectory, 'workspace-' + Workspace.scope(connection.key, connection.demo) + '.json');
 
@@ -61,7 +62,7 @@ function changed() {
   provider.stop();
   readController.abort(); readController = new AbortController();
   const generation = provider.generation + 1;
-  const emit = batch => { if (provider.generation === generation) emitStream(batch); };
+  const emit = (batch, page) => { if (provider.generation === generation) emitStream(batch, page); };
   provider.use(capyProvider({key:connection.key, mock:connection.demo, fixture, signal:() => readController.signal, transcriptSignal:() => transcriptController.signal, emit}), Workspace.scope(connection.key, connection.demo));
   creates.clear(); sends.clear(); workspaceRead = null; attachments.clear();
   return connection.status();
@@ -102,11 +103,11 @@ const operations = {
   openConfig: () => { throw Error('The web client cannot open host files. Edit ' + userConfig.file + ' on the server, then Reload config.'); },
   layoutState: () => ({config:userConfig.config.layout, error:userConfig.error}),
   saveLayout: (value, revision) => userConfig.update('layout', value, revision).config.layout,
-  streamAck: (token, sequence) => { if (typeof token !== 'string' || !Number.isSafeInteger(sequence)) throw Error('Invalid stream acknowledgment.'); provider.ack(token, sequence); },
-  stream: input => {
-    if (input === null) { provider.stop(); return; }
+  streamAck: (token, sequence, page) => { if (typeof token !== 'string' || !Number.isSafeInteger(sequence)) throw Error('Invalid stream acknowledgment.'); provider.ack(token, sequence, page); },
+  stream: (input, page) => {
+    if (input === null) { provider.stop(page); return; }
     if (!input || Object.keys(input).some(k => !['id','token'].includes(k))) throw Error('Invalid stream request.');
-    provider.stream(input);
+    provider.stream(input, page);
   },
   threadAction: input => provider.call('manage', input),
   workspaceConfig: async () => {
@@ -208,7 +209,8 @@ function media(id, fileId) {
 
 const writes = ['send','createThread','createCaptain','threadReceipt','threadAction'];
 const connectionSafe = ['status','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
-async function invoke(name, args) {
+const pageId = value => /^[a-f0-9-]{36}$/.test(value) ? value : '';
+async function invoke(name, args, page) {
   try {
     const handler = Object.hasOwn(operations, name) && operations[name];
     if (!handler || !Array.isArray(args)) throw Error('Unknown operation.');
@@ -217,6 +219,8 @@ async function invoke(name, args) {
       args.pop();
       if (context.scope !== provider.scope || context.generation !== provider.generation) throw new ProviderError('stale', 'Provider or account changed. Reload this view.');
     }
+    if (name === 'stream') args = [args[0], page];
+    if (name === 'streamAck') args = [args[0], args[1], page];
     if (connection.busy && !connectionSafe.includes(name)) throw Error('Connection change in progress.');
     const write = writes.includes(name);
     if (write) connection.activeWrites++;
@@ -278,9 +282,13 @@ async function handle(request, response) {
     if (url.pathname === '/desk/events' && request.method === 'GET') {
       response.writeHead(200, {...security, 'Content-Type':'text/event-stream', 'Cache-Control':'no-store', 'X-Accel-Buffering':'no', Connection:'keep-alive'});
       response.write('retry: 1500\nevent: version\ndata: ' + JSON.stringify({version}) + '\n\n');
-      clients.add(response);
-      const ping = setInterval(() => response.write(': ping\n\n'), 20000);
-      request.on('close', () => { clearInterval(ping); clients.delete(response); });
+      const page = pageId(url.searchParams.get('page'));
+      clients.add(response); pages.set(page, response);
+      const ping = setInterval(() => response.write('event: ping\ndata: {}\n\n'), 20000);
+      request.on('close', () => {
+        clearInterval(ping); clients.delete(response);
+        if (pages.get(page) === response) { pages.delete(page); provider.stop(page); }
+      });
       return;
     }
     if (url.pathname === '/desk/download' && request.method === 'GET') {
@@ -294,7 +302,7 @@ async function handle(request, response) {
     if (!name || request.method !== 'POST' || !String(request.headers['content-type']).startsWith('application/json')) return send(404, 'Not found');
     let input;
     try { input = await body(request); } catch { return send(400, JSON.stringify({error:'Invalid request.', code:'invalid'}), {'Content-Type':'application/json'}); }
-    return send(200, JSON.stringify(await invoke(name, input.args)), {'Content-Type':'application/json'});
+    return send(200, JSON.stringify(await invoke(name, input.args, pageId(request.headers['x-jetstream-page']))), {'Content-Type':'application/json'});
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') return send(405, 'Method not allowed');
   if (url.pathname === '/' || url.pathname === '/index.html') return send(200, await page(), {'Content-Type':types['.html'], 'Content-Security-Policy':csp});

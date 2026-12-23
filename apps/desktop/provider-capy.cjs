@@ -16,7 +16,11 @@ const capabilities = demo => ({
 });
 
 function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoFetch, fetcher = (...args) => fetch(...args)}) {
-  const streams = new Streams({emit,fetcher});
+  const shared = new Streams({emit,fetcher}), channels = new Map();
+  const channel = page => {
+    if(!channels.has(page))channels.set(page,new Streams({emit:batch=>emit(batch,page),fetcher,shared}));
+    return channels.get(page);
+  };
   const client = () => api(key,fetcher,signal());
   const data = () => mock ? fixture : client();
   return {
@@ -91,8 +95,11 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       return Shape.conversation({...item,isCaptain:kind==='captain'});
     },
     attachment:(id,fileId,loadSignal) => api(key,fetcher,AbortSignal.any([signal(),loadSignal])).attachment(id,fileId),
-    stream:input => streams.start({...input,scope:Workspace.scope(key,mock),key,mock,demoFetch}),
-    ack:(...args) => streams.ack(...args), stop:() => streams.stop()
+    stream:(input,page='') => channel(page).start({...input,scope:Workspace.scope(key,mock),key,mock,demoFetch}),
+    ack:(token,sequence,page='') => channels.get(page)?.ack(token,sequence),
+    stop:page => {
+      for(const id of page===undefined?[...channels.keys()]:[page]) {channels.get(id)?.stop();channels.delete(id);}
+    }
   };
 }
 const validateKey = candidate => api(candidate).projects();

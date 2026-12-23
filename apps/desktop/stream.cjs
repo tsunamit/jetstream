@@ -79,9 +79,10 @@ function retryAfter(value, now = Date.now()) {
 }
 
 class Streams {
-  constructor({fetcher = (...args) => fetch(...args), emit, random = Math.random, wait = delay, stall = 45000}) {
+  constructor({fetcher = (...args) => fetch(...args), emit, random = Math.random, wait = delay, stall = 45000, shared}) {
     this.fetcher = fetcher; this.emit = emit; this.random = random; this.wait = wait; this.stall = stall;
     this.cursors = new Map(); this.cooldowns = new Map(); this.blocked = new Set(); this.limited = new Set(); this.active = null; this.serial = 0;
+    if (shared) for (const key of ['cursors','cooldowns','blocked','limited']) this[key] = shared[key];
   }
   stop() { const a = this.active; this.active = null; if (a) { a.controller.abort(); clearTimeout(a.flushTimer); } }
   start({id, token, scope, key, mock = false, demoFetch}) {
