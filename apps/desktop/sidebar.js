@@ -128,6 +128,7 @@ const workTree = {
         if(typeof readState!=='undefined')readState.decorate(b,item);
       }
       if(this.config.counts&&row.children){
+        meta.dataset.count=row.count;
         const children=this.state.data.threads.filter(i=>item.isProject?i.projectId===item.projectId:i.parentId===item.id);
         const working=children.filter(i=>i.status==='working'&&!i.archived).length;
         const unread=item.isProject&&typeof readState!=='undefined'?children.filter(i=>readState.value(i)===true).length:0;
