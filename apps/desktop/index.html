@@ -9,8 +9,11 @@
   <link rel="stylesheet" href="activity.css">
   <link rel="stylesheet" href="attention-list.css">
   <link rel="stylesheet" href="conversation-buffer.css">
+  <link rel="stylesheet" href="agent-phase.css">
   <link rel="stylesheet" href="command-discovery.css">
   <link rel="stylesheet" href="workspace-theme.css">
+  <link rel="stylesheet" href="appearance.css">
+  <script src="appearance.js"></script>
   <script defer src="reference-targets.js"></script>
   <script defer src="rich.bundle.js"></script>
   <script defer src="keymaps.js"></script>
@@ -24,6 +27,7 @@
   <script defer src="layout-state.js"></script>
   <script defer src="transcript.js"></script>
   <script defer src="stream-state.js"></script>
+  <script defer src="agent-phase.js"></script>
   <script defer src="unread-state.js"></script>
   <script defer src="activity-state.js"></script>
   <script defer src="attention-list.js"></script>
@@ -55,6 +59,7 @@
     <button id="toggle-sidebar" type="button" aria-controls="navigator" aria-expanded="true">Hide sidebar</button>
     <button id="new-thread-top-button" type="button">New thread</button>
     <button id="find">Find thread</button>
+    <button id="open-settings" aria-haspopup="dialog">Settings</button>
     <details id="workspace-actions"><summary>Workspace actions</summary><div class="actions"><button id="back" disabled>← Back</button><button id="forward" disabled>Forward →</button><label>Mode <select id="connection-mode" aria-label="Connection mode"><option value="mock">Mock</option><option value="live">Live</option></select></label><span id="connection-state" class="badge">OFFLINE</span><button id="connect">Connect</button><button id="help">? Shortcuts</button></div></details>
   </header>
   <main>
@@ -84,6 +89,7 @@
         <button id="newer" hidden>Newer messages</button>
         <span id="message-health" role="status"></span>
       </div>
+      <div id="agent-phase" aria-label="Agent activity" hidden><span class="work-indicator" aria-hidden="true"></span><span id="agent-phase-label" role="status"></span><span id="agent-phase-elapsed"></span><span id="agent-phase-detail"></span><span id="agent-phase-note"></span></div>
     </section>
       <div id="attention-host"></div>
       <div id="reply-resize" class="split-handle" role="separator" tabindex="0" aria-label="Reply height" aria-orientation="horizontal" aria-controls="composer" title="Drag to resize reply · Up/Down · Home/End · double-click to reset"></div>
@@ -97,13 +103,28 @@
   </main>
   <footer id="statusline" aria-label="Editor status"><span id="mode">NORMAL</span><span id="pane">navigator</span><span id="status-context"></span><span id="status-position"></span><span id="status-sequence" aria-live="polite"></span><span id="status-connection"></span><span class="keys" id="active-keys"></span></footer>
   <div id="workspace-message" aria-label="Workspace messages"><span id="notice" role="status" aria-live="polite"></span><button id="keymaps-button">Keymaps</button></div>
+  <dialog id="app-settings" aria-labelledby="app-settings-title">
+    <header><h2 id="app-settings-title">Settings</h2><button id="close-settings">Close</button></header>
+    <section aria-labelledby="appearance-title">
+      <h3 id="appearance-title">Appearance</h3>
+      <fieldset>
+        <legend>Theme</legend>
+        <div id="theme-options"></div>
+      </fieldset>
+      <p id="theme-storage" class="muted" role="status">Saved on this device only.</p>
+    </section>
+    <nav aria-label="Other settings">
+      <button id="settings-keymaps">Keymaps and layout →</button>
+      <button id="settings-help">Keyboard shortcuts →</button>
+    </nav>
+  </dialog>
   <dialog id="shortcuts">
     <form method="dialog"><header><h2>Keyboard shortcuts</h2><button aria-label="Close shortcuts">Close</button></header></form>
     <p>Tab moves focus. Enter activates focused buttons. Escape cancels dialogs/pending sequences and keeps the composer in Normal. The composer uses CodeMirror Vim (counts, operators, text objects, Visual/block, search, registers, macros, undo/redo, dot), not a Neovim runtime. Keymaps can be changed from the header.</p><dl id="active-shortcuts"></dl>
   </dialog>
   <dialog id="keymaps-settings" aria-labelledby="keymaps-title">
     <header><h2 id="keymaps-title">Keymaps</h2><button id="close-keymaps">Close</button></header>
-    <details class="keymap-guide"><summary>Binding scopes and notation</summary><p>App navigation runs in navigator and chat. The reply is a separate window below chat. Use leader w h/j/k/l, Ctrl W then h/j/k/l, or direct Ctrl h/j/k/l. Direct Ctrl window moves also work while editing; leader sequences run only in Normal/Visual. Idle app leader/pane/Alt-history bindings also work in composer Normal/Visual; other editor keys belong to the bundled Vim engine. Chat mappings also run in chat Visual. Explicit legacy composerNormal aliases remain supported. Global runs in the main window, including reply, but never in a dialog. Picker mappings run in Query and Browse; plain Browse motions never replace query typing. Ctrl PageDown/PageUp changes collection. No letter mappings run in unrelated text fields. Composer Ctrl O/I/R/D/U always belong to Vim; Ex/search prompts never trigger app commands.</p>
+    <details class="keymap-guide"><summary>Binding scopes and notation</summary><p>App navigation runs in navigator and chat. The reply is a separate window below chat. Use leader w h/j/k/l, Ctrl W then h/j/k/l, or direct Ctrl h/j/k/l. Direct Ctrl window moves also work while editing; leader sequences run only in Normal/Visual. Idle app leader/pane/Alt-history bindings also work in composer Normal/Visual; other editor keys belong to the bundled Vim engine. Chat mappings also run in chat Visual. Explicit legacy composerNormal aliases remain supported. Global runs in the main window, including reply, but never in a dialog. Picker mappings run in Query and Browse; plain Browse motions never replace query typing. Ctrl PageDown/PageUp changes collection. No letter mappings run in unrelated text fields. Ctrl O/I also go back/forward through views from composer Insert and idle Normal. Composer Ctrl R/D/U always belong to Vim; Ex/search prompts never trigger app commands.</p>
     <p>To use Space as leader, enter &lt;Space&gt; in the Leader field below, then click Save keymaps. Press Space, r, d for recently done turns; Space, r, t for recent threads overall; Space, r, c for recent captain visits. Space w h/j/k/l moves between windows; Space w w cycles them. These leader sequences run in Normal mode. Command K on Mac (Ctrl Shift K on Linux) is a separate quick opener. Typing jk in composer Insert returns to Normal; configure it in Reply: enter composer normal.</p>
     <p>Use letters (gt), &lt;leader&gt;rd, &lt;Space&gt;, &lt;Enter&gt;, &lt;C-w&gt;h. C = Ctrl, A = Alt, M = Meta (Mac), S = Shift, D = platform primary. Separate alternatives with |. Empty means unmapped. Escape cancels; Tab and native editing shortcuts are reserved.</p></details>
     <p id="keymaps-location" class="muted"></p>

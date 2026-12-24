@@ -193,8 +193,11 @@
     if (mods.length && key.length === 1) key = key.toLowerCase();
     return [...mods, key].join(':');
   }
+  function historyChord(binding) {
+    return ['back','forward'].includes(binding.id) && binding.keys.length === 1 && /^C:.$/.test(binding.keys[0]);
+  }
   function composerBinding(binding, mode, idle) {
-    if (['back','forward'].includes(binding.id) && binding.keys.some(key=>['C:o','C:i'].includes(key))) return false;
+    if (historyChord(binding)) return mode === 'insert' || mode === 'normal' && idle;
     if (binding.id === 'normal' && binding.keys.every(key=>key.length===1)) return false;
     const chord = /^(?:[ACMS]:)+/.test(binding.keys[0]);
     if (binding.scope === 'global' || binding.id === 'send' || binding.id === 'normal') return true;
@@ -220,7 +223,7 @@
       return {key,label:leaf?actions[leaf.id][0]:'+ '+(labels.length===1?labels[0]:'Commands'),count:items.length};
     });
   }
-  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, composerBinding, continuations, continuationGroups};
+  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, historyChord, composerBinding, continuations, continuationGroups};
   if (typeof module !== 'undefined') module.exports = api;
   else root.Keymaps = api;
 })(globalThis);

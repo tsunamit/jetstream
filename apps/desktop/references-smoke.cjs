@@ -86,7 +86,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await page.locator('#edit-reply').click();await page.keyboard.press('Escape');
     const editorIndex=await page.evaluate(()=>historyIndex);
     await page.keyboard.type('gd');await page.keyboard.press('Control+o');await page.keyboard.press('Control+i');
-    assert.equal(await page.evaluate(()=>historyIndex),editorIndex,'Editor owns gd and its jump list');
+    assert.equal(await page.evaluate(()=>historyIndex),editorIndex,'Editor owns gd; Ctrl+O/I round-trips app history');
     await page.locator('#conversation').focus();
     await page.evaluate(()=>{keyConfig.mappings.chatReference=['gd'];keyBindings=Keymaps.compile(keyConfig,keyMac);chatPosition=chatText().pieces.find(p=>p.object&&p.node.matches('.diagram')).start;paintChat();});
     await page.keyboard.type('gd');await page.getByText('Diagram source · read-only',{exact:true}).waitFor();

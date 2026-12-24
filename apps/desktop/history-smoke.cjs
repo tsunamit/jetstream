@@ -83,8 +83,13 @@ const path = require('node:path');
     assert.equal(await page.getByText('The first pass at the release checklist is ready.').count(), 1);
 
     const beforeInput = await state();
-    for (const chord of ['Control+o', 'Control+i', 'Alt+ArrowLeft', 'Alt+ArrowRight']) await key(chord);
+    for (const chord of ['Alt+ArrowLeft', 'Alt+ArrowRight']) await key(chord);
     assert.equal((await state()).index, beforeInput.index);
+    await key('Control+i');
+    assert.equal((await state()).index, beforeInput.index + 1);
+    await key('Control+o');
+    assert.equal((await state()).index, beforeInput.index);
+    assert.equal((await state()).focus, 'draft-input');
     assert.equal(await page.evaluate(() => draft.value), 'A draft stays here');
     await key('Escape');
     await key('Control+w');
