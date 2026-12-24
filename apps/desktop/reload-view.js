@@ -25,7 +25,7 @@ const devReload = {
     return {view:this.view(captureView()),history:history.map(view=>this.view(view)),historyIndex,
       drafts:[...drafts],paneStates:[...paneStates],layout:{...layoutView.config},
       navigatorQuery,sidebarHidden:document.body.classList.contains('sidebar-hidden'),
-      outgoing:[...outgoing.items.values()].map(({sentDoc,...entry})=>entry),
+      outgoing:[...outgoing.items.values()],
       modelChoices:typeof conversationControls==='undefined'?[]:this.modelChoices([...conversationControls.choices]),
       unread:[...readState.model.items],showToolActivity};
   },
@@ -113,7 +113,7 @@ const devReload = {
       restorePaneState(thread?.id,view.modal);pane=view.pane;
       const focus=view.focus.startsWith('thread:')?[...$('threads').querySelectorAll('button')].find(row=>row.dataset.id===view.focus.slice(7)):$(view.focus);
       if(view.focus==='draft')composer.view?.focus();else (focus??$(view.pane))?.focus({preventScroll:true});
-      transcript.scrollTop=view.scroll;$('navigator').scrollTop=view.navigatorScroll;
+      transcript.scrollTop=view.scroll;window.ConversationBuffer?.tail();$('navigator').scrollTop=view.navigatorScroll;
       keyboardMode();
       this.output.textContent='Dev · restored drafts and context · read acknowledgments paused until input';
       return true;

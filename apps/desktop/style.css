@@ -19,6 +19,7 @@ main{grid-template-rows:minmax(0,1fr) minmax(0,auto)}
 .composer-actions{flex-wrap:wrap}
 #statusline{max-height:25vh;overflow:auto;overflow-wrap:anywhere}
 #navigator,#transcript,#composer,.cm-scroller,.top,.thread-head,#statusline,dialog,.markdown pre,.markdown table,.diagram,#picker-list{overscroll-behavior:contain}
+.markdown pre,.markdown table,.diagram{overscroll-behavior-y:auto}
 .tree-toolbar{flex-wrap:wrap}
 @media(max-width:720px){aside .tree-toolbar{top:-16px}aside#navigator{scroll-padding-top:96px}}
 article{position:relative}
