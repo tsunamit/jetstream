@@ -122,7 +122,7 @@
       if (!output || !adapter?.id()) return;
       const count = current().pending.size;
       output.hidden = !count;
-      output.textContent = count + ' changed message' + (count === 1 ? '' : 's') + ' · reading position held · Follow latest ↓';
+      output.title = count + ' new or changed message' + (count === 1 ? '' : 's') + '. Jump to the latest and follow.';
     }
   };
   root.ConversationBuffer = api;

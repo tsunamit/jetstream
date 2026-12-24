@@ -99,6 +99,7 @@ const newThread = {
     if($('create-picker').open)$('create-picker').close();
     const draft=this.draft;
     this.active=false;this.draft=null;
+    if($('create-buffer').contains(document.activeElement))document.activeElement.blur();
     $('create-buffer').hidden=true;
     for(const id of ['conversation','composer','reply-resize','attention-host'])$(id).inert=false;
     if(!this.busy)this.drop(draft);

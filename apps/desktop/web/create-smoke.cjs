@@ -25,7 +25,7 @@ const shots = process.argv[2];
       const key = (...keys) => keys.reduce((last, value) => last.then(() => page.keyboard.press(value)), Promise.resolve());
       const type = text => page.keyboard.type(text);
       const state = () => page.evaluate(() => ({active:newThread.active, mode:$('mode').textContent, text:newThread.draft?.text, captain:newThread.draft?.captainId, project:newThread.draft?.projectId, model:newThread.draft?.model, kind:newThread.draft?.kind, drafts:newThread.drafts.length, notice:$('notice').textContent, thread:thread?.id, focus:document.activeElement.id || document.activeElement.dataset.id || document.activeElement.dataset.field, reply:draft.value}));
-      const settled = () => page.waitForFunction(() => !newThread.busy && !newThread.active && !navigating && !workTree.busy);
+      const settled = () => page.waitForFunction(() => /^(Thread|Captain) created: /.test($('notice').textContent) && !newThread.busy && !newThread.active && !navigating && !workTree.busy);
       const row = id => page.locator('#threads [data-id="' + id + '"]').focus();
       const ex = async command => { await type(':' + command); await key('Enter'); await page.waitForTimeout(60); };
       await run({page, posts, ready, shot, key, type, state, settled, row, ex});
@@ -117,6 +117,16 @@ const shots = process.argv[2];
   });
 
   await session(false, async ({page, shot, key, type, state, settled, row}) => {
+    const rows = page.locator('#threads button:not([data-kind=draft])'), at = id => page.waitForFunction(id => thread?.id === id && !navigating, id);
+    await rows.nth(0).click(); await at('t1'); await rows.nth(1).click(); await at('t2');
+    for (const mode of ['INSERT', 'NORMAL']) {
+      await page.locator('#conversation').focus(); await key('Space', 't', 'n'); await type('Keep through history'); if (mode === 'NORMAL') await key('Escape');
+      assert.equal((await state()).mode, mode); await key('Control+o'); await at('t1');
+      const left = await state(); assert.equal(left.active, false); assert.equal(left.drafts, 1, 'history keeps the draft'); assert.equal(left.mode, 'NAVIGATOR', 'history restores where that view was left'); assert.doesNotMatch(left.notice, /Cannot/);
+      await key('Control+i'); await at('t2');
+      await page.locator('#threads [data-kind=draft]').focus(); await key('Enter'); assert.equal((await state()).text, 'Keep through history');
+      await page.evaluate(() => newThread.editor.normal()); await key('Z', 'Q'); await page.waitForTimeout(60); assert.equal((await state()).drafts, 0);
+    }
     await page.locator('#threads button').first().focus(); await key('a'); await page.waitForFunction(() => workTree.enabled && newThread.ready);
     await type('Try this in Mock'); await key('Control+Enter'); await settled();
     await page.waitForFunction(() => $('entries').textContent.includes('Mock mode started no agent'));

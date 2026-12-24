@@ -1,0 +1,78 @@
+[data-theme="orbit"] {
+  --primary: #033dfc;
+  --hl-normal: #000000;
+  --hl-normal-nc: #000000;
+  --hl-fg: #f6f8ff;
+  --hl-comment: #bbb3d0;
+  --hl-border: #494064;
+  --hl-nontext: var(--hl-comment);
+  --hl-select: #a3baff;
+  --hl-select-fg: #000;
+  --hl-info: #d3a9ff;
+  --hl-warn: #ffafe1;
+  --hl-statusline: #100c20;
+  --hl-winbar: #1c1732;
+  --hl-winbar-nc: #0c091b;
+  --hl-winbar-fg: #fff;
+  --hl-cursorline: #151336;
+  --hl-visual: var(--primary);
+  --hl-current-search: var(--primary);
+}
+:root[data-theme="orbit"] {
+  --accent: var(--hl-select);
+  .attachment, .code-block { background: var(--hl-winbar-nc); }
+  .attachment button { background: var(--hl-winbar); }
+  .brand, #thread-code, .markdown code, .markdown li::marker,
+  #entries article[data-role=user] header .message-role { color: var(--hl-select); }
+  .brand { font-weight: 700; }
+  #workspace-message, .markdown pre, #picker, #picker-preview, #picker-search,
+  #picker-tabs button, #picker-list [aria-selected=false] { background: var(--bg); color: var(--ink); }
+  article[data-role=user], .markdown tbody tr:nth-child(even), #picker-browse, #close-picker { background: var(--hl-winbar-nc); }
+  article[data-role=user] { box-shadow: inset 3px 0 var(--primary); }
+  #threads button[aria-current=true], #threads button:focus, #picker-list [aria-selected=true],
+  #statusline:not([data-mode="insert"]):not([data-mode="visual"]) #mode,
+  #picker-open, #tree-winbar, #composer #send:enabled, #picker-tabs button[aria-pressed=true] {
+    background: var(--primary); color: white; box-shadow: none;
+  }
+  #threads button:is(:focus,[aria-current=true]) *, #threads button[aria-current=true] .thread-name::before,
+  #picker-list [aria-selected=true] *, #tree-winbar * { color: inherit; }
+  #threads button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .markdown th, .markdown code, .code-toolbar, #picker-keys, #status-connection, .badge { background: var(--hl-winbar); }
+  .markdown th, .markdown strong, #picker-keys { color: var(--hl-warn); }
+  .markdown blockquote { color: var(--hl-warn); border-left: 3px solid var(--hl-info); }
+  .markdown pre code { background: none; }
+  #status-connection, #status-position, #preview-title, #picker-title { color: var(--hl-info); }
+  #picker-search { border-color: var(--hl-select); }
+  #picker-search::placeholder, #picker-list [aria-selected=false] span { color: var(--muted); }
+  #composer #send:disabled { opacity: 1; color: #8793ac; }
+}
+:root[data-theme="orbit"]::highlight(local-find-current) { color: white; }
+#app-settings { width: 680px; padding: 20px; }
+#app-settings::backdrop, :root[data-theme="orbit"] #picker::backdrop { background: #000a; }
+#app-settings header { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+#app-settings section { display: block; }
+#app-settings h3 { margin: 20px 0 12px; color: var(--hl-info); }
+#app-settings fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
+#app-settings legend { padding: 0 0 8px; }
+#theme-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+#theme-options label {
+  display: flex; align-items: center; gap: 10px; padding: 14px 12px;
+  border: 1px solid var(--line); color: var(--ink); cursor: pointer;
+}
+#theme-options label:has(:checked) { border-color: var(--focus); background: var(--panel-highlight); }
+#theme-options label:hover { border-color: var(--focus); }
+#theme-options input { margin: 0; accent-color: var(--focus); width: 16px; height: 16px; }
+#theme-options small { display: block; color: var(--muted); }
+#theme-options .palette { display: flex; gap: 3px; margin-left: auto; }
+.palette i { width: 13px; height: 26px; background: var(--hl-select); }
+.palette i:nth-child(2) { background: var(--hl-info); }
+.palette i:last-child { background: var(--hl-warn); }
+[data-theme="orbit"] > .palette i:first-child { background: var(--primary); }
+#theme-options [data-theme="classic"] { --hl-select: #a8c7b0; --hl-info: #a6c7e8; --hl-warn: #e3c482; }
+#app-settings { --panel-highlight: var(--hl-winbar); }
+#app-settings nav { display: flex; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; }
+@media(max-width:680px) {
+  #theme-options { grid-template-columns: 1fr; }
+  #app-settings { padding: 12px; }
+  #app-settings header { top: -12px; }
+}
