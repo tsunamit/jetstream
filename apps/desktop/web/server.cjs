@@ -11,6 +11,7 @@ const {capyProvider, validateKey} = require('../provider-capy.cjs');
 const {ProviderSession, ProviderError, opaque} = require('../provider.cjs');
 const {demo} = require('../demo.cjs');
 const {download, saveName, Previews} = require('../media.cjs');
+const changelog = require('../changelog.cjs');
 const WorkTree = require('../sidebar-state.js');
 const Workspace = require('../workspace.cjs');
 const {UserConfig} = require('../user-config.cjs');
@@ -80,6 +81,7 @@ async function createOnce(method, capability, input) {
 }
 const operations = {
   providerInfo: () => provider.describe(),
+  changelog: () => changelog.read(),
   dev: () => { throw Error('Dev reload is a desktop feature. The web client reloads from the server.'); },
   conversationMetadata: id => { if (!opaque(id)) throw Error('Invalid conversation ID.'); return provider.call('metadata', id); },
   referenceContext: (kind, id) => provider.call('context', kind, id),
@@ -208,7 +210,7 @@ function media(id, fileId) {
 }
 
 const writes = ['send','createThread','createCaptain','threadReceipt','threadAction'];
-const connectionSafe = ['status','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
+const connectionSafe = ['status','changelog','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
 const pageId = value => /^[a-f0-9-]{36}$/.test(value) ? value : '';
 async function invoke(name, args, page) {
   try {

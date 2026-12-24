@@ -201,7 +201,9 @@
     let url;
     try { url = new URL(value); } catch { throw Error('Invalid link.'); }
     if (!['https:', 'http:', 'mailto:'].includes(url.protocol)) throw Error('Only web and mail links open.');
-    if (!open(url.href, '_blank', 'noopener,noreferrer')) throw Error('The browser blocked the new tab. Allow pop-ups for Jetstream.');
+    const tab = open(url.href, '_blank');
+    if (tab) tab.opener = null;
+    else throw Error('The browser blocked the new tab. Allow pop-ups for Jetstream.');
   };
   const mediaInvoke = invoke('media');
   const media = async (id, fileId, action) => {
@@ -210,7 +212,7 @@
     const link = document.createElement('a'); link.href = result.download; link.download = result.name; document.body.append(link); link.click(); link.remove();
     return {saved:true};
   };
-  const methods = ['workspaceConfig','saveWorkspaceConfig','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','dev','conversationMetadata','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','providerInfo','creationOptions','createCaptain'];
+  const methods = ['changelog','workspaceConfig','saveWorkspaceConfig','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','dev','conversationMetadata','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','providerInfo','creationOptions','createCaptain'];
   const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, media,
     provider:{...Object.fromEntries(Object.entries(providerMethods).map(([name, operation]) => [name, providerInvoke(operation)])), onStream:listen('stream')},
     onStream:listen('stream'), onConfig:listen('config'), onZoom:listen('zoom'), onDev:listen('dev'), web};

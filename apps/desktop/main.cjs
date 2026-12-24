@@ -11,6 +11,7 @@ const dev = !app.isPackaged && process.argv.includes('--dev-launch') ? require('
 const {capyProvider,validateKey} = require('./provider-capy.cjs');
 const {ProviderSession,ProviderError,opaque} = require('./provider.cjs');
 const { demo } = require('./demo.cjs');
+const changelog = require('./changelog.cjs');
 const WorkTree = require('./sidebar-state.js');
 const Workspace = require('./workspace.cjs');
 const { Zoom, action: zoomAction } = require('./zoom.cjs');
@@ -80,6 +81,7 @@ async function createOnce(method, capability, input) {
 }
 const operations = {
   providerInfo: () => provider.describe(),
+  changelog: () => changelog.read(),
   dev: (...args) => {if(!dev || !devAction)throw Error('Dev tools are unavailable in this build.');return devAction(...args);},
   conversationMetadata: async id => {
     if(!opaque(id))throw Error('Invalid conversation ID.');
@@ -285,7 +287,7 @@ app.whenReady().then(async () => {
           args.pop();
           if(context.scope!==provider.scope || context.generation!==provider.generation)throw new ProviderError('stale','Provider or account changed. Reload this view.');
         }
-        if (connection.busy && !['status','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'].includes(name)) throw Error('Connection change in progress.');
+        if (connection.busy && !['status','changelog','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'].includes(name)) throw Error('Connection change in progress.');
         const write = ['send','createThread','createCaptain','threadReceipt','threadAction'].includes(name) || name === 'media' && args[2] === 'save';
         if (write) connection.activeWrites++;
         try {
