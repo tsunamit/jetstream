@@ -14,7 +14,7 @@ function memoryProvider({emit}) {
   const publish=events=>{queued.push(...events);flush();};
   return {
     id:'memory',name:'In-memory test provider',
-    capabilities:{send:yes,stream:yes,read:yes,models:yes,create:no('This provider cannot create conversations.'),activityHistory:no('This provider does not expose historical activity.'),hierarchy:no('This provider has no captain or crew hierarchy.'),attachments:no('This provider has no attachments.'),runtime:no('This provider does not report an execution host.'),modelState:{supported:false,reason:'Actual model is not reported.'},modelSelection:{supported:true,semantics:'next-message'},delivery:'local'},
+    capabilities:{send:yes,stream:yes,read:yes,manage:no('This provider cannot change conversations.'),models:yes,create:no('This provider cannot create conversations.'),activityHistory:no('This provider does not expose historical activity.'),hierarchy:no('This provider has no captain or crew hierarchy.'),attachments:no('This provider has no attachments.'),runtime:no('This provider does not report an execution host.'),modelState:{supported:false,reason:'Actual model is not reported.'},modelSelection:{supported:true,semantics:'next-message'},delivery:'local'},
     workspace:()=>({projects,threads,captains:[],activity:[]}),projects:()=>({items:projects}),
     threads:project=>({items:threads.filter(t=>t.projectId===project),cursor:null}),
     messages:id=>({items:[...(content.get(id)||[])],cursor:null,beforeCursor:null}),

@@ -36,6 +36,7 @@ function workIndicator(button,item,fresh = true) {
   const attention=item.needsYou===true||Boolean(item.ask?.key),failed=item.status==='failed';
   if(attention||failed||queued){const badge=document.createElement('span');badge.className='attention-indicator';badge.textContent=failed?'×':attention?'!':'◷';badge.title=failed?'Failed':attention?'Needs input':'Queued (last poll)';badge.setAttribute('aria-label',badge.title);meta.append(badge);}
 }
+const sortNames={recent:'recent',name:'name',status:'status',manual:'my order'};
 const workTree = {
   enabled:false, state:new WorkTree.State(), config:WorkTree.defaults(), loaded:false, busy:null, timer:null,
   async activate(){
@@ -60,12 +61,12 @@ const workTree = {
     };
     select('View','tree-mode',[['Tree','tree'],['Activity','activity']],this.config.mode,v=>this.config.mode=v);
     const options=document.createElement('details'),heading=document.createElement('summary');options.id='tree-options';options.open=Boolean(wasOpen);heading.textContent='Sort / filter / sections';options.append(heading);target=document.createElement('div');target.className='tree-options';options.append(target);host.append(options);
-    select('Sort','tree-sort',[['Recent activity','recent'],['Name','name'],['Status','status']],this.config.sort,v=>this.config.sort=v);
+    select('Sort','tree-sort',[['Recent activity','recent'],['Name','name'],['Status','status'],['My order','manual']],this.config.sort,v=>this.setSort(v));
     select('Project filter','tree-project',[['Current project','current'],['All projects','all'],...this.state.data.projects.map(p=>[p.name,p.id])],this.config.project,v=>this.config.project=v);
     select('Status','tree-status',['all','unread','needs-you','working','waiting','idle','failed','archived'].map(s=>[s,s]),this.config.status,v=>this.config.status=v);
     const label=document.createElement('label');label.textContent='Filter text';const input=document.createElement('input');input.id='tree-text';input.type='search';input.maxLength=200;input.value=this.config.text;
     input.oninput=()=>{this.config.text=input.value;this.render();clearTimeout(this.saveTimer);this.saveTimer=setTimeout(()=>this.save(),300);};label.append(input);target.append(label);
-    for(const [title,key] of [['Show archived','archive'],['Show counts','counts'],['Project roots','projectRoots']]){
+    for(const [title,key] of [['Show archived','archive'],['Show counts','counts'],['Project roots','projectRoots'],['Show key hints','hints']]){
       const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=this.config[key];i.onchange=()=>{this.config[key]=i.checked;this.render();this.save();};l.append(i,document.createTextNode(title));target.append(l);
     }
     const sections=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Sections / order';sections.append(summary);
@@ -89,14 +90,19 @@ const workTree = {
         const data=await client.workspace(),changed=JSON.stringify(data.projects)!==JSON.stringify(this.state.data.projects);
         if(typeof readState!=='undefined')readState.overlay(data,readRevision);
         if(typeof liveStream!=='undefined')liveStream.overlay(data,started);
+        if(typeof treeActions!=='undefined')treeActions.overlay(data,started);
         const selected=data.threads.concat(data.captains).find(i=>i.id===thread?.id);
         if(selected){thread.status=selected.status;thread.archived=selected.archived;}
-        this.state.accept(data);catalog=data;
+        this.state.accept(data);catalog=this.state.data;
         if(changed)this.controls();this.render();return data;
       }catch(error){this.state.fail(error);this.render();throw error;}
       finally{this.busy=null;this.schedule();}
     })();
     return this.busy;
+  },
+  setSort(sort){
+    if(sort==='manual'&&this.config.sort!=='manual'&&!this.config.order.length)this.config.order=this.state.ordered(this.config).slice(0,5000);
+    this.config.sort=sort;
   },
   schedule(){clearTimeout(this.timer);if(!document.hidden)this.timer=setTimeout(()=>this.refresh(true).catch(()=>{}),60000);},
   render(){
@@ -106,7 +112,7 @@ const workTree = {
     const rows=newThread.treeRows(this.state.rows(this.config,project));
     for(const row of rows){
       const li=document.createElement('li');li.setAttribute('role','none');
-      if(row.section){li.className='tree-section';li.textContent=(row.section==='threads'&&this.config.mode==='tree'?'Standalone threads':row.section).toUpperCase();list.append(li);continue;}
+      if(row.section){li.className='tree-section';li.textContent=(row.section+(row.section==='pinned'?'':' · '+sortNames[this.config.sort])).toUpperCase();list.append(li);continue;}
       const item=row.item,b=document.createElement('button');b.dataset.id=item.id;b.dataset.parent=row.parent||'';b.className='tree-row';b.classList.toggle('tree-context',Boolean(row.context));b.style.paddingLeft=(8+row.depth*28)+'px';
       b.style.setProperty('--tree-depth',row.depth);
       b.dataset.kind=item.isDraft?'draft':item.isProject?'project':item.isCaptain?'captain':'thread';
@@ -119,7 +125,8 @@ const workTree = {
       if(item.parentId){const parent=this.state.data.captains.find(i=>i.id===item.parentId);type.textContent+=' · crew of '+(parent?.title||parent?.name||'Captain not loaded');}
       const name=document.createElement('span');name.className='thread-name';name.textContent=item.title||item.name||'Untitled thread';
       if(row.children){const disclosure=document.createElement('span');disclosure.className='tree-disclosure';disclosure.setAttribute('aria-hidden','true');disclosure.textContent=row.expanded?'▾':'▸';disclosure.onpointerdown=event=>event.preventDefault();disclosure.onclick=event=>{event.stopPropagation();this.focus(item.id);this.expand(item.id);};name.prepend(disclosure);}
-      b.append(type,name,meta);
+      if(row.pinned){const flag=document.createElement('span');flag.className='tree-pin';flag.textContent='⚑';flag.title='Pinned';flag.setAttribute('aria-label','Pinned');b.append(type,name,meta,flag);}
+      else b.append(type,name,meta);
       b.title=[name.textContent,type.textContent,details.textContent].filter(Boolean).join(' · ');
       const subscribed=typeof liveStream!=='undefined'&&item.id===liveStream.id;
       const freshPoll=!this.state.stale&&Date.now()-this.state.updated<120000;
@@ -141,6 +148,7 @@ const workTree = {
     if(!rows.some(r=>r.item)){const li=document.createElement('li');li.textContent='No matching threads. Check filters or refresh.';list.append(li);}
     if(focused){let id=focused;while(id&&!list.querySelector('[data-id="'+CSS.escape(id)+'"]'))id=parents.get(id);if(id)this.focus(id,false);else $('navigator').focus({preventScroll:true});}
     $('navigator').scrollTop=scroll;
+    if(typeof treeActions!=='undefined')treeActions.paint();
     const streamLabel=typeof liveStream!=='undefined'&&liveStream.state==='streaming'?'active conversation live':demoMode?'sample data · no API traffic':'active stream: '+(typeof liveStream!=='undefined'?liveStream.state:'not selected');
     $('tree-health').textContent=this.state.stale?'STALE · '+this.state.error+(this.state.updated?' · last sync '+new Date(this.state.updated).toLocaleTimeString():''):'Synced '+new Date(this.state.updated).toLocaleTimeString()+' · '+streamLabel+'; others 60s visible polling';
     $('tree-health').title='Just finished means an observed working → idle/waiting/failed turn, never a claim that the task is complete. Only transitions seen during this session appear.';

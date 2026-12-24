@@ -108,9 +108,10 @@ const operations = {
     if (!input || Object.keys(input).some(k => !['id','token'].includes(k))) throw Error('Invalid stream request.');
     provider.stream(input);
   },
+  threadAction: input => provider.call('manage', input),
   workspaceConfig: async () => {
     try {
-      if ((await fsp.stat(treePath())).size > 64000) throw Error('Configuration is too large.');
+      if ((await fsp.stat(treePath())).size > WorkTree.maxBytes) throw Error('Configuration is too large.');
       return {config:WorkTree.config(JSON.parse(await fsp.readFile(treePath(), 'utf8')))};
     } catch (error) { return {config:WorkTree.defaults(), error:error.code === 'ENOENT' ? '' : 'Saved work-tree settings were not changed: ' + error.message}; }
   },
@@ -205,7 +206,7 @@ function media(id, fileId) {
   return {file, load};
 }
 
-const writes = ['send','createThread','createCaptain','threadReceipt'];
+const writes = ['send','createThread','createCaptain','threadReceipt','threadAction'];
 const connectionSafe = ['status','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
 async function invoke(name, args) {
   try {
