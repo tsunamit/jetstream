@@ -19,9 +19,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await page.locator('#conversation-model').click();await page.waitForFunction(()=>!$('model-apply').disabled);
     await page.locator('#reply-model').selectOption('memory/model');await page.locator('#model-apply').click();
     await page.evaluate(()=>{draft.value='Sent through the provider contract';updateSend();});
-    await page.locator('#send').click();await page.waitForFunction(()=>!pending&&[...outgoing.items.values()].some(i=>i.state==='accepted'));
-    assert.equal(await page.evaluate(()=>[...outgoing.items.values()].at(-1).receiptId),'message/1');
-    assert.equal(await page.evaluate(()=>[...outgoing.items.values()].at(-1).delivery),'local');
+    await page.locator('#send').click();await page.waitForFunction(()=>!pending&&!outgoing.items.size&&document.querySelector('#entries [data-message-id="message/1"]'));
+    assert.equal(await page.locator('#outbox').isHidden(),true);
     assert.match(await page.locator('#entries').innerText(),/Sent through the provider contract/);
     assert.doesNotMatch(await page.locator('#entries').innerText(),/Queued · accepted/);
     await page.waitForFunction(()=>readState.cursor()==='cursor:message/1');

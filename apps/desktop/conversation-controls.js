@@ -44,7 +44,7 @@ const conversationControls={
     button.hidden=device.hidden=!thread||!selectable&&!capability('capacity').supported;
     if(button.hidden)return;
     const next=this.choices.get(thread.id),settled=messageState.caughtUp;
-    const items=settled?outgoing.project(liveStream.project(messageState,thread.id),thread.id).filter(i=>!i.outgoingLocal||i.outgoingState==='accepted'):[];
+    const items=settled?[...Transcript.live(liveStream.project(messageState,thread.id)),...outgoing.of(thread.id).filter(entry=>['accepted','left','promoting'].includes(entry.state)).map(entry=>({id:entry.receiptId,source:'user',text:entry.text,clientKey:entry.clientKey}))]:[];
     const selected=next||ConversationSettings.current({items,lastModelId:this.metadata?.lastModelId,sent:this.sentModels,created:settled&&!messageState.before?this.createdModels.get(thread.id):undefined});
     const entry=ConversationSettings.find(this.catalog,selected.modelId),service=ConversationSettings.service(entry);
     this.refreshLimits(service);

@@ -7,7 +7,7 @@ function conversation(value) {
   return item;
 }
 function message(value) {
-  const item=pick(value,['id','source','text','createdAt','callId','clientKey','tool','model','authorName']);
+  const item=pick(value,['id','source','text','createdAt','callId','clientKey','editOf','tool','model','authorName']);
   if(value.sender)item.sender=pick(value.sender,['id','relation']);
   if(Array.isArray(value.attachments))item.attachments=value.attachments.map(a=>({title:a.title,file:pick(a.file||{},['fileId','name','mediaType','sizeBytes','sourcePath'])}));
   if(Array.isArray(value.references))item.references=value.references.map(r=>pick(r,['location','path','version','fileId','title']));

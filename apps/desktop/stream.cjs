@@ -50,6 +50,7 @@ function sanitize(frame) {
     if (d.text?.length > 200000 || d.attachments?.length > 20) data.partial = true;
     if (identifier(d.callId)) data.callId = d.callId;
     if (typeof d.clientKey==='string' && /^[A-Za-z0-9_-]{1,64}$/.test(d.clientKey)) data.clientKey=string(d.clientKey,64);
+    if (typeof d.editOf==='string' && /^[A-Za-z0-9]{13,26}$/.test(d.editOf)) data.editOf=d.editOf;
     if (typeof d.tool === 'string') data.tool = string(d.tool, 100);
     if (typeof d.model === 'string') data.model = string(d.model, 160);
     data.attachments = (Array.isArray(d.attachments) ? d.attachments : []).slice(0, 20).filter(a => identifier(a?.file?.fileId)).map(a => ({title:string(a.title, 256), file:{fileId:a.file.fileId, name:string(a.file.name, 256), mediaType:string(a.file.mediaType, 100), sizeBytes:Number(a.file.sizeBytes) || 0, sourcePath:string(a.file.sourcePath, 1024)}}));

@@ -241,7 +241,7 @@ function actionAvailable(id) {
   if (id.startsWith('create') && !newThread.field(id.slice(6).toLowerCase())) return false;
   if (newThread.active && ['reply','send','windowDown','conversationModel'].includes(id)) return id!=='send' || !newThread.busy;
   if (['reply','send','windowDown'].includes(id) && draft.disabled) return false;
-  if (['markRead','markUnread','pin'].includes(id) && !thread) return false;
+  if (['markRead','markUnread','pin','outbox','chatMenu'].includes(id) && !thread) return false;
   if (id === 'send' && $('send').disabled) return false;
   return true;
 }

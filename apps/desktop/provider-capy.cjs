@@ -13,6 +13,8 @@ const capabilities = demo => ({
   capacity:demo ? unavailable('Connect live to read credits.') : supported,
   modelState:{supported:true,semantics:'last-reported'},
   modelSelection:{supported:!demo,semantics:'next-message',reason:demo?'Connect live to choose a next-message model.':undefined},
+  unsend:demo ? unavailable('Demo messages save at once, so there is nothing to unsend.') : supported,
+  edit:demo ? unavailable('Connect live to edit a sent message.') : supported,
   hierarchyKind:'captain-crew', delivery:demo?'local':'queue'
 });
 
@@ -55,6 +57,12 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       const receipt=await data().send(...args);
       if(!receipt || typeof receipt.id!=='string' || !/^[A-Za-z0-9]{26}$/.test(receipt.id) || typeof receipt.deduped!=='boolean')throw Error('Invalid send receipt. Delivery is uncertain; retry with the same message ID.');
       return {id:receipt.id,deduped:receipt.deduped,delivery:mock?'local':'queue',accepted:true};
+    },
+    messageAction:async input => {
+      if(!input || Object.keys(input).some(key=>!['threadId','id','action'].includes(key)) || !identifier(input.threadId))throw Error('Invalid message action.');
+      const result=await client().queued(input.threadId,input.id,input.action);
+      if(![input.action==='cancel'?'cancelled':'sent','tooLate'].includes(result?.outcome))throw Error('Capy did not confirm the change. Try again.');
+      return {outcome:result.outcome,...(cursor(result.id)?{id:result.id}:{})};
     },
     metadata:async id => {
       if(!identifier(id))throw Error('Invalid conversation ID.');

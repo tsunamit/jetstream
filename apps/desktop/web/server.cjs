@@ -175,17 +175,19 @@ const operations = {
     if (!/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)) throw Error('This file is not a supported raster image.');
     return previews.get(JSON.stringify([connection.generation, id, file]), action === 'auto-preview', load);
   },
-  send: (id, text, clientKey, model) => {
+  messageAction: input => provider.call('messageAction', input),
+  send: (id, text, clientKey, model, editOf) => {
     if (typeof text !== 'string' || !text.trim() || text.length > 30000 || typeof clientKey !== 'string' || !/^[a-f0-9-]{36}$/.test(clientKey)) throw Error('Invalid message.');
     if (!opaque(id)) throw Error('Invalid conversation ID.');
-    const fingerprint = JSON.stringify([id, text.trim(), model]), prior = sends.get(clientKey);
+    if (editOf != null && !opaque(editOf)) throw Error('Invalid message to edit.');
+    const fingerprint = JSON.stringify([id, text.trim(), model, editOf]), prior = sends.get(clientKey);
     if (prior) { if (prior.fingerprint !== fingerprint) throw Error('Message ID already belongs to different text.'); return prior.promise; }
     if (sends.size >= 1000) throw Error('Send limit for this session reached. Restart the web host to continue.');
     const generation = connection.generation;
     const promise = (async () => {
       if (model) { const catalog = await operations.models(); model = ConversationSettings.selection(model, catalog.items); }
       if (generation !== connection.generation) throw Error('Connection changed.');
-      const receipt = await provider.call('send', id, text.trim(), clientKey, model);
+      const receipt = await provider.call('send', id, text.trim(), clientKey, model, editOf);
       if (generation !== connection.generation) throw Error('Connection changed.');
       if (!receipt || typeof receipt.id !== 'string' || !opaque(receipt.id) || typeof receipt.deduped !== 'boolean') throw Error('Invalid send receipt. Delivery is uncertain; retry with the same message ID.');
       return receipt;
@@ -213,7 +215,7 @@ function media(id, fileId) {
   return {file, load};
 }
 
-const writes = ['send','createThread','createCaptain','threadReceipt','threadAction'];
+const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
 const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
 const pageId = value => /^[a-f0-9-]{36}$/.test(value) ? value : '';
 async function invoke(name, args, page) {

@@ -107,9 +107,7 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);max
 #read-status {  padding:1px 4px; margin-left:5px; }
 @media(max-width:400px){main{grid-template-columns:minmax(95px,35%) minmax(0,1fr)!important}.sidebar-hidden main{grid-template-columns:minmax(0,1fr)!important}.top{flex-wrap:wrap}.actions{flex-wrap:wrap}aside{padding:8px 4px}#transcript{padding:8px}#composer{padding:5px}#picker[open]{overflow:auto}.picker-columns{min-height:180px}.keymaps-options{display:block}}
 @media(max-width:400px){#composer{max-height:30vh}.top{max-height:22vh}#statusline .keys{display:none}}
-article[data-outgoing="failed"] .send-status {color:#f1dfaa;}
 .send-status {color:var(--muted,#a8b1ad);margin-right:8px;}
-.outgoing-text {white-space:pre-wrap;overflow-wrap:anywhere;}
 .image-button:not([data-loaded]){min-height:120px;width:100%;color:var(--muted)}
 .image-hint{color:var(--muted);}
 body[data-layout] main{grid-template-columns:var(--sidebar-width,280px) 6px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) 6px var(--reply-height,128px);overflow:clip}

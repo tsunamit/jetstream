@@ -4,8 +4,8 @@ class ProviderError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 const opaque = value => typeof value === 'string' && value.length > 0 && value.length <= 256;
-const methods = ['workspace','projects','threads','messages','send','models','creationOptions','create','createCaptain','metadata','capacity','usage','readState','receipt','manage','context','attachment'];
-const required = {send:'send',models:'models',capacity:'capacity',usage:'capacity',creationOptions:'create',create:'create',createCaptain:'captainCreation',receipt:'read',manage:'manage',readState:'read',context:'hierarchy',attachment:'attachments'};
+const methods = ['workspace','projects','threads','messages','send','messageAction','models','creationOptions','create','createCaptain','metadata','capacity','usage','readState','receipt','manage','context','attachment'];
+const required = {send:'send',messageAction:'unsend',models:'models',capacity:'capacity',usage:'capacity',creationOptions:'create',create:'create',createCaptain:'captainCreation',receipt:'read',manage:'manage',readState:'read',context:'hierarchy',attachment:'attachments'};
 
 class ProviderSession {
   constructor() { this.generation = 0; this.adapter = null; }
@@ -23,6 +23,7 @@ class ProviderSession {
     const adapter = this.adapter, generation = this.generation, capability = required[method];
     if (capability && !adapter.capabilities[capability]?.supported) throw new ProviderError('unsupported',adapter.capabilities[capability]?.reason || 'This operation is unavailable.');
     if(method==='send' && args[3] && !adapter.capabilities.modelSelection.supported)throw new ProviderError('unsupported',adapter.capabilities.modelSelection.reason);
+    if(method==='send' && args[4] && !adapter.capabilities.edit?.supported)throw new ProviderError('unsupported',adapter.capabilities.edit?.reason || 'Editing is unavailable.');
     if(['create','createCaptain'].includes(method))for(const [field,cap] of [['model','createModel'],['captainId','createCaptain'],['machineSize','createMachineSize']]){
       if(args[0]?.[field] && !adapter.capabilities[cap]?.supported)throw new ProviderError('unsupported',adapter.capabilities[cap]?.reason || 'This creation option is unavailable.');
     }

@@ -54,7 +54,7 @@ const {spawn}=require('node:child_process');
       }
     });
     await page.evaluate(()=>{composer.setText('One explicit demo send');$('send').click();});
-    await page.waitForFunction(()=>!pending&&[...outgoing.items.values()].some(item=>item.state==='accepted'));
+    await page.waitForFunction(()=>!pending&&!outgoing.items.size&&[...document.querySelectorAll('#entries [data-client-key]')].length>0);
     const original=await page.evaluate(async()=>{
       const item=(await desk.threads(project)).items.find(item=>item.id!==thread.id);await openThread(item,{projectId:project});
       conversationControls.choices.set(item.id,{modelId:'fixture/model-a',reasoningMode:'high',modes:{fast:true}});

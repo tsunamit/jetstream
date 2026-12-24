@@ -392,6 +392,7 @@ for (const button of document.querySelectorAll('[data-picker]')) {
 }
 search.oninput = () => { selected = 0; renderPicker(false); };
 desk.status().then(async status => {
+  await scriptsReady;
   const scope=status.provider?.scope;
   if(scope) {
     if(!status.demo||status.provider.id!=='capy')pinsKey='provider-pins-'+scope;

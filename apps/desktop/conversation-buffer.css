@@ -10,8 +10,7 @@ body[data-layout] #entries > article[data-role="user"] {
 body[data-layout] #entries > article[data-role="user"]:first-child {
   margin-top: 0;
 }
-#entries > article[data-role="user"] > .markdown > p:first-child,
-#entries > article[data-role="user"] > .outgoing-text {
+#entries > article[data-role="user"] > .markdown > p:first-child {
   font-weight: 700;
 }
 #entries > article > header {
@@ -120,3 +119,87 @@ body[data-layout] #entries > article[data-role="user"] + article[data-source="to
   border: 1px solid var(--hl-border,#353e48);
 }
 #conversation > #transcript { grid-row: 2; grid-column: 1; }
+#entries .message-menu {
+  padding: 0 1ch;
+  border: 0;
+  color: var(--hl-comment, #98a5af);
+  opacity: .6;
+}
+#entries .message-menu:is(:hover, :focus-visible),
+#entries > article:hover .message-menu {
+  color: var(--hl-fg);
+  opacity: 1;
+}
+#entries > article.message-editing {
+  outline: 1px dashed var(--hl-warn);
+  outline-offset: -1px;
+}
+#outbox {
+  max-height: 30vh;
+  overflow: auto;
+  padding: 4px 0;
+  background: var(--hl-normal-nc);
+  border-top: 1px dashed var(--hl-border);
+}
+#outbox[hidden] {
+  display: none;
+}
+.outbox-row {
+  display: grid;
+  grid-template-columns: 14ch minmax(0, 1fr) auto;
+  gap: 0 1ch;
+  padding: 3px var(--content-gutter, 14px);
+  color: var(--hl-comment);
+}
+.outbox-row + .outbox-row {
+  border-top: 1px dashed var(--hl-border);
+}
+.outbox-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.outbox-detail {
+  grid-column: 2 / -1;
+  font-style: italic;
+}
+.outbox-detail:empty {
+  display: none;
+}
+.outbox-actions {
+  display: flex;
+  gap: 1ch;
+  align-items: start;
+}
+#outbox button {
+  padding: 0 .5ch;
+  border: 0;
+  color: var(--hl-select);
+}
+#outbox button:disabled {
+  color: var(--hl-comment);
+}
+.outbox-row[data-outgoing="failed"] .outbox-state {
+  color: var(--hl-error);
+}
+.outbox-row[data-outgoing="failed"] .outbox-text {
+  color: var(--hl-fg);
+}
+.outbox-row[data-editing] .outbox-state {
+  color: var(--hl-warn);
+}
+@media (max-width: 720px) {
+  .outbox-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .outbox-row > :is(.outbox-text, .outbox-detail) {
+    grid-column: 1 / -1;
+  }
+  .outbox-row > .outbox-actions {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}

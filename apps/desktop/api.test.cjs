@@ -28,3 +28,15 @@ test('rejects invalid IDs and keeps response payloads out of errors', async () =
   assert.throws(() => client.messages('../projects'), /Invalid thread ID/);
   await assert.rejects(client.projects(), { message:'Capy API returned HTTP 401.' });
 });
+
+test('unsend, send now and edits use the documented routes and explain refusals', async () => {
+  const calls = [], id = '01J00000000000000000000001';
+  const client = api('fixture', async (url, init) => { calls.push([url.pathname.replace('/api/v1/', ''), init.method, init.body]); return Response.json({outcome:'cancelled'}); });
+  await client.queued('t1', id, 'cancel'); await client.queued('t1', id, 'send-now'); await client.send('t1', 'new text', 'key', undefined, id);
+  assert.deepEqual(calls.slice(0, 2), [['threads/t1/messages/' + id + '/cancel', 'POST', undefined], ['threads/t1/messages/' + id + '/send-now', 'POST', undefined]]);
+  assert.equal(JSON.parse(calls[2][2]).editOf, id);
+  assert.throws(() => client.queued('t1', '../x', 'cancel'), /Invalid queued message/);
+  assert.throws(() => client.send('t1', 'x', 'key', undefined, '../x'), /Invalid message to edit/);
+  const refused = api('fixture', async () => Response.json({_tag:'capy/EditNotAllowed', reason:'not_author', private:'secret'}, {status:409}));
+  await assert.rejects(refused.send('t1', 'x', 'key', undefined, id), {message:'Edit refused. Only the person who sent this message can edit it.'});
+});

@@ -61,31 +61,44 @@ document.addEventListener('visibilitychange', () => {
 });
 const drafts = new Map();
 const outgoing = {
-  items:new Map(),
-  project(items,id) {
-    const result=[...items];
-    for(const entry of this.items.values()) {
-      if(entry.threadId!==id)continue;
-      const index=result.findIndex(item=>item.source==='user'&&(item.clientKey===entry.clientKey||entry.receiptId&&item.id===entry.receiptId));
-      if(entry.state==='failed'&&index>=0){
-        entry.state='accepted';
-        if(composer.clearSent(entry.threadId,entry.text))drafts.delete(entry.threadId);
-        say('Message delivered.',4000);
-      }
-      const status=(entry.state==='sending'?'Sending…':entry.state==='accepted'?(entry.delivery==='queue'?'Queued · accepted':entry.delivery==='local'?(demoMode?'Saved in demo':'Saved locally'):'Accepted'):'Send not confirmed · retry with the same ID')+(entry.model?' · '+entry.model.modelId:'');
-      const item={...(index<0?{id:entry.receiptId||'outgoing-'+entry.clientKey,source:'user',text:entry.text,createdAt:entry.createdAt}:result[index]),outgoingLocal:index<0,outgoingState:entry.state,outgoingStatus:status,clientKey:entry.clientKey};
-      if(index<0)result.push(item);else result[index]=item;
+  items:new Map(),queue:Promise.resolve(),queued:0,
+  of(id) {return [...this.items.values()].filter(entry=>entry.threadId===id);},
+  has(entry) {return this.items.get(entry.clientKey)===entry;},
+  paint(entry) {
+    drafts.delete(entry.saved);entry.saved=null;
+    if(this.has(entry)){
+      const key=model=>'outbox:'+JSON.stringify([entry.threadId,entry.clientKey,entry.state,entry.receiptId||'',entry.delivery||'',entry.createdAt,entry.editOf||'',model]);
+      entry.saved=key(entry.model||null).length>256?key(null):key(entry.model||null);
+      drafts.set(entry.saved,entry.text);
     }
-    return result;
+    outbox.render();
   },
-  paint(id) {if(thread?.id===id){liveStream.needsCommit=true;liveStream.revision++;liveStream.schedule();}},
-  queue:Promise.resolve(),queued:0,
+  restore(rows) {
+    for(const [key,text] of rows||[]){
+      if(!key.startsWith('outbox:'))continue;
+      try{
+        const [threadId,clientKey,state,receiptId,delivery,createdAt,editOf,model]=JSON.parse(key.slice(7));
+        if(this.items.has(clientKey))continue;
+        const queued=Boolean(receiptId);
+        this.items.set(clientKey,{threadId,clientKey,text,createdAt,receiptId,delivery,saved:key,...(editOf?{editOf}:{}),...(model?{model}:{}),state:queued?state==='left'?'left':'accepted':'failed',...(queued?{}:{error:'Jetstream reloaded before this was confirmed.'})});
+      }catch{drafts.delete(key);}
+    }
+  },
+  remove(entry) {if(this.has(entry))this.items.delete(entry.clientKey);this.paint(entry);},
+  settle(id) {
+    if(thread?.id!==id)return;
+    const shown=new Set([...$('entries').children].filter(node=>node.dataset.role==='user').flatMap(node=>[node.dataset.clientKey,node.dataset.messageId]).filter(Boolean));
+    for(const entry of this.of(id))if(shown.has(entry.clientKey)||shown.has(entry.receiptId)){
+      if(entry.state==='failed')say('That message did arrive. It is in the chat now.',4000);
+      this.remove(entry);
+    }
+    outbox.render();
+  },
   submit(entry) {
     if(entry.state==='sending')return;
     if(!this.items.has(entry.clientKey)&&this.items.size>=1000){say('Send limit for this session reached. Reopen to continue.');return;}
-    this.queued++;pending=true;entry.state='sending';this.items.set(entry.clientKey,entry);
-    if(composer.clearSent(entry.threadId,entry.text))drafts.delete(entry.threadId);
-    updateSend();this.paint(entry.threadId);
+    this.queued++;pending=true;entry.state='sending';entry.started=false;entry.error='';this.items.set(entry.clientKey,entry);
+    updateSend();this.paint(entry);
     if(thread?.id===entry.threadId){
       window.ConversationBuffer?.follow();
       if(['complete','offline'].includes(liveStream.state))liveStream.select(thread);
@@ -94,19 +107,99 @@ const outgoing = {
   },
   async deliver(entry) {
     try {
-      const receipt=await client.send(entry.threadId,entry.text,entry.clientKey,entry.model);
+      if(!this.has(entry))return;
+      entry.started=true;this.paint(entry);
+      const receipt=await client.send(entry.threadId,entry.text,entry.clientKey,entry.model,entry.editOf);
       if(!receipt||typeof receipt.id!=='string'||!receipt.id.length||receipt.id.length>256||typeof receipt.deduped!=='boolean')throw Error('Invalid send receipt. Delivery is uncertain; retry uses the same message ID.');
       noteSent(entry.threadId,entry.createdAt);
-      entry.receiptId=receipt.id;entry.delivery=receipt.delivery;entry.state='accepted';
+      entry.receiptId=receipt.id;entry.delivery=receipt.delivery;
+      if(this.has(entry))entry.state='accepted';
       workActivity.accepted(entry.threadId);
       conversationControls.sent(entry);
-      if(thread?.id===entry.threadId){say(receipt.delivery==='queue'?'Queued · accepted.':receipt.delivery==='local'?(demoMode?'Saved in demo.':'Saved locally.'):'Accepted.',4000);if(liveStream.state==='complete')liveStream.select(thread);if(!messageBusy)loadMessages().catch(fail);}
+      if(this.has(entry)&&entry.unsend){const keep=entry.unsend==='edit';entry.unsend='';this.unsend(entry,keep);}
+      if(thread?.id===entry.threadId){if(receipt.delivery==='local')say(demoMode?'Saved in demo.':'Saved locally.',4000);this.refresh(entry.threadId);}
     } catch(error) {
-      entry.state='failed';entry.error=error.message;
-      composer.restoreUnsent(entry.threadId,entry.text);
+      if(!this.has(entry))return;
+      entry.state='failed';entry.error=error.message;entry.unsend='';
       if(thread?.id===entry.threadId)fail(error);
     }
-    finally {pending=--this.queued>0;this.paint(entry.threadId);updateSend();}
+    finally {pending=--this.queued>0;this.paint(entry);updateSend();}
+  },
+  refresh(id) {
+    if(thread?.id!==id)return;
+    if(liveStream.state==='complete')liveStream.select(thread);
+    if(!messageBusy)loadMessages().catch(fail);
+  },
+  async act(entry,action,state) {
+    entry.state=state;this.paint(entry);
+    let result;
+    try {result=await client.messageAction({threadId:entry.threadId,id:entry.receiptId,action});}
+    catch(error) {if(this.has(entry)){entry.state='accepted';this.paint(entry);}fail(error);return null;}
+    if(result.outcome!=='tooLate')return result;
+    if(this.has(entry)){entry.state='left';this.paint(entry);}
+    this.refresh(entry.threadId);
+    return null;
+  },
+  async unsend(entry,keep=true) {
+    if(entry.state==='sending'&&entry.started){entry.unsend=keep?'edit':'discard';this.paint(entry);return;}
+    const queued=entry.state==='accepted';
+    if(queued&&!await this.act(entry,'cancel','unsending')){
+      if(!this.has(entry)||entry.state==='left')say('Too late to unsend. The agent already picked it up.');
+      return;
+    }
+    const failed=entry.state==='failed';
+    this.remove(entry);
+    if(keep)replyEdit.recall(entry,failed);
+    say(queued?keep?'Unsent. The text is back in Reply.':'Unsent and discarded. The agent never saw it.':keep?'The text is back in Reply.':'Discarded.',5000);
+  },
+  async sendNow(entry) {
+    const result=await this.act(entry,'send-now','promoting');
+    if(!result){if(entry.state==='left')say('The agent already picked it up.',4000);return;}
+    if(!this.has(entry))return;
+    entry.receiptId=result.id||entry.receiptId;entry.state='left';this.paint(entry);this.refresh(entry.threadId);
+    say('Sent now. The current step was interrupted.',4000);
+  }
+};
+const replyEdit = {
+  items:new Map(),failedKeys:new Map(),
+  text(id) {return composer.views.get(id)?.view.state.doc.toString()??drafts.get(id)??'';},
+  put(id,text) {
+    if(text.length>30000)return false;
+    if(!composer.replaceDoc(id,text,()=>true))drafts.set(id,text);
+    if(thread?.id===id)updateSend();
+    return true;
+  },
+  save(id,edit) {
+    drafts.delete(this.items.get(id)?.saved);
+    if(edit){edit.saved='editing:'+JSON.stringify([id,edit.editOf,edit.at]);drafts.set(edit.saved,edit.prior);this.items.set(id,edit);}
+    else this.items.delete(id);
+    outbox.render();updateSend();
+  },
+  restore(rows) {
+    for(const [key,prior] of rows||[]){
+      if(!key.startsWith('editing:'))continue;
+      try{const [id,editOf,at]=JSON.parse(key.slice(8));this.items.set(id,{editOf,at,prior,saved:key});}catch{drafts.delete(key);}
+    }
+  },
+  begin(id,text,editOf,at) {
+    const prior=this.items.get(id)?.prior??this.text(id);
+    if(this.put(id,text))this.save(id,{editOf,at,prior});
+  },
+  finish(id) {
+    const edit=this.items.get(id);if(!edit)return;
+    this.save(id,null);this.put(id,edit.prior);
+  },
+  cancel(id) {this.finish(id);say('Edit canceled. The message is unchanged.',4000);},
+  recall(entry,failed) {
+    const {threadId:id,text}=entry,edit=this.items.get(id);
+    const join=current=>current.trim()?current.trimEnd()+'\n\n'+text:text;
+    if(entry.model&&!conversationControls.choices.has(id)){conversationControls.choices.set(id,entry.model);conversationControls.render();}
+    if(failed)this.failedKeys.set(id,entry);
+    if(entry.editOf&&!edit){this.begin(id,text,entry.editOf,entry.createdAt);return;}
+    if(edit&&join(edit.prior).length<=30000){this.save(id,{...edit,prior:join(edit.prior)});return;}
+    if(!edit&&this.put(id,join(this.text(id))))return;
+    Object.assign(entry,{clientKey:failed?entry.clientKey:crypto.randomUUID(),receiptId:'',state:'failed',error:'Reply has no room for this text, so it stays here.'});
+    outgoing.items.set(entry.clientKey,entry);outgoing.paint(entry);
   }
 };
 const composer = new ComposerEngine.Controller(draft,(id,text) => {if(id!=='__empty__') drafts.set(id,text);});
@@ -362,6 +455,7 @@ function displayThread(item, savedMessages) {
   say(connectionNotice);
   recordVisit(item);
   restorePaneState(item?.id);
+  if(item)outgoing.settle(item.id);else outbox.render();
   window.ConversationBuffer?.tail();
   if (item) {
     const request = messageRequest;
@@ -413,6 +507,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     const previews = [...entries.children].filter(node=>node.dataset.preview && liveStream.record.live.has(node.dataset.preview));
     entries.replaceChildren(...nodes, ...previews);
     window.ConversationBuffer?.group();
+    outgoing.settle(id);
     if(referenceControl&&document.activeElement===document.body)restoreReferenceFocus(referenceControl);
     messageState = state;
     messageCache.delete(id); messageCache.set(id, state);
@@ -471,10 +566,10 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
 async function messageNodes(items, id) {
     const visibility = showToolActivity;
     noteSent(id,RecentViews.mine(items)?.createdAt);
-    items=[...outgoing.project(items.filter(item=>!item.liveDelivery),id),...items.filter(item=>item.liveDelivery)];
+    items=Transcript.live(items);
     const existing = new Map([...$('entries').children].map(node=>[node.dataset.entryKey,node]));
     const nodes = await Promise.all(items.filter(item => visibleMessage(item) && (typeof item.text === 'string' && item.text.trim() || item.attachments?.length)).map(async item => {
-      const entryKey = item.outgoingState?'outgoing-'+item.clientKey:Transcript.key(item), serialized = JSON.stringify(item);
+      const entryKey = Transcript.key(item), serialized = JSON.stringify(item);
       const prior = existing.get(entryKey);
       if (prior?.entryValue === serialized) return prior;
       const card = document.createElement('article');
@@ -483,29 +578,16 @@ async function messageNodes(items, id) {
       card.dataset.role = item.source === 'user' ? 'user' : 'assistant';
       card.dataset.source = item.source;
       if (item.id) card.dataset.messageId = item.id;
-      if(item.outgoingState)card.dataset.clientKey=item.clientKey;
+      if(item.clientKey)card.dataset.clientKey=item.clientKey;
       const header = document.createElement('header');
       const date = document.createElement('time');
       const label = document.createElement('span');
       label.textContent = ({ user:'YOU', assistant:'AI', agent:'AGENT' })[item.source] ?? String(item.source ?? 'EVENT').toUpperCase();
       label.className = 'message-role';
       if(item.liveDelivery){const status=document.createElement('span');status.className='send-status';status.textContent='Delivered live · history syncing';header.append(status);}
-      if(item.outgoingState){
-        card.dataset.outgoing=item.outgoingState;
-        const status=document.createElement('span');status.className='send-status';status.textContent=item.outgoingStatus;
-        status.title='Queue delivery was requested. Acceptance does not confirm agent pickup; earlier work can delay it.';
-        header.append(status);
-        if(item.outgoingState==='failed'){
-          const retry=document.createElement('button');retry.type='button';retry.textContent='Retry send';
-          retry.onclick=()=>outgoing.submit(outgoing.items.get(item.clientKey));header.append(retry);
-          card.title=item.outgoingStatus+' · '+outgoing.items.get(item.clientKey).error;
-        }
-      }
       card.setAttribute('aria-label', label.textContent === 'YOU' ? 'Your message' : label.textContent + ' message');
       date.textContent = item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
-      let text;
-      if(item.outgoingLocal){text=document.createElement('div');text.className='markdown outgoing-text';text.textContent=item.text;}
-      else text=await window.richText.render(item, id, () => thread?.id === id ? navigationRequest : null);
+      const text=await window.richText.render(item, id, () => thread?.id === id ? navigationRequest : null);
       header.append(label, date);
       if(item.sender?.id && ReferenceTargets.id(item.sender.id)) {
         const sender=document.createElement('a');sender.textContent='From '+(item.authorName || item.sender.relation || 'agent');
@@ -513,6 +595,8 @@ async function messageNodes(items, id) {
         referenceNavigation.bind(sender,{kind:known?.isCaptain||item.sender.relation==='captain'?'captain':'thread',id:item.sender.id,label:sender.textContent});
         header.append(sender);
       }
+      const menu=document.createElement('button');menu.type='button';menu.className='message-menu';menu.textContent='⋯';menu.title='Message actions'+keyHint('chatMenu');menu.setAttribute('aria-label','Message actions');
+      menu.onclick=()=>messageMenu.open(card);header.append(menu);
       card.append(header, text);
       return card;
     }));
@@ -584,10 +668,15 @@ $('composer').onsubmit = async event => {
   if (event.submitter !== $('send') || $('send').disabled) return;
   const { id } = thread;
   const text = draft.value;
-  const prior=[...outgoing.items.values()].reverse().find(entry=>entry.threadId===id&&entry.text===text.trim()&&entry.state==='failed');
-  const clientKey = prior?.clientKey ?? crypto.randomUUID();
-  const entry=outgoing.items.get(clientKey)||{threadId:id,text:text.trim(),clientKey,createdAt:new Date().toISOString(),model:conversationControls.choices.get(id)};
-  await outgoing.submit(entry);
+  const edit=replyEdit.items.get(id),editOf=edit?.editOf,recalled=replyEdit.failedKeys.get(id);
+  const same=entry=>entry.threadId===id&&entry.text===text.trim()&&entry.editOf===editOf&&entry.state==='failed';
+  const entry=[...outgoing.items.values()].reverse().find(same)||(recalled&&same(recalled)?recalled:{threadId:id,text:text.trim(),clientKey:crypto.randomUUID(),createdAt:new Date().toISOString(),model:conversationControls.choices.get(id),...(editOf?{editOf}:{})});
+  const sent=outgoing.submit(entry);
+  if(!sent)return;
+  replyEdit.failedKeys.delete(id);
+  if(composer.clearSent(id,entry.text))drafts.delete(id);
+  replyEdit.finish(id);
+  await sent;
 };
 
 document.addEventListener('focusin', event => {
@@ -599,12 +688,14 @@ document.addEventListener('focusin', event => {
   keyboardMode();
 });
 
+const scriptsReady = new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
 desk.status().then(async status => {
-  if(document.readyState==='loading')await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  await scriptsReady;
   for (const [id, text] of status.drafts || []) drafts.set(id, text);
+  outgoing.restore(status.drafts);replyEdit.restore(status.drafts);
   demoMode = status.demo;
   providerInfo = status.provider;
-  $('send').textContent=providerInfo.capabilities.delivery==='queue'?'Queue reply':'Send reply';
+  outbox.render();
   $('new-thread-button').title=capability('create').supported?'Create conversation':capability('create').reason;
   connectionNotice = status.warning || '';
   $('connection-mode').value = demoMode ? 'mock' : 'live';

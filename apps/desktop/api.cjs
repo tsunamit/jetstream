@@ -23,6 +23,11 @@ function api(key, fetcher = fetch, signal) {
         }
         if(error._tag==='ModelSelection.Rejected')throw Error('Selected model was rejected. Reload models and choose again. Your draft and next-message choice are preserved.');
       }
+      if(body && path.endsWith('/message') && response.status===409){
+        const error=await response.json().catch(()=>({}));
+        const reasons={not_settled:'This message cannot be edited yet. Wait for the agent to finish with it.',not_author:'Only the person who sent this message can edit it.',inherited:'This message came from another thread, so it cannot be edited here.',not_version:'This version of the message is no longer available. Reload the thread.',live:'This version is already the current one.'};
+        throw Error('Edit refused. '+(reasons[error.reason]||'Capy did not allow it.'));
+      }
       if (response.status === 429 && !body) {
         const seconds = Number(response.headers.get('retry-after'));
         throw Object.assign(Error('Capy API rate limited. Retry after ' + (Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 3600) : 5) + ' seconds.'),{code:'rate-limited'});
@@ -84,7 +89,14 @@ function api(key, fetcher = fetch, signal) {
       if (typeof fileId !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(fileId)) throw new Error('Invalid file ID.');
       return request(messages(id) + '/attachments/' + fileId + '/download');
     },
-    send: (id, text, clientKey, model) => request(messages(id) + '/message', {}, { text, delivery: 'queue', clientKey, ...(model?{model}:{}) })
+    queued: (id, eventId, action) => {
+      if (typeof eventId !== 'string' || !/^[A-Za-z0-9]{13,26}$/.test(eventId) || !['cancel','send-now'].includes(action)) throw Error('Invalid queued message.');
+      return request(messages(id) + '/messages/' + eventId + '/' + action, {}, undefined, 'POST');
+    },
+    send: (id, text, clientKey, model, editOf) => {
+      if (editOf && !/^[A-Za-z0-9]{13,26}$/.test(editOf)) throw Error('Invalid message to edit.');
+      return request(messages(id) + '/message', {}, { text, delivery: 'queue', clientKey, ...(model?{model}:{}), ...(editOf?{editOf}:{}) });
+    }
   };
 }
 module.exports = { api };

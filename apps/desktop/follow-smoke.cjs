@@ -109,12 +109,12 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
     await submit('Rejected message'); await settled();
     await app.evaluate(() => posts[2].resolve(new Response('', {status:400})));
     await page.waitForFunction(() => !pending);
-    assert.equal(await page.evaluate(() => draft.value), 'Rejected message', 'a failed send returns its text');
-    await page.locator('[data-outgoing="failed"] button').click();
-    assert.equal(await page.evaluate(() => draft.value), '', 'retrying from the row clears the returned text');
+    assert.equal(await page.evaluate(() => draft.value), '', 'a failed send keeps its text in the waiting area only');
+    assert.match(await page.locator('#outbox [data-outgoing="failed"]').innerText(), /Rejected message/);
+    await page.locator('[data-outgoing="failed"] button').first().click();
     await settled();
     await app.evaluate(() => posts[3].reject(Error('Connection lost')));
-    await page.waitForFunction(() => !pending && draft.value === 'Rejected message');
+    await page.waitForFunction(() => !pending && document.querySelector('[data-outgoing="failed"]'));
     await app.evaluate(() => { delivered = [{id:'01J00000000000000000000003', clientKey:posts[3].body.clientKey, source:'user', text:'Rejected message', createdAt:'2026-12-08T03:05:00Z'}]; });
     await page.locator('#refresh').evaluate(button => button.click());
     await page.waitForFunction(() => draft.value === '' && !document.querySelector('[data-outgoing="failed"]'));
