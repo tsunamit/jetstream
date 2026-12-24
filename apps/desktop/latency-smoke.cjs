@@ -117,9 +117,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.deepEqual(scope,{project:'other-p',thread:undefined,title:'Open a thread',empty:true});
   await page.evaluate(()=>{workTree.expand('captain-delay',true);openThread(fixtureData.captains[0],{projectId:'other-p',focus:'conversation'});});
   assert.equal(await page.locator('#title').innerText(),'Delayed captain');
-  await page.evaluate(()=>{newThread.open();});
-  assert.equal(await page.evaluate(()=>$('new-thread').open),true);
-  await page.keyboard.press('Escape');await page.waitForFunction(()=>!$('new-thread').open);
+  await page.evaluate(()=>{newThread.open('thread');});
+  assert.equal(await page.evaluate(()=>newThread.active),true);
+  await page.evaluate(()=>newThread.close());await page.waitForFunction(()=>!newThread.active);
   await page.evaluate(()=>focusWindow('navigator'));
   await app.evaluate(()=>{for(const g of gates.filter(g=>g.name==='models'))g.resolve({value:{items:[]}});gates=gates.filter(g=>g.name!=='models');});
   assert.equal(await page.evaluate(()=>document.activeElement.dataset.id),'captain-delay');

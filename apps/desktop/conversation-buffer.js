@@ -86,7 +86,7 @@
     moveMessage(delta) { api.pause(); adapter?.moveMessage(delta); },
     pause() { if (adapter?.id()) { current().following = false; record(); } },
     scrolled() {
-      if (!adapter?.id()) return;
+      if (!adapter?.id() || !adapter.viewport.clientHeight) return;
       const previous = seen?.id === adapter.id() && seen.scope === scope() ? seen : null;
       record();
       if (!previous || seen.top === previous.top) return;
@@ -97,7 +97,7 @@
       } else if (seen.top < previous.top && seen.height === previous.height && seen.client === previous.client) current().following = false;
     },
     tail() {
-      if (!adapter?.id() || !current().following) return;
+      if (!adapter?.id() || !adapter.viewport.clientHeight || !current().following) return;
       if (!adapter.selected()) toTail();
       else if (distance() >= 40) current().following = false;
     },

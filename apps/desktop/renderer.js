@@ -112,7 +112,7 @@ document.body.append(zoomIndicator);
 function showZoom(state) {
   zoomIndicator.textContent = state.percent + '%' + (state.error ? ' · ' + state.error : '');
   zoomIndicator.title = 'Visual zoom · View menu · 50–200%';
-  for (const {view} of composer.views.values()) view.requestMeasure();
+  for (const {view} of [...composer.views.values(),...(typeof newThread === 'undefined' ? [] : newThread.editor.views.values())]) view.requestMeasure();
 }
 desk.onZoom(showZoom);
 desk.zoomState().then(showZoom);
@@ -122,20 +122,23 @@ const fail = error => say(error.message || 'Request failed.');
 const titleOf = item => item.title || 'Untitled conversation';
 const keyboardMode = () => {
   const resolved = typeof effectiveScope === 'function' ? effectiveScope() : {scope:pane==='conversation'?'chat':'navigator'};
-  const inDraft = composer.focused() && resolved.scope !== 'editorPrompt';
-  const mode = resolved.scope === 'dialog' ? (resolved.dialog.getAttribute('aria-labelledby') ? $(resolved.dialog.getAttribute('aria-labelledby'))?.textContent : resolved.dialog.querySelector('h2')?.textContent) || 'DIALOG' : resolved.scope === 'editorPrompt' ? 'COMPOSER PROMPT' : resolved.scope === 'chatControl' ? 'CHAT CONTROL' : resolved.scope === 'text' ? 'NATIVE CONTROL' : inDraft ? 'COMPOSER ' + composer.mode().toUpperCase() : pane === 'composer' ? 'COMPOSER WINDOW' : pane === 'conversation' ? chatAnchor !== null ? 'CHAT VISUAL' : 'CHAT NORMAL' : 'NAVIGATOR';
-  const text = inDraft ? draft.value : pane === 'conversation' ? chatText().text : '';
-  const offset = inDraft ? draft.selectionStart : chatPosition;
+  const creating = typeof newThread !== 'undefined' && resolved.creating;
+  const editor = creating ? newThread.editor : composer;
+  const inDraft = editor.focused() && resolved.scope !== 'editorPrompt';
+  const mode = resolved.scope === 'dialog' ? (resolved.dialog.getAttribute('aria-labelledby') ? $(resolved.dialog.getAttribute('aria-labelledby'))?.textContent : resolved.dialog.querySelector('h2')?.textContent) || 'DIALOG' : resolved.scope === 'editorPrompt' ? 'COMPOSER PROMPT' : resolved.scope === 'chatControl' ? 'CHAT CONTROL' : resolved.scope === 'text' ? 'NATIVE CONTROL' : resolved.scope === 'createOptions' ? 'OPTIONS' : inDraft ? (creating ? '' : 'COMPOSER ') + editor.mode().toUpperCase() : pane === 'composer' ? 'COMPOSER WINDOW' : pane === 'conversation' ? chatAnchor !== null ? 'CHAT VISUAL' : 'CHAT NORMAL' : 'NAVIGATOR';
+  const text = inDraft ? editor.host.value : pane === 'conversation' ? chatText().text : '';
+  const offset = inDraft ? editor.host.selectionStart : chatPosition;
   const lines = text.slice(0,offset).split('\n');
   const rows = [...$('threads').querySelectorAll('button')];
   const status = {
-    mode, pane:resolved.dialog ? resolved.dialog.id : inDraft ? 'composer' : document.activeElement.id || pane,
+    mode, pane:resolved.dialog ? resolved.dialog.id : creating ? 'new ' + newThread.draft.kind : inDraft ? 'composer' : document.activeElement.id || pane,
     context:[projectPicker.selectedOptions[0]?.textContent, thread?.code || thread?.id, thread?.parentId ? 'crew of ' + thread.parentId : '', thread?.title].filter(Boolean).join(' / '),
     position:text ? 'Ln ' + lines.length + ', Col ' + (Array.from(lines.at(-1)).length + 1) : 'Row ' + Math.max(0,rows.indexOf(document.activeElement) + 1) + '/' + rows.length,
     sequence:keySequence.length ? 'KEYS ' + keySequence.map(displayKey).join(' ') : '',
     connection:demoMode ? 'DEMO' : $('connection-state').textContent
   };
   if(resolved.scope==='separator'){status.mode='RESIZE';status.position='Arrows resize · Shift: 40px · Home/End bounds';status.pane=document.activeElement.getAttribute('aria-label');}
+  if(creating){status.context=newThread.place();if(resolved.scope==='createOptions')status.position='j/k move · Enter change · x reset · i write';}
   if(resolved.scope==='attention'){
     const attention=typeof workActivity!=='undefined'?workActivity.attention:null;
     status.mode='ATTENTION';status.pane='attention';
@@ -144,7 +147,7 @@ const keyboardMode = () => {
   if(typeof navigationStatus==='function'&&['chat','navigator','picker','pickerBrowse'].includes(resolved.scope))Object.assign(status,navigationStatus(status));
   if (['dialog','text','chatControl','editorPrompt'].includes(resolved.scope)) status.position = resolved.scope === 'editorPrompt' ? 'Vim search / Ex input' : resolved.scope === 'chatControl' ? 'Native chat action' : 'Native form controls';
   $('mode').textContent = status.mode;
-  $('statusline').dataset.mode = inDraft && composer.mode() === 'insert' ? 'insert' : (inDraft ? composer.mode().startsWith('visual') : resolved.scope === 'chat' && chatAnchor !== null) ? 'visual' : 'normal';
+  $('statusline').dataset.mode = inDraft && editor.mode() === 'insert' ? 'insert' : (inDraft ? editor.mode().startsWith('visual') : resolved.scope === 'chat' && chatAnchor !== null) ? 'visual' : 'normal';
   $('pane').textContent = status.pane;
   $('pane').title = 'Focus: ' + status.pane;
   for (const field of ['context','position','sequence','connection']) $('status-' + field).textContent = status[field];
@@ -217,6 +220,7 @@ function historyControls() {
 }
 
 async function openThread(item, options = {}) {
+  newThread.leave();
   const request = ++navigationRequest;
   if (historyIndex >= 0) history[historyIndex] = captureView();
   const leavingReference=referenceTarget!==null;
@@ -266,6 +270,7 @@ async function openThread(item, options = {}) {
 async function traverseHistory(delta) {
   const next = historyIndex + delta;
   if (next < 0 || next >= history.length) return;
+  newThread.leave();
   history[historyIndex] = captureView();
   const view = history[next];
   closeReferenceView();

@@ -14,7 +14,7 @@ function applyUserConfig(state,force=false) {
   clearKeySequence();
   keyConfig=state.config.keymaps;keyMac=state.mac;
   keyBindings=Keymaps.compile(keyConfig,keyMac);keyRepairConfig=state.repairKeymaps;keyReady=true;
-  composer.cancelInsertChord();
+  composer.cancelInsertChord();newThread.editor.cancelInsertChord();
   syncComposerBindings();
   if(layoutView.drag)layoutView.finish(true);
   clearTimeout(layoutView.saveTimer);layoutView.saveTimer=null;layoutView.editRevision=null;

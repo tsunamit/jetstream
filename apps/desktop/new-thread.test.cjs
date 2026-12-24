@@ -35,3 +35,25 @@ test('supported creation does not imply optional model, Captain or machine-size 
   for(const field of [{model:{modelId:'m'}},{captainId:'captain'},{machineSize:'large'}])await assert.rejects(session.call('create',{...input,...field}),{code:'unsupported'});
   assert.equal(mutations,0);assert.equal((await session.call('create',input)).id,'opaque');
 });
+test('Captain creation sends a trimmed name and brief, checks the model and reuses the documented endpoint',async()=>{
+  const {captainSelection}=require('./workspace.cjs'),base={requestId:input.requestId,projectId:'p1',name:' Mobile '};
+  assert.deepEqual(captainSelection({...base,brief:' Own the iPad client. '},[{id:'p1'}],[]),{requestId:input.requestId,projectId:'p1',name:'Mobile',brief:'Own the iPad client.'});
+  assert.equal('brief' in captainSelection({...base,brief:'  '},[{id:'p1'}],[]),false);
+  for(const bad of [{name:' '},{name:'x'.repeat(101)},{projectId:'p2'},{machineSize:'large'},{model:{modelId:'missing'}}])assert.throws(()=>captainSelection({...base,...bad},[{id:'p1'}],[]));
+});
+test('Mock creation stays local and repeats of one request return one conversation',async()=>{
+  const {demo}=require('./demo.cjs'),fixture=demo(),signal=new AbortController().signal;
+  const provider=capyProvider({key:'',mock:true,fixture,signal:()=>signal,transcriptSignal:()=>signal,emit(){},fetcher:()=>assert.fail('Mock creation touched HTTP')});
+  const body={requestId:input.requestId,projectId:'p1',message:'Try it',captainId:'c1'};
+  const first=await provider.create(body),again=await provider.create(body);
+  assert.equal(first.id,again.id);assert.equal(first.parentId,'c1');
+  const captain=await provider.createCaptain({requestId:'22222222-2222-4222-8222-222222222222',projectId:'p1',name:'Docs'});
+  assert.equal(captain.isCaptain,true);assert.equal((await provider.workspace()).captains.filter(c=>c.id===captain.id).length,1);
+  assert.equal(demo().captains().items.some(c=>c.id===captain.id),false);
+});
+test('tree a and A create while a still replies elsewhere, and other conflicts stay rejected',()=>{
+  const K=require('./keymaps.js'),bindings=K.compile(K.defaults(false));
+  const first=scope=>bindings.find(b=>K.activeScopes(scope).includes(b.scope)&&b.keys.join()==='a')?.id;
+  assert.equal(first('navigator'),'newThreadHere');assert.equal(first('chat'),'reply');
+  assert.throws(()=>K.compile({...K.defaults(false),mappings:{newThreadHere:['j']}}),/conflicts/);
+});

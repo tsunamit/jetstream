@@ -78,6 +78,9 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
     await write(); await settled();
     assert.equal(await page.evaluate(() => transcript.scrollTop), held, 'scrolling up holds the reading position');
     assert.equal(await page.locator('#new-output').isVisible(), true);
+    await page.evaluate(() => { transcript.style.display = 'none'; }); await settled();
+    await page.evaluate(() => { transcript.style.display = ''; }); await settled();
+    assert.equal(await page.evaluate(() => transcript.scrollTop), held, 'covering the conversation keeps the reading position');
     await wheel(10000);
     assert.equal(await page.locator('#new-output').isVisible(), false, 'reaching the bottom clears the new-output notice');
     await write(); await atTail('returning to the bottom follows again');

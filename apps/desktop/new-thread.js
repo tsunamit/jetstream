@@ -1,129 +1,350 @@
 const newThread = {
-  models:[],projects:[],captains:[],busy:false,loading:false,ready:false,attempt:null,origin:null,revision:0,draft:false,
-  async open(){
-    if(document.querySelector('dialog[open]'))return;
-    clearKeySequence();this.origin=document.activeElement;
-    $('new-thread').showModal();$('new-prompt').focus();
-    await this.reload();
+  active:false,busy:false,loading:null,ready:false,projects:[],models:[],captains:[],drafts:[],draft:null,origin:null,count:0,picker:null,
+  editor:new ComposerEngine.Controller($('create-editor'),(id,text)=>newThread.changed(id,text),{
+    inputId:'create-input',lineNumbers:true,
+    label:id=>newThread.find(id)?.kind==='captain'?'New Captain. First line is the name, the rest is its first message.':'New thread prompt',
+    placeholder:id=>newThread.find(id)?.kind==='captain'?'Name this Captain':'What should this thread work on?'
+  }),
+  find(id){return this.drafts.find(d=>d.id===id);},
+  items(){return [...workTree.state.data.threads,...workTree.state.data.captains,...(catalog?.threads||[]),...(catalog?.captains||[]),...(thread?[thread]:[])];},
+  captainName(id){return (this.captains.find(c=>c.id===id)||this.items().find(i=>i.id===id))?.name||this.items().find(i=>i.id===id)?.title||'Captain';},
+  projectName(id){return this.projects.find(p=>p.id===id)?.name||[...projectPicker.options].find(o=>o.value===id)?.text||'No project';},
+  target(){
+    const row=document.activeElement.closest('#threads button')?.dataset.id;
+    if(row?.startsWith('project:'))return {projectId:row.slice(8),captainId:'',why:'from the tree cursor'};
+    const draft=row?this.find(row):this.active?this.draft:null;
+    if(draft)return {projectId:draft.projectId,captainId:draft.captainId,why:'same as the last draft'};
+    const item=row?this.items().find(i=>i.id===row):thread;
+    return {projectId:item?.projectId||project,captainId:item?item.isCaptain?item.id:item.parentId||'':'',why:row?'from the tree cursor':item?'from the open conversation':''};
   },
-  async reload(){
-    if(this.busy||this.loading)return;
-    const revision=++this.revision,previous=this.draft?this.options():null;
-    this.loading=true;this.ready=false;this.update();
-    $('new-error').textContent='Loading available projects, models and Captains…';
-    if(!capability('create').supported){
-      this.loading=false;$('new-error').textContent=capability('create').reason;this.update();return;
+  open(kind){
+    if(changingConnection||this.busy||document.querySelector('dialog[open]'))return;
+    const allowed=capability(kind==='captain'?'captainCreation':'create');
+    if(!allowed.supported){say(allowed.reason||'Creation is unavailable.');return;}
+    clearKeySequence();
+    const place=this.target(),captainId=kind==='thread'&&capability('createCaptain').supported?place.captainId:'';
+    let draft=this.drafts.find(d=>d.kind===kind&&d.projectId===place.projectId&&d.captainId===captainId);
+    if(!draft){
+      draft={id:'create-draft-'+(++this.count),kind,projectId:place.projectId,captainId,text:'',why:{project:place.why,captain:captainId?place.why:''},...this.defaults(kind,place.projectId)};
+      this.drafts.push(draft);
     }
-    try{
-      const [catalog,settings]=await Promise.all([client.creationOptions(),client.workspaceSettings()]);
-      if(revision!==this.revision||!$('new-thread').open)return;
-      this.projects=catalog.projects;this.models=catalog.models;this.captains=catalog.captains;
-      if(!workTree.loaded){workTree.config=settings.config;workTree.loaded=true;}
-      $('new-project').replaceChildren(...this.projects.map(p=>new Option(p.name,p.id)));
-      const preferred=previous?.projectId||project;
-      if(this.projects.some(p=>p.id===preferred))$('new-project').value=preferred;
-      $('new-model').replaceChildren(new Option('Account default',''),...this.models.map(m=>new Option(m.name+(m.billing?' · '+m.billing:''),m.id)));
-      const current=conversationControls.choices.get(thread?.id)||{modelId:conversationControls.metadata?.lastModelId||thread?.lastModelId};
-      const defaults=workTree.config.createDefaults[$('new-project').value];
-      this.defaults(previous?.projectId===$('new-project').value?{...previous.model,machineSize:previous.machineSize}:defaults||($('new-project').value===project&&this.models.some(m=>m.id===current.modelId)?current:{}));
-      this.captain(previous?.projectId===$('new-project').value?previous.captainId:'');
-      this.ready=true;this.draft=true;
-      $('new-error').textContent=this.projects.length?(settings.error||''):'No projects are available to this account. Refresh after project access is granted.';
-      $('new-note').textContent='Only Create thread starts an agent. The title is generated from your prompt.';
-      $('new-model').title='Account default: '+(catalog.default?.modelId||'server selected');
-    }catch(error){if(revision===this.revision)$('new-error').textContent=error.message+' Your draft is preserved. Refresh availability to retry.';}
-    finally{if(revision===this.revision){this.loading=false;this.update();}}
+    this.show(draft);this.write();
+    if(!workTree.enabled)workTree.refresh().catch(fail);
+    return this.load();
   },
-  defaults(selected={}){
-    const d=selected||{};
-    if(d.modelId&&!this.models.some(m=>m.id===d.modelId))$('new-model').append(new Option('Unavailable saved model: '+d.modelId,d.modelId));
-    $('new-model').value=capability('createModel').supported?d.modelId||'':'';
-    $('new-size').value=capability('createMachineSize').supported?d.machineSize||'':'';
-    this.model(d);
+  defaults(kind,projectId){
+    if(kind==='captain')return {model:null,size:'',modelWhy:''};
+    const saved=workTree.config.createDefaults[projectId],current=projectId===project?conversationControls.choices.get(thread?.id)||{modelId:conversationControls.metadata?.lastModelId||thread?.lastModelId}:{};
+    const choice=saved||current,reasoningMode=choice.reasoningMode,modes=Object.fromEntries(Object.entries(choice.modes||{}).filter(([,on])=>on));
+    return {model:choice.modelId?{modelId:choice.modelId,...(reasoningMode?{reasoningMode}:{}),...(Object.keys(modes).length?{modes}:{})}:null,size:saved?.machineSize||'',modelWhy:choice.modelId?saved?'last used in '+this.projectName(projectId):'same as the open conversation':''};
   },
-  captain(selected=''){
-    const choices=this.captains.filter(c=>c.projectId===$('new-project').value);
-    $('new-captain').replaceChildren(new Option('None · standalone thread',''),...choices.map(c=>new Option(c.name,c.id)));
-    if(choices.some(c=>c.id===selected))$('new-captain').value=selected;
-    $('new-captain').title=choices.length?'Reports to this Captain; uses its access rules.':'No Captains are available in this project.';
+  show(draft){
+    if(!draft||this.busy)return;
+    if(!this.active){
+      const element=document.activeElement;
+      this.origin={element,row:element.closest('#threads button')?.dataset.id};
+    } else if(this.draft!==draft)this.drop(this.draft);
+    this.active=true;this.draft=draft;
+    $('create-buffer').hidden=false;
+    for(const id of ['conversation','composer','reply-resize','attention-host'])$(id).inert=true;
+    $('create-editor').dataset.kind=draft.kind;
+    this.editor.host.disabled=false;
+    this.editor.switchTo(draft.id,draft.text);
+    this.render();workTree.render();this.focus();
+    say(draft.kind==='captain'?'Line 1 is the name. The rest is its first message. Nothing starts until you create it.':'Nothing starts until you create it.');
+    this.load();
   },
-  model(defaults={}){
-    const m=this.models.find(m=>m.id===$('new-model').value);
-    $('new-reasoning').replaceChildren(new Option('Model default',''),...(m?.reasoningModes||[]).map(v=>new Option(v,v)));
-    if(defaults.reasoningMode&&!m?.reasoningModes.includes(defaults.reasoningMode))$('new-reasoning').append(new Option('Unavailable saved strength: '+defaults.reasoningMode,defaults.reasoningMode));
-    $('new-reasoning').value=defaults.reasoningMode||'';
-    $('new-modes').replaceChildren(...['fast','pro','ultrafast'].map(mode=>{
-      const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.mode=mode;input.checked=Boolean(defaults.modes?.[mode]);input.onchange=()=>this.update();label.append(input,document.createTextNode(mode+(m?.[mode]?'':' — unavailable')));return label;
-    }));
-    this.update();
-  },
-  options(){
-    const body={projectId:$('new-project').value,message:$('new-prompt').value};
-    if(capability('createCaptain').supported&&$('new-captain').value)body.captainId=$('new-captain').value;
-    if(capability('createMachineSize').supported&&$('new-size').value)body.machineSize=$('new-size').value;
-    if(capability('createModel').supported&&$('new-model').value){
-      body.model={modelId:$('new-model').value};
-      if($('new-reasoning').value)body.model.reasoningMode=$('new-reasoning').value;
-      const modes=Object.fromEntries([...$('new-modes').querySelectorAll('input:checked')].map(i=>[i.dataset.mode,true]));
-      if(Object.keys(modes).length)body.model.modes=modes;
-    }
-    return body;
-  },
-  valid(){
-    const options=this.options(),m=this.models.find(m=>m.id===options.model?.modelId);
-    return capability('create').supported&&this.ready&&this.projects.some(p=>p.id===options.projectId)&&options.message.trim().length>0&&options.message.length<=30000&&(!options.captainId||this.captains.some(c=>c.id===options.captainId&&c.projectId===options.projectId))&&(!options.model||m&&(!options.model.reasoningMode||m.reasoningModes.includes(options.model.reasoningMode))&&Object.keys(options.model.modes||{}).every(k=>m[k]));
-  },
-  update(){
-    const disabled=this.busy||!this.ready||!capability('create').supported,m=this.models.find(m=>m.id===$('new-model').value);
-    for(const input of $('new-thread-form').querySelectorAll('input,select'))input.disabled=disabled;
-    $('new-prompt').disabled=this.busy;
-    $('new-model-field').hidden=$('new-reasoning-field').hidden=$('new-modes').hidden=!capability('createModel').supported;
-    $('new-captain-field').hidden=!capability('createCaptain').supported;
-    $('new-cloud').hidden=!capability('createMachineSize').supported;
-    $('new-model').disabled=disabled||!capability('createModel').supported;
-    $('new-reasoning').disabled=disabled||!m||!capability('createModel').supported;
-    for(const input of $('new-modes').querySelectorAll('input'))input.disabled=disabled||!m?.[input.dataset.mode]||!capability('createModel').supported;
-    $('new-submit').disabled=this.busy||!this.valid();$('new-submit').textContent=this.busy?'Creating…':'Create thread';
-    $('new-submit').title=capability('create').supported?'Create conversation':capability('create').reason;
-    $('new-close').disabled=this.busy;$('new-reload').disabled=this.busy||this.loading;
-    $('new-summary').textContent=this.loading?'Loading availability…':!this.ready?'Creation unavailable':[$('new-project').selectedOptions[0]?.textContent,capability('createModel').supported?$('new-model').selectedOptions[0]?.textContent:null,capability('createCaptain').supported?$('new-captain').selectedOptions[0]?.textContent:null].filter(Boolean).join(' / ');
-  },
-  async submit(){
-    if(this.busy||!this.valid())return;
-    this.busy=true;this.update();$('new-error').textContent='';
-    const options=this.options(),fingerprint=JSON.stringify(options);
-    if(this.attempt?.fingerprint!==fingerprint)this.attempt={fingerprint,id:crypto.randomUUID()};
-    try{
-      const created=await client.createConversation({...options,requestId:this.attempt.id});
-      $('new-prompt').value='';this.attempt=null;this.draft=false;this.origin=null;$('new-thread').close();
-      workTree.config.createDefaults[options.projectId]={modelId:options.model?.modelId||'',reasoningMode:options.model?.reasoningMode||'',machineSize:options.machineSize||'',modes:options.model?.modes||{}};
-      try{await workTree.save();}catch{say('Thread created. Could not save creation defaults.');}
+  load(){
+    if(!this.loading)this.loading=(async()=>{
       try{
-        await workTree.activate();
-        const data=workTree.state.data;
-        workTree.state.data={...data,threads:[...data.threads.filter(t=>t.id!==created.id),created]};
-        workTree.render();
-        await openThread(created,{projectId:created.projectId||options.projectId,focus:'conversation'});
-        say('Created thread '+created.id+'.');workTree.refresh(true).catch(()=>{});
-      }catch(error){fail(Error('Thread '+created.id+' was created. Refresh the work tree to open it. '+error.message));}
-    }catch(error){$('new-error').textContent=error.message+' Prompt and options are preserved. Retrying unchanged options reuses the request ID.';if(!$('new-thread').open)fail(error);}
-    finally{this.busy=false;this.update();}
+        const [options,settings]=await Promise.all([client.creationOptions(),client.workspaceSettings()]);
+        Object.assign(this,{projects:options.projects,models:options.models,captains:options.captains,ready:true,loadError:''});
+        if(!workTree.loaded){workTree.config=settings.config;workTree.loaded=true;}
+        for(const draft of this.drafts)if(draft.kind==='thread'&&!draft.touched&&!draft.model)Object.assign(draft,this.defaults('thread',draft.projectId));
+      }catch(error){this.ready=false;this.loadError=error.message;}
+      finally{this.loading=null;this.render();}
+    })();
+    return this.loading;
+  },
+  changed(id,text){
+    const draft=this.find(id);if(!draft)return;
+    const title=this.title(draft);
+    draft.text=text;draft.error=null;this.persist(draft);
+    if(title!==this.title(draft))workTree.render();
+    this.render();
+  },
+  title(draft){return draft.text.split('\n')[0].trim()||(draft.kind==='captain'?'New Captain':'New thread');},
+  persist(draft){
+    const key='create:'+JSON.stringify([draft.kind,draft.projectId,draft.captainId]);
+    if(draft.key!==key)drafts.delete(draft.key);
+    draft.key=key;
+    if(draft.text)drafts.set(key,draft.text);else drafts.delete(key);
+  },
+  restore(rows){
+    for(const [key,text] of rows||[]){
+      if(!key.startsWith('create:')||this.drafts.some(d=>d.key===key))continue;
+      try{
+        const [kind,projectId,captainId]=JSON.parse(key.slice(7));
+        this.drafts.push({id:'create-draft-'+(++this.count),key,kind,projectId,captainId,text,why:{},model:null,size:'',modelWhy:''});
+      }catch{drafts.delete(key);}
+    }
+    workTree.render();
+  },
+  forget(draft){
+    drafts.delete(draft.key);this.drafts=this.drafts.filter(d=>d!==draft);this.editor.remove(draft.id);
+  },
+  drop(draft){if(!draft.text.trim())this.forget(draft);},
+  leave(){
+    if(!this.active)return;
+    if($('create-picker').open)$('create-picker').close();
+    const draft=this.draft;
+    this.active=false;this.draft=null;
+    if($('create-buffer').contains(document.activeElement))document.activeElement.blur();
+    $('create-buffer').hidden=true;
+    for(const id of ['conversation','composer','reply-resize','attention-host'])$(id).inert=false;
+    if(!this.busy)this.drop(draft);
+    if(pane==='create-buffer'){pane='conversation';viewFocus='conversation';}
+    workTree.render();
+  },
+  close(discard=false){
+    if(!this.active||this.busy)return;
+    const draft=this.draft,origin=this.origin,kept=!discard&&Boolean(draft.text.trim());
+    if(discard)this.forget(draft);
+    this.leave();this.returnTo(origin);
+    say(discard?'Draft discarded.':kept?'Draft kept in the work tree.':'Closed. Nothing was created.');
+  },
+  returnTo(origin){
+    const row=origin?.row&&[...$('threads').querySelectorAll('button')].find(b=>b.dataset.id===origin.row);
+    const target=row||(origin?.element?.isConnected&&origin.element!==document.body?origin.element:$('conversation'));
+    target.focus({preventScroll:true});keyboardMode();
+  },
+  focus(){this.editor.view?.focus();keyboardMode();},
+  write(){this.editor.insert();keyboardMode();},
+  focusOption(index){[...$('create-fields').children].at(index)?.focus();},
+  place(){return [this.projectName(this.draft.projectId),this.draft.captainId?this.captainName(this.draft.captainId):''].filter(Boolean).join(' / ');},
+  modelLabel(model){return model?[this.models.find(m=>m.id===model.modelId)?.name||model.modelId,model.reasoningMode,...Object.keys(model.modes||{})].filter(Boolean).join(' · '):'Account default';},
+  fields(){
+    const d=this.draft;if(!d)return [];
+    return [
+      {id:'project',action:'createProject',value:this.projectName(d.projectId),why:d.why.project},
+      ...(d.kind==='thread'&&capability('createCaptain').supported?[{id:'captain',action:'createCaptain',value:d.captainId?this.captainName(d.captainId):'None, standalone',why:d.why.captain}]:[]),
+      ...(capability('createModel').supported?[{id:'model',action:'createModel',value:this.modelLabel(d.model),why:d.modelWhy}]:[]),
+      ...(d.kind==='thread'&&capability('createMachineSize').supported?[{id:'size',label:'cloud size',action:'createSize',value:d.size||'Project default'}]:[])
+    ];
+  },
+  field(id){return this.fields().find(f=>f.id===id);},
+  optionValue(action){return this.fields().find(f=>f.action===action)?.value;},
+  problem(){
+    const d=this.draft,first=d.text.split('\n')[0].trim();
+    if(d.error)return d.error;
+    if(!this.ready)return null;
+    const model=d.model&&this.models.find(m=>m.id===d.model.modelId);
+    if(!this.projects.some(p=>p.id===d.projectId))return {field:'project',message:this.projects.length?'Not available. Pick another project.':'No projects are available to this account.'};
+    if(d.captainId&&!this.captains.some(c=>c.id===d.captainId&&c.projectId===d.projectId))return {field:'captain',message:'Not available in this project. Pick another Captain, or none.'};
+    if(d.model&&(!model||d.model.reasoningMode&&!model.reasoningModes.includes(d.model.reasoningMode)||!Object.keys(d.model.modes||{}).every(mode=>model[mode])))return {field:'model',message:'Not available now. Pick another model.'};
+    if(d.kind==='captain'&&first.length>100)return {message:'The name on line 1 is '+first.length+' characters. The limit is 100.'};
+    return null;
+  },
+  render(){
+    if(!this.active)return;
+    const d=this.draft,captain=d.kind==='captain',problem=this.problem(),host=$('create-fields'),focused=[...host.children].indexOf(document.activeElement);
+    $('create-title').textContent='['+(captain?'new Captain':'new thread')+']'+(d.text?' [+]':'');
+    $('create-place').textContent=this.place();
+    host.replaceChildren(...this.fields().map(field=>{
+      const button=document.createElement('button'),bad=problem?.field===field.id;
+      button.type='button';button.dataset.field=field.id;button.disabled=this.busy;
+      for(const [name,text] of [['name',field.label||field.id],['value',field.value],['why',bad?problem.message:field.why||''],['key',primaryMappingLabel(field.action)]]){
+        const span=document.createElement('span');span.className='create-'+name;span.textContent=text;button.append(span);
+      }
+      if(bad)button.setAttribute('aria-invalid','true');
+      button.onclick=()=>this.pick(field.id);
+      return button;
+    }));
+    if(focused>=0)this.focusOption(focused);
+    $('create-error').textContent=problem&&!problem.field?problem.message:this.loadError?this.loadError+' Your draft is safe. Creating retries this.':'';
+    $('create-submit').textContent=(this.busy?'Creating…':captain?'Create Captain':'Create thread')+(primaryMappingLabel('send')?' · '+primaryMappingLabel('send'):'');
+    $('create-submit-back').textContent='Create and go back · :wq';
+    $('create-close').textContent='Close · :q';
+    $('create-submit').disabled=$('create-submit-back').disabled=$('create-close').disabled=this.busy;
+  },
+  hints(){
+    for(const [id,name] of [['new-thread-top-button','create'],['new-captain-top-button','captainCreation']])$(id).disabled=!capability(name).supported;
+    this.render();
+  },
+  choices(id){
+    const d=this.draft;
+    if(id==='project')return this.projects.map(p=>({label:p.name,detail:p.id===d.projectId?'Current choice.':d.captainId?'Changing project clears the Captain.':'',current:p.id===d.projectId,apply:()=>{if(p.id===d.projectId)return;Object.assign(d,{projectId:p.id,captainId:'',why:{}});if(!d.touched)Object.assign(d,this.defaults(d.kind,p.id));}}));
+    if(id==='captain')return [{label:'None, standalone',detail:'The thread reports to you.',current:!d.captainId,apply:()=>{d.captainId='';d.why.captain='';}},
+      ...this.captains.filter(c=>c.projectId===d.projectId).map(c=>({label:c.name,detail:'The new thread joins this crew and uses this Captain’s access rules.',current:c.id===d.captainId,apply:()=>{d.captainId=c.id;d.why.captain='';}}))];
+    if(id==='size')return ['','small','medium','large','ultra','hyper','bigguy'].map(size=>({label:size||'Project default',detail:size?'Larger machines cost more per hour.':'Uses the size set for this project.',current:size===d.size,apply:()=>{d.size=size;}}));
+    const set=model=>()=>{d.model=model;d.modelWhy='';d.touched=true;};
+    const row=(model,detail,base)=>({label:this.modelLabel(model),detail,base,current:JSON.stringify(model)===JSON.stringify(d.model),apply:set(model)});
+    return [row(null,'The server picks the model.',true),...this.models.flatMap(m=>{
+      const modes=['fast','pro','ultrafast'].filter(mode=>m[mode]).reduce((sets,mode)=>[...sets,...sets.map(s=>[...s,mode])],[[]]);
+      const detail=[m.billing?'Billed to: '+m.billing:'',m.reasoningModes.length?'Reasoning: '+m.reasoningModes.join(', '):'',modes.length>1?'Modes: '+modes.flat().filter((v,i,a)=>a.indexOf(v)===i).join(', '):''].filter(Boolean).join('\n');
+      return ['',...m.reasoningModes].flatMap(reasoningMode=>modes.map(set=>row({modelId:m.id,...(reasoningMode?{reasoningMode}:{}),...(set.length?{modes:Object.fromEntries(set.map(mode=>[mode,true]))}:{})},detail,!reasoningMode&&!set.length)));
+    })];
+  },
+  async pick(id){
+    if(!this.active||this.busy||$('create-picker').open||!this.field(id))return;
+    clearKeySequence();
+    const draft=this.draft,fromOption=$('create-fields').contains(document.activeElement);
+    this.picker={id,fromOption,index:0,rows:[],shown:[]};
+    $('create-picker-title').textContent=(this.field(id).label||id)+' for this '+(draft.kind==='captain'?'Captain':'thread');
+    $('create-query').value='';$('create-picker').showModal();$('create-query').focus();
+    this.drawPicker(true);
+    if(!this.ready){await this.load();if(this.picker&&this.draft===draft)this.drawPicker(true);}
+  },
+  drawPicker(reset=false){
+    const picker=this.picker;if(!picker)return;
+    const words=$('create-query').value.toLowerCase().split(/\s+/).filter(Boolean),all=this.choices(picker.id);
+    const rank=row=>{const label=row.label.toLowerCase();return words.every(w=>label.split(' · ').some(part=>part.startsWith(w)))?0:words.every(w=>label.includes(w))?1:fuzzy(words.join(''),label)?2:3;};
+    const found=words.length?all.map(row=>({row,rank:rank(row)})).filter(r=>r.rank<3).sort((a,b)=>a.rank-b.rank).map(r=>r.row):all.filter(row=>row.base!==false||row.current);
+    picker.rows=found.slice(0,200);
+    if(reset)picker.index=words.length?0:Math.max(0,picker.rows.findIndex(r=>r.current));
+    picker.index=Math.max(0,Math.min(picker.index,picker.rows.length-1));
+    $('create-picker-count').textContent=!this.ready?this.loading?'Loading…':'Unavailable':found.length+' / '+all.length;
+    $('create-results').replaceChildren(...picker.rows.map((row,index)=>{
+      const node=document.createElement('div');node.id='create-option-'+index;node.setAttribute('role','option');node.setAttribute('aria-selected',String(index===picker.index));
+      for(const text of [row.label,row.current?'current':'']){const span=document.createElement('span');span.textContent=text;node.append(span);}
+      node.onclick=()=>{picker.index=index;this.commitPick();};
+      return node;
+    }));
+    const row=picker.rows[picker.index];
+    if(row)$('create-query').setAttribute('aria-activedescendant','create-option-'+picker.index);else $('create-query').removeAttribute('aria-activedescendant');
+    $('create-results').children[picker.index]?.scrollIntoView({block:'nearest'});
+    $('create-preview').textContent=row?[row.label,row.detail].filter(Boolean).join('\n\n'):this.loadError||(this.ready?'No match.':'');
+    $('create-picker-hint').textContent=(picker.id==='model'?'Add a word for reasoning or mode, like “high fast” · ':'')+'Enter pick · '+primaryMappingLabel('pickerNext')+' / '+primaryMappingLabel('pickerPrevious')+' move · Esc cancel';
+  },
+  commitPick(){
+    const row=this.picker?.rows[this.picker.index];if(!row)return;
+    row.apply();this.draft.error=null;this.persist(this.draft);
+    this.render();workTree.render();$('create-picker').close();this.pickerClosed();
+  },
+  pickerClosed(){
+    const picker=this.picker;this.picker=null;
+    if(!this.active||!picker)return;
+    if(picker.fromOption)this.focusOption(this.fields().findIndex(f=>f.id===picker.id));
+    else this.focus();
+    keyboardMode();
+  },
+  reset(id){
+    const d=this.draft;
+    if(id==='captain'){d.captainId='';d.why.captain='';}
+    else if(id==='model')Object.assign(d,{model:null,modelWhy:'',touched:true});
+    else if(id==='size')d.size='';
+    else return;
+    d.error=null;this.persist(d);this.render();workTree.render();
+  },
+  body(d){
+    const model=d.model?{model:d.model}:{};
+    if(d.kind==='captain'){const [name,...brief]=d.text.trim().split('\n');return {projectId:d.projectId,name:name.trim(),...(brief.join('\n').trim()?{brief:brief.join('\n').trim()}:{}),...model};}
+    return {projectId:d.projectId,message:d.text,...(d.captainId?{captainId:d.captainId}:{}),...(d.size?{machineSize:d.size}:{}),...model};
+  },
+  fieldFor(message){return /^Captain (access|is no longer)/.test(message)?'captain':/^(Selected model|Model is|Unsupported (reasoning|model))/.test(message)?'model':/^Project is/.test(message)?'project':/^Unsupported cloud/.test(message)?'size':null;},
+  async submit(follow){
+    if(!this.active||this.busy)return;
+    const d=this.draft,origin=this.origin,captain=d.kind==='captain';
+    if(!d.text.trim()||captain&&!d.text.split('\n')[0].trim()){say(captain?'Line 1 needs a name.':'Write a prompt first.');return;}
+    this.busy=true;d.error=null;this.editor.host.disabled=true;this.render();
+    let created;
+    try{
+      if(this.loading||!this.ready)await this.load();
+      if(!this.ready)throw Error(this.loadError||'Creation options are unavailable.');
+      const problem=this.problem();
+      if(problem)throw Object.assign(Error(problem.message),{field:problem.field});
+      const body=this.body(d),fingerprint=JSON.stringify(body);
+      if(d.attempt?.fingerprint!==fingerprint)d.attempt={fingerprint,id:crypto.randomUUID()};
+      created=await client[captain?'createCaptain':'createConversation']({...body,requestId:d.attempt.id});
+    }catch(error){
+      const field=error.field||this.fieldFor(error.message);
+      d.error={message:error.message,...(field&&(this.draft!==d||this.field(field))?{field}:{})};
+      say('Not created. Your draft and options are still here.');
+    }finally{this.busy=false;this.editor.host.disabled=false;}
+    if(!created){if(this.draft===d){this.render();this.focus();}return;}
+    const watching=this.draft===d,what=captain?'Captain':'Thread',title=created.title||this.title(d);
+    this.forget(d);
+    if(watching)this.leave();
+    if(!captain)workTree.config.createDefaults[d.projectId]={modelId:d.model?.modelId||'',reasoningMode:d.model?.reasoningMode||'',machineSize:d.size,modes:d.model?.modes||{}};
+    if(d.captainId)workTree.config.expanded=[...new Set([...workTree.config.expanded,d.captainId])];
+    try{
+      await workTree.activate();
+      await workTree.save();
+      const data=workTree.state.data,key=captain?'captains':'threads';
+      workTree.state.data={...data,[key]:[...data[key].filter(t=>t.id!==created.id),created]};
+      workTree.render();
+      if(watching&&follow)await openThread(created,{projectId:created.projectId||d.projectId,focus:'conversation'});
+      else if(watching)this.returnTo(origin);
+      say(what+' created: '+title+(follow?'':' · running in the background'));
+      workTree.refresh(true).catch(()=>{});
+    }catch(error){fail(Error(what+' '+created.id+' was created. Refresh the work tree to open it. '+error.message));}
+  },
+  treeRows(rows){
+    const result=[...rows];
+    for(const d of this.drafts){
+      const active=this.active&&this.draft===d;
+      if(!active&&(!d.text.trim()||workTree.config.project==='current'&&d.projectId!==project))continue;
+      const row={item:{id:d.id,projectId:d.projectId,title:'+ '+this.title(d),isDraft:true},depth:0};
+      const root=result.findIndex(r=>r.item?.id==='project:'+d.projectId),after=root<0?0:root+1;
+      const end=result.findIndex((r,i)=>i>=after&&r.item?.isProject),limit=end<0?result.length:end;
+      const captain=d.captainId?result.findIndex(r=>r.item?.id===d.captainId):-1;
+      if(captain>=0&&workTree.config.mode==='tree'){
+        let index=captain+1;while(result[index]?.parent===d.captainId)index++;
+        result.splice(index,0,{...row,depth:result[captain].depth+1,parent:d.captainId});continue;
+      }
+      const section=result.findIndex((r,i)=>i>=after&&i<limit&&r.section===(d.kind==='captain'?'captains':'threads'));
+      result.splice(section>=0?section+1:d.kind==='captain'?limit:after,0,{...row,depth:root<0?0:1,parent:root<0?null:result[root].item.id});
+    }
+    return result;
   }
 };
-for(const id of ['new-thread-button','new-thread-top-button'])$(id).onclick=()=>newThread.open();
-$('new-close').onclick=()=>{if(!newThread.busy)$('new-thread').close();};
-$('new-thread').addEventListener('cancel',event=>{if(newThread.busy)event.preventDefault();});
-$('new-thread').onclose=()=>{
-  if($('new-thread').open)return;
-  ++newThread.revision;newThread.loading=false;
-  if(document.activeElement===document.body||$('new-thread').contains(document.activeElement))newThread.origin?.isConnected&&newThread.origin.focus();
-};
-$('new-project').onchange=()=>{
-  const saved=workTree.config.createDefaults[$('new-project').value],m=newThread.models.find(m=>m.id===saved?.modelId);
-  newThread.defaults(m?{...saved,reasoningMode:m.reasoningModes.includes(saved.reasoningMode)?saved.reasoningMode:'',modes:Object.fromEntries(Object.entries(saved.modes||{}).filter(([key])=>m[key]))}:{});
-  newThread.captain();newThread.update();
-};
-$('new-model').onchange=()=>newThread.model();
-for(const id of ['new-size','new-reasoning','new-prompt','new-captain'])$(id).addEventListener('input',()=>newThread.update());
-$('new-reload').onclick=()=>newThread.reload();
-$('new-thread-form').onsubmit=event=>{event.preventDefault();if(event.submitter===$('new-submit'))newThread.submit();};
+const createHost=newThread.editor.host;
+createHost.addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.metaKey||event.altKey||!['k','ArrowUp'].includes(event.key))return;
+  const editor=newThread.editor;
+  if(editor.prompt(event.target)||editor.mode()!=='normal'||!editor.idle()||!editor.atFirstLine())return;
+  event.preventDefault();event.stopPropagation();newThread.focusOption(-1);
+},true);
+createHost.addEventListener('editor-command',event=>{
+  event.preventDefault();
+  const {name,bang}=event.detail;
+  setTimeout(()=>{
+    if(name==='write')say('Draft kept. Nothing was created. :wq creates it.');
+    else if(name==='quit')newThread.close(bang);
+    else newThread.submit(false);
+  });
+});
+for(const name of ['editor-mode-change','editor-context-change'])createHost.addEventListener(name,()=>clearKeySequence());
+for(const name of ['input','select'])createHost.addEventListener(name,()=>keyboardMode());
+createHost.addEventListener('limit',()=>say('The limit is 30000 characters. Paste canceled.'));
+$('create-fields').addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return;
+  const buttons=[...$('create-fields').children],index=buttons.indexOf(document.activeElement);
+  if(index<0)return;
+  const id=buttons[index].dataset.field;
+  if(['j','ArrowDown'].includes(event.key)){if(index===buttons.length-1)newThread.focus();else buttons[index+1].focus();}
+  else if(['k','ArrowUp'].includes(event.key))buttons[Math.max(0,index-1)].focus();
+  else if(event.key==='l')newThread.pick(id);
+  else if(event.key==='x')newThread.reset(id);
+  else if(event.key==='Escape')newThread.focus();
+  else return;
+  event.preventDefault();
+});
+$('create-query').oninput=()=>newThread.drawPicker(true);
+$('create-query').addEventListener('keydown',event=>{
+  if(event.isComposing)return;
+  const token=Keymaps.eventKey(event),action=keyBindings.find(b=>b.scope==='picker'&&b.keys.length===1&&b.keys[0]===token)?.id;
+  const step={pickerNext:1,pickerPrevious:-1,pickerHalfDown:6,pickerHalfUp:-6}[action];
+  if(!step&&action!=='pickerOpen')return;
+  event.preventDefault();
+  if(step){newThread.picker.index+=step;newThread.drawPicker();}
+  else if(!event.repeat)newThread.commitPick();
+});
+$('create-picker').oncancel=event=>{event.preventDefault();$('create-picker').close();newThread.pickerClosed();};
+$('create-picker').onclose=()=>{if(!$('create-picker').open)newThread.pickerClosed();};
+$('create-submit').onclick=()=>newThread.submit(true);
+$('create-submit-back').onclick=()=>newThread.submit(false);
+$('create-close').onclick=()=>newThread.close();
+for(const id of ['new-thread-button','new-thread-top-button'])$(id).onclick=()=>newThread.open('thread');
+$('new-captain-top-button').onclick=()=>newThread.open('captain');
+desk.status().then(status=>{if(document.readyState!=='complete')return new Promise(resolve=>addEventListener('load',()=>resolve(status),{once:true}));return status;}).then(status=>newThread.restore(status.drafts)).catch(fail);

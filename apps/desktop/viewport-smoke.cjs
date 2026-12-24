@@ -53,7 +53,7 @@ const path=require('node:path');
       await inside('#reset-keymaps');
       await root();
       await page.locator('#close-keymaps').click();
-      for(const [dialog,last] of [['#shortcuts','#active-shortcuts dd:last-child'],['#new-thread','#new-submit'],['#connection','#save-key'],['#picker','#picker-open']]) {
+      for(const [dialog,last] of [['#shortcuts','#active-shortcuts dd:last-child'],['#create-picker','#create-query'],['#connection','#save-key'],['#picker','#picker-open']]) {
         await page.locator(dialog).evaluate(n=>n.showModal());
         await page.locator(last).evaluate(n=>n.scrollIntoView({block:'nearest'}));
         await inside(last);await root();

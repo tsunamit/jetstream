@@ -1,9 +1,17 @@
 import {EditorState, EditorSelection, Transaction, Compartment} from '@codemirror/state';
-import {EditorView, drawSelection, keymap, placeholder} from '@codemirror/view';
+import {EditorView, drawSelection, keymap, lineNumbers, placeholder} from '@codemirror/view';
 import {history, defaultKeymap, isolateHistory, undoDepth} from '@codemirror/commands';
 import {vim, Vim, getCM} from '@replit/codemirror-vim';
 
-for (const [name,prefix] of [['write','w'],['quit','q'],['wq','wq'],['xit','x'],['read','r'],['edit','e'],['source','so'],['javascript','javascript'],['js','js'],['lua','lua'],['shell','sh'],['terminal','ter'],['file','f'],['saveas','sav']]) {
+function editorCommand(cm,name,bang=false) {
+  return !cm.cm6.dom.dispatchEvent(new CustomEvent('editor-command',{bubbles:true,cancelable:true,detail:{name,bang}}));
+}
+for (const [name,prefix] of [['write','w'],['quit','q'],['wq','wq'],['xit','x']]) {
+  Vim.defineEx(name,prefix,(cm,params) => {if(!editorCommand(cm,name,/^\s*!/.test(params.argString||'')))document.getElementById('notice').textContent='Unavailable: this composer has no files, shell or scripts.';});
+}
+Vim.defineAction('writeAndQuit',cm=>{editorCommand(cm,'wq');});Vim.mapCommand('ZZ','action','writeAndQuit',{},{context:'normal'});
+Vim.defineAction('quitWithoutWriting',cm=>{editorCommand(cm,'quit',true);});Vim.mapCommand('ZQ','action','quitWithoutWriting',{},{context:'normal'});
+for (const [name,prefix] of [['read','r'],['edit','e'],['source','so'],['javascript','javascript'],['js','js'],['lua','lua'],['shell','sh'],['terminal','ter'],['file','f'],['saveas','sav']]) {
   Vim.defineEx(name,prefix,() => {document.getElementById('notice').textContent='Unavailable: this composer has no files, shell or scripts.';});
 }
 let insertEscapes=[];
@@ -14,7 +22,8 @@ function setInsertEscapes(sequences,timeout) {
   Vim.setOption('insertModeEscKeysTimeout',timeout);
 }
 class Controller {
-  constructor(host,changed) {
+  constructor(host,changed,options={}) {
+    this.options={inputId:'draft-input',label:()=>'Reply',placeholder:()=>'Write a reply…',lineNumbers:false,...options};
     this.host = host; this.changed = changed; this.views = new Map(); this.id = null; this.disabled = true;
     Object.defineProperties(host, {
       value:{get:()=>this.view?.state.doc.toString() ?? '',set:text=>this.setText(text)},
@@ -60,10 +69,10 @@ class Controller {
       const record={editable:new Compartment(),view:null};
       const key=this.id;
       const view = new EditorView({state:EditorState.create({doc:text,extensions:[
-        vim(), drawSelection(), placeholder('Write a reply…'), EditorState.allowMultipleSelections.of(true), EditorView.lineWrapping,
+        vim(), drawSelection(), placeholder(this.options.placeholder(key)), ...(this.options.lineNumbers?[lineNumbers()]:[]), EditorState.allowMultipleSelections.of(true), EditorView.lineWrapping,
         history({newGroupDelay:1e12,joinToEvent:()=>Boolean(getCM(record.view)?.state.vim.insertMode)}),
         keymap.of(defaultKeymap), record.editable.of(EditorView.editable.of(!this.disabled)),
-        EditorView.contentAttributes.of({'aria-label':'Reply','aria-multiline':'true',role:'textbox',spellcheck:'false'}),
+        EditorView.contentAttributes.of({'aria-label':this.options.label(key),'aria-multiline':'true',role:'textbox',spellcheck:'false'}),
         EditorState.transactionFilter.of(tr => {if(tr.newDoc.length<=30000)return tr; this.host.dispatchEvent(new Event('limit'));return [];}),
         EditorState.transactionExtender.of(tr => !tr.docChanged ? {annotations:Transaction.addToHistory.of(false)} : !getCM(record.view)?.state.vim.insertMode ? {annotations:isolateHistory.of('before')} : null),
         EditorView.updateListener.of(update => {
@@ -82,7 +91,7 @@ class Controller {
           '.cm-panels':{backgroundColor:'var(--hl-normal-nc,#191e24)',color:'var(--hl-fg,#d5dbdf)'},'.cm-panels input':{font:'inherit'}
         })
       ]})});
-      record.view=view; view.contentDOM.id='draft-input'; this.views.set(key,record);
+      record.view=view; view.contentDOM.id=this.options.inputId; this.views.set(key,record);
       getCM(view).on('vim-mode-change',()=>{
         this.host.dispatchEvent(new Event('editor-mode-change'));
         this.host.dispatchEvent(new Event('select'));
@@ -118,5 +127,7 @@ class Controller {
   }
   clearSent(id,text) {return this.replaceDoc(id,'',current=>current===text);}
   restoreUnsent(id,text) {return this.replaceDoc(id,text,current=>!current);}
+  atFirstLine() {return Boolean(this.view)&&this.view.state.doc.lineAt(this.view.state.selection.main.head).number===1;}
+  remove(id) {const record=this.views.get(id);if(!record)return;this.views.delete(id);record.view.destroy();if(this.id===id)this.id=null;}
 }
 globalThis.ComposerEngine={Controller,Vim,getCM,EditorSelection,undoDepth,setInsertEscapes};
