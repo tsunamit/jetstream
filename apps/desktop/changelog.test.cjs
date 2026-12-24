@@ -37,6 +37,23 @@ test('notes point to the commit that added them, a named commit, or nothing yet'
   assert.equal(entries[1].url, 'https://github.com/tsunamit/jetstream/commit/' + first);
   assert.equal(entries[0].url, null);
 });
+test('first-parent history fills gaps and dates a branch note at merge', async t => {
+  const {directory, git, note, commit} = fixture(t);
+  git('init', '-q', '-b', 'main');
+  const first = commit('2026-01-01T00:00:00Z', 'Missing note');
+  git('checkout', '-qb', 'work');
+  note('note.md', 'Written on a branch.');
+  commit('2026-01-02T00:00:00Z', 'Branch work');
+  git('checkout', 'main');
+  git.date = '2026-01-03T05:04:03Z';
+  git('merge', '--no-ff', '-m', 'Merge work', 'work');
+  const {entries, error} = await changelog.read(directory);
+  assert.equal(error, '');
+  assert.deepEqual(entries.map(entry => [entry.text, entry.hash, new Date(entry.date).toISOString()]), [
+    ['Written on a branch.', git('rev-parse', 'HEAD'), '2026-01-03T05:04:03.000Z'],
+    ['Missing note', first, '2026-01-01T00:00:00.000Z']
+  ]);
+});
 test('notes stay readable without git history', async t => {
   const {directory, note} = fixture(t);
   note('a.md', 'A change.\n');

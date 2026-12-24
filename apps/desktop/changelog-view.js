@@ -16,10 +16,15 @@ const changelogView = {
     } catch (error) { if (request === this.request) this.status.textContent = error.message; }
   },
   render() {
+    const format = new Intl.DateTimeFormat(undefined, {dateStyle:'medium', timeStyle:'medium'});
     this.board.replaceChildren(...this.entries.map((entry, index) => {
       const row = document.createElement('div'); row.className = 'changelog-row'; row.id = 'changelog-option-' + index; row.setAttribute('role', 'option');
-      const date = document.createElement('time'); date.textContent = entry.date ? new Date(entry.date).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : '';
-      if (entry.date) date.dateTime = entry.date;
+      const date = document.createElement('time');
+      if (entry.date) {
+        date.dateTime = entry.date;
+        date.textContent = format.format(new Date(entry.date));
+        date.title = 'Commit time · ' + entry.date;
+      } else date.textContent = entry.hash || this.error ? 'Unknown' : 'Pending';
       const text = document.createElement('span'); text.textContent = entry.text;
       const commit = document.createElement(entry.hash ? 'button' : 'span'); commit.className = 'changelog-commit'; commit.textContent = entry.hash ? entry.hash.slice(0, 7) : this.error ? 'unknown' : 'uncommitted';
       if (entry.hash) { commit.type = 'button'; commit.tabIndex = -1; commit.title = 'Open commit · ' + (entry.subject || entry.hash); commit.onclick = () => this.commit(); }
