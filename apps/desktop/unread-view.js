@@ -9,7 +9,9 @@ const readState = {
   item(id){return workTree.state.data.threads.concat(workTree.state.data.captains).find(i=>i.id===id)|| (thread?.id===id?thread:null);},
   value(item){const s=this.model.get(item.id);return typeof s.value==='boolean'?s.value:item.hasUnreads;},
   decorate(row,item){
-    const unread=this.value(item)===true;row.classList.toggle('thread-unread',unread);
+    const value=this.value(item),unread=value===true;
+    row.classList.toggle('thread-unread',unread);
+    row.classList.toggle('thread-read',value===false);
     const meta=row.querySelector('.thread-meta');if(!meta)return;
     if(unread){const label=document.createElement('span');label.className='unread-label';label.title='Unread';const text=document.createElement('span');text.className='row-details';text.textContent='Unread';const dot=document.createElement('span');dot.className='unread-dot';dot.setAttribute('aria-hidden','true');label.append(dot,text);meta.append(label);}
     meta.querySelector('.crew-unread-summary')?.remove();
