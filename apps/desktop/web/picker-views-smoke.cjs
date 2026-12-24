@@ -1,0 +1,88 @@
+'use strict';
+if (process.argv[2] === '--host') {
+  const base = {projectId:'p', archived:false, status:'idle', hasUnreads:false, createdAt:'2026-12-20T09:00:00Z'};
+  const thread = (id, title, active, extra) => ({...base, id, code:'FIX-' + id.toUpperCase(), title, lastActivityAt:'2026-12-24T' + active + ':00Z', ...extra});
+  const rows = [thread('a', 'Fix the login redirect', '09:00'), thread('b', 'Speed up the build', '08:00', {status:'working'}), thread('c', 'Tidy the settings page', '07:00'), thread('crew', 'Inspect the signed bundle', '06:00', {captain:{jamId:'cap'}}), thread('old', 'Archived work', '09:30', {archived:true, status:'archived'})];
+  const captains = [thread('cap', 'Release captain', '05:00', {name:'Release captain'}), thread('cap2', 'Docs captain', '05:30', {name:'Docs captain'})];
+  const messages = {c:[{id:'c1', source:'user', text:'Please tidy the spacing', createdAt:'2026-12-23T10:00:00Z'}, {id:'c2', source:'user', sender:{id:'cap', relation:'captain'}, text:'Agent nudge', createdAt:'2026-12-24T07:00:00Z'}], cap:[{id:'p1', source:'user', text:'Ship on Friday', createdAt:'2026-12-23T12:00:00Z'}]};
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input), path = url.pathname.replace('/api/v1/', ''), parts = path.split('/');
+    if (url.origin !== 'https://api.capy.ai') throw Error('Wrong origin');
+    if (path.endsWith('/stream')) return new Response(new ReadableStream({start(controller) { init.signal.addEventListener('abort', () => { try { controller.close(); } catch {} }); }}), {headers:{'Content-Type':'text/event-stream'}});
+    if (path.endsWith('/message')) return Response.json({id:'0'.repeat(26), deduped:false});
+    if (path === 'projects') return Response.json({items:[{id:'p', name:'Fixture'}]});
+    if (path === 'folders' || path === 'models') return Response.json({items:[], cursor:null});
+    if (path === 'threads') return Response.json({items:rows, cursor:null});
+    if (path === 'captains') return Response.json({items:captains, cursor:null});
+    if (path.endsWith('/messages')) return Response.json({items:messages[parts[1]] ?? [], cursor:null, beforeCursor:null});
+    return Response.json([...rows, ...captains].find(item => item.id === parts[1]));
+  };
+  process.argv.splice(2, 1);
+  require('./server.cjs');
+} else (async () => {
+  const assert = require('node:assert/strict'), {fork} = require('node:child_process');
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const {chromium} = require('playwright-core');
+  const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(file => fs.existsSync(file));
+  assert(executablePath, 'Set CHROMIUM_PATH to a Chromium binary.');
+  const shots = process.argv[2], data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-views-')), port = 5700 + Math.floor(Math.random() * 200);
+  const host = fork(__filename, ['--host', '--port=' + port, '--data=' + data], {env:{...process.env, CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
+  const base = 'http://127.0.0.1:' + port + '/', browser = await chromium.launch({executablePath, args:['--no-sandbox']});
+  try {
+    for (let i = 0; i < 100; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} await new Promise(resolve => setTimeout(resolve, 100)); }
+    const page = await (await browser.newContext({viewport:{width:1180, height:760}})).newPage(), errors = [];
+    page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message));
+    const load = async () => { await page.goto(base); await page.waitForFunction(() => typeof workTree !== 'undefined' && workTree.state.data.threads.length === 5 && keyReady && document.querySelector('#threads button')); };
+    const press = async keys => { for (const key of keys.split(' ')) await page.keyboard.press(key); };
+    const visit = async id => { await page.evaluate(id => openThread(knownContext(id), {projectId:'p', focus:'conversation'}), id); await page.waitForFunction(id => thread?.id === id && !messageBusy && messageState.started, id); };
+    const open = async keys => { await page.locator('#conversation').focus(); await press('Space ' + keys); await page.locator('#picker[open]').waitFor(); await page.waitForFunction(() => !pickerLoading); };
+    const ids = () => page.evaluate(() => matches.map(item => item.threadId).join(' '));
+    const slots = () => page.locator('#picker-list .picker-slot').allTextContents();
+    const kinds = () => page.locator('#picker-list .kind-icon').evaluateAll(nodes => nodes.map(node => node.dataset.kind).join(' '));
+    const shot = async name => { if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, name + '.png')}); } };
+    const at = id => page.waitForFunction(id => thread?.id === id && !picker.open, id);
+
+    await load();
+    await open('r t'); assert.equal(await ids(), 'a b c crew cap2 cap', 'unknown messages fall back to activity'); await press('Escape');
+    await visit('c'); await visit('cap'); await visit('a');
+    await open('r t'); assert.equal(await ids(), 'cap c a b crew cap2', 'your messages lead and agent messages do not count');
+    assert.equal(await kinds(), 'captain thread thread thread thread captain');
+    assert.match(await page.locator('#picker-list .picker-age').first().innerText(), /^you /); assert.match(await page.locator('#preview-text').innerText(), /Ship on Friday/);
+    await press('Escape');
+    await visit('b'); await page.evaluate(() => { draft.value = 'Try the cache'; updateSend(); $('composer').requestSubmit($('send')); });
+    await page.waitForFunction(() => sent.get('b'));
+    await open('r t'); assert.equal(await ids(), 'b cap c a crew cap2', 'sending moves a thread to the top'); await shot('recent'); await press('Escape');
+    await open('r c'); assert.equal(await ids(), 'cap cap2'); await shot('captains'); await press('Escape');
+
+    await page.evaluate(() => traverseHistory(-2)); await at('cap');
+    await open('r v'); assert.equal(await ids(), 'b a cap c ', 'the stack ends at the empty start view'); assert.deepEqual((await slots()).slice(0, 4), ['+2', '+1', '●', '−1']);
+    assert.equal(await page.evaluate(() => matches[selected].threadId), 'cap'); await shot('view-stack');
+    const depth = await page.evaluate(() => history.length);
+    await press('ArrowDown Enter'); await at('c'); assert.equal(await page.evaluate(() => history.length), depth);
+    await open('r v'); await press('ArrowUp ArrowUp ArrowUp Enter'); await at('b'); assert.equal(await page.evaluate(() => history.length), depth, 'jumping keeps the stack');
+    await open('r v'); await press('Enter'); await at('b'); assert.equal(await page.evaluate(() => document.activeElement.id), 'conversation');
+
+    await open('h'); assert.match(await page.locator('#preview-title').innerText(), /No marks yet/); await press('Escape');
+    for (const id of ['a', 'b', 'cap', 'c']) { await visit(id); await press('Space a'); }
+    await press('Space a'); assert.equal(await page.evaluate(() => pins.join(' ')), 'a b cap c', 'marking twice adds nothing');
+    await open('h'); assert.equal(await page.evaluate(() => document.activeElement.id), 'picker-list'); assert.deepEqual(await slots(), ['1', '2', '3', '4']); await shot('marks');
+    await press('Shift+J'); assert.equal(await ids(), 'b a cap c');
+    await press('d d'); assert.equal(await ids(), 'b cap c');
+    await press('j p'); assert.equal(await ids(), 'b cap c a');
+    await press('g g d d Shift+P'); assert.equal(await ids(), 'b cap c a');
+    await press('d d u'); assert.equal(await ids(), 'b cap c a');
+    await press('G Shift+K'); assert.equal(await ids(), 'b cap a c');
+    await page.locator('#mark-actions [data-mark=cut]').click(); assert.equal(await ids(), 'b cap c'); await press('u');
+    await press('i'); await page.keyboard.type('build'); assert.equal(await ids(), 'b'); await press('Control+g Shift+J'); assert.equal(await page.evaluate(() => pins.join(' ')), 'b cap a c', 'a filtered list does not reorder');
+    await press('Escape'); await load();
+    assert.equal(await page.evaluate(() => pins.join(' ')), 'b cap a c', 'marks survive a reload');
+    await page.locator('#navigator').focus(); await press('Space 2'); await at('cap');
+    await open('r t'); assert.equal((await ids()).split(' ').slice(0, 3).join(' '), 'b cap c', 'sent times survive a reload'); await press('Escape');
+    await page.evaluate(() => { pins = [...pins, 'missing']; }); await open('h'); await press('G Enter');
+    assert.match(await page.locator('#preview-text').innerText(), /no longer available/); assert.equal(await page.evaluate(() => picker.open), true); await press('Escape');
+    await page.setViewportSize({width:390, height:760}); await open('h'); await shot('marks-narrow');
+    assert.equal(await page.evaluate(() => $('picker').scrollWidth <= $('picker').clientWidth), true); await press('Escape');
+    assert.deepEqual(errors, []);
+    console.log('PASS picker views: recent by your message, Captain filter and icons, view stack position and jumps, marks edit, undo, reload, missing threads and narrow layout');
+  } finally { await browser.close(); host.kill(); fs.rmSync(data, {recursive:true, force:true}); }
+})().catch(error => { console.error(error); process.exitCode = 1; });
