@@ -1,6 +1,6 @@
 const conversationControls={
   choices:new Map(),models:[],revision:0,catalogRequest:0,loading:false,metadata:null,error:'',origin:null,target:null,
-  sentModels:new Map(),createdModels:new Map(),catalog:[],account:null,accountAt:0,accountLoading:false,paintTimer:null,
+  sentModels:new Map(),createdModels:new Map(),catalog:[],account:null,accountAt:0,accountLoading:false,limits:new Map(),paintTimer:null,
   select(item){
     const revision=++this.revision;
     this.metadata=null;this.error='';this.loading=Boolean(item);this.render();
@@ -23,6 +23,13 @@ const conversationControls={
     this.account=account.status==='fulfilled'?account.value:null;this.accountLoading=false;
     this.render();
   },
+  async refreshLimits(service){
+    const prior=this.limits.get(service);
+    if(!service||prior&&Date.now()-prior.at<60000)return;
+    const entry={at:Date.now(),value:prior?.value};this.limits.set(service,entry);
+    entry.value=await desk.providerLimits(service).catch(()=>({windows:[],error:'unavailable'}));
+    this.facts();
+  },
   observe(frame){
     if(frame.event==='run'&&frame.data.phase==='end'&&thread){
       const revision=this.revision;
@@ -39,10 +46,12 @@ const conversationControls={
     const next=this.choices.get(thread.id),settled=messageState.caughtUp;
     const items=settled?outgoing.project(liveStream.project(messageState,thread.id),thread.id).filter(i=>!i.outgoingLocal||i.outgoingState==='accepted'):[];
     const selected=next||ConversationSettings.current({items,lastModelId:this.metadata?.lastModelId,sent:this.sentModels,created:settled&&!messageState.before?this.createdModels.get(thread.id):undefined});
+    const model=ConversationSettings.find(this.catalog,selected.modelId),service=ConversationSettings.service(model);
+    this.refreshLimits(service);
     const set=(id,{text,title,low})=>{const node=$(id);if(node.textContent!==text)node.textContent=text;node.title=title;node.dataset.low=String(Boolean(low));};
     set('reply-model-fact',{text:this.loading&&!selected.modelId?'model loading…':(next?'next: ':'')+ConversationSettings.describe(selected,this.catalog),title:(next?'Applies to your next message only.':selected.strength==='unknown'?'The Capy API reports the last model, not its strength. Strength shows here when you pick it in Jetstream.':'Model and strength you picked for the latest message.')+' Choose the next model'+(typeof keyHint==='function'?keyHint('conversationModel'):'')});
     $('reply-model-fact').disabled=!selectable;
-    set('reply-capacity',this.loading||this.accountLoading&&!this.account?{text:'usage loading…',title:''}:ConversationSettings.capacity(ConversationSettings.find(this.catalog,selected.modelId),this.account));
+    set('reply-capacity',this.loading||this.accountLoading&&!this.account?{text:'usage loading…',title:''}:ConversationSettings.capacity(model,this.account,this.limits.get(service)?.value));
     set('reply-host',this.loading?{text:'device loading…',title:''}:ConversationSettings.host(this.metadata,this.account?.docks));
   },
   render(){

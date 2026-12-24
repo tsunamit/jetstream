@@ -8,6 +8,7 @@ if (process.env.REPLY_FACTS_FIXTURE) {
   const threads = [
     {id:'credits', title:'Billed to credits', lastModelId:'anthropic/claude-opus-5-6', dock:'dock_1'},
     {id:'seat', title:'Billed to a subscription', lastModelId:'openai/gpt-6.2-sol'},
+    {id:'claude', title:'Billed to Claude', lastModelId:'anthropic/claude-sonnet-5-6'},
     {id:'blank', title:'No model yet', lastModelId:null}
   ].map(item => ({...item, projectId:'p1', status:'idle', hasUnreads:false}));
   const history = new Map(threads.map(item => [item.id, item.lastModelId ? [{id:item.id + '-1', source:'user', text:'Start', createdAt:'2026-12-24T00:00:00Z'}, {id:item.id + '-2', source:'assistant', text:'Done.', model:item.lastModelId, createdAt:'2026-12-24T00:01:00Z'}] : []]));
@@ -21,6 +22,7 @@ if (process.env.REPLY_FACTS_FIXTURE) {
     if (route === 'threads') return json({items:threads, cursor:null});
     if (route === 'models') return json({items:[
       {id:'anthropic/claude-opus-5-6', name:'Claude Opus 5.6', billing:'Capy API', route:'capy', reasoningModes:['medium','high'], fast:true, pro:false, ultrafast:false},
+      {id:'anthropic/claude-sonnet-5-6', name:'Claude Sonnet 5.6', billing:'Claude subscription', route:'member_seat', reasoningModes:['high'], fast:false, pro:false, ultrafast:false},
       {id:'openai/gpt-6.2-sol', name:'GPT-6.2 Sol', billing:'ChatGPT subscription', route:'member_seat', reasoningModes:['low','high'], fast:false, pro:false, ultrafast:false}
     ], default:{modelId:'anthropic/claude-opus-5-6'}});
     if (route === 'usage/balance') return json({remainingDollars:62.4, grantedDollars:100, unlimited:false, resetsAt:'2027-01-01T00:00:00Z'});
@@ -51,7 +53,16 @@ const shots = process.argv[2];
   assert(executablePath, 'Set CHROMIUM_PATH to a Chromium binary.');
   const port = 5500 + Math.floor(Math.random() * 400), base = 'http://127.0.0.1:' + port + '/';
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-facts-'));
-  const host = spawn(process.execPath, ['-r', __filename, path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + data, '--live'], {stdio:['ignore','ignore','inherit'], env:{...process.env, REPLY_FACTS_FIXTURE:'1', CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
+  const bin = path.join(data, 'bin'); fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'codex'), '#!' + process.execPath + `
+require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+  const {id, method} = JSON.parse(line);
+  if (method === 'initialize') console.log(JSON.stringify({id, result:{}}));
+  if (method === 'account/rateLimits/read') console.log(JSON.stringify({id, result:{rateLimits:{primary:{usedPercent:28, windowDurationMins:300, resetsAt:1798761600}, secondary:{usedPercent:59, windowDurationMins:10080, resetsAt:1799193600}}}}));
+});`, {mode:0o755});
+  fs.writeFileSync(path.join(bin, 'claude'), '#!' + process.execPath + `
+console.log(JSON.stringify({result:'Current session: 35% used · resets Dec 24 at 6pm (UTC)\\nCurrent week (all models): 92% used · resets Dec 28 at 9am (UTC)'}));`, {mode:0o755});
+  const host = spawn(process.execPath, ['-r', __filename, path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + data, '--live'], {stdio:['ignore','ignore','inherit'], env:{...process.env, PATH:bin + path.delimiter + process.env.PATH, REPLY_FACTS_FIXTURE:'1', CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
   const browser = await chromium.launch({executablePath, args:['--no-sandbox']});
   try {
     for (let i = 0; ; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} assert(i < 100, 'Web host did not start.'); await new Promise(resolve => setTimeout(resolve, 100)); }
@@ -59,7 +70,7 @@ const shots = process.argv[2];
     page.setDefaultTimeout(8000);
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base);
-    await page.waitForFunction(() => typeof keyReady !== 'undefined' && keyReady && workTree.state.data.threads.length === 3 && historyIndex >= 0 && !navigating);
+    await page.waitForFunction(() => typeof keyReady !== 'undefined' && keyReady && workTree.state.data.threads.length === 4 && historyIndex >= 0 && !navigating);
     const open = id => page.evaluate(value => openThread(workTree.state.data.threads.find(item => item.id === value), {focus:'conversation'}), id);
     const facts = async (...expected) => {
       try { await page.waitForFunction(value => JSON.stringify([...document.querySelectorAll('#reply-facts > *')].map(node => node.textContent)) === value, JSON.stringify(expected)); }
@@ -67,8 +78,12 @@ const shots = process.argv[2];
     };
     const shot = async name => { if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, name + '.png')}); } };
     await open('seat');
-    await facts('GPT-6.2 Sol · strength unknown', 'ChatGPT subscription · limit unknown', 'device unknown');
+    await facts('GPT-6.2 Sol · strength unknown', 'ChatGPT subscription · 5h 72% left · week 41% left', 'device unknown');
     await shot('subscription');
+    await open('claude');
+    await facts('Claude Sonnet 5.6 · strength unknown', 'Claude subscription · 5h 65% left · week 8% left', 'device unknown');
+    assert.equal(await page.locator('#reply-capacity').getAttribute('data-low'), 'true');
+    await shot('claude');
     await open('blank');
     await facts('model unknown', 'usage unknown', 'device unknown');
     await open('credits');
@@ -87,14 +102,15 @@ const shots = process.argv[2];
     await page.waitForFunction(() => $('entries').textContent.includes('Switched.'));
     await facts('Claude Opus 5.6 · high · fast', '$62.40 of $100 left', 'dock studio-mac');
     await shot('credits-sent');
-    for (const width of [1600, 1280, 820, 390]) {
+    for (const id of ['credits', 'claude']) for (const width of [1600, 1280, 820, 390]) {
+      await open(id);
       await page.setViewportSize({width, height:800});
       await page.waitForTimeout(300);
       assert.ok(await page.evaluate(() => {
         const box = $('composer').getBoundingClientRect();
         return ['reply-model-fact','reply-capacity','reply-host','edit-reply','send'].every(id => { const node = $(id), r = node.getBoundingClientRect(); return r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom + 1 && node.scrollWidth <= node.clientWidth + 1; });
-      }), 'Facts and actions fit at ' + width);
-      await shot('width-' + width);
+      }), id + ' facts and actions fit at ' + width);
+      await shot(id + '-' + width);
     }
     assert.deepEqual(errors, []);
     console.log('PASS reply facts: model, strength, credits, subscription, dock, unknown states, next-message choice, send and narrow widths');

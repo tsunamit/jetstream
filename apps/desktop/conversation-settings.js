@@ -26,9 +26,29 @@
     return [find(models,selected.modelId)?.name||tail(selected.modelId),strength,...Object.entries(selected.modes||{}).filter(([,on])=>on).map(([mode])=>mode)].join(' · ');
   }
   const dollars=value=>'$'+(Number.isInteger(value)?String(value):value.toFixed(2));
-  function capacity(model,account){
+  const tools={claude:'Claude Code',codex:'Codex CLI'};
+  function service(model){
+    if(model?.route!=='member_seat'||/copilot|grok/i.test(model.billing||''))return null;
+    return /^anthropic\//.test(model.id)?'claude':/^openai\//.test(model.id)?'codex':null;
+  }
+  function subscription(model,limits){
+    const tool=tools[service(model)],billing=model.billing||'Subscription';
+    if(!limits)return {text:billing+' · usage loading…',title:''};
+    const applies=scope=>!scope||(model.name+' '+tail(model.id)).toLowerCase().includes(scope.toLowerCase());
+    const windows=limits.windows.filter(w=>w.left!==null&&applies(w.scope));
+    if(!windows.length)return {text:billing+' · limit unknown',title:(limits.error==='missing'?'Install '+tool+' and sign in':'Check that '+tool+' is up to date and signed in')+' on the computer running Jetstream to see this limit.'};
+    const reset=w=>{const date=/^\d{4}-/.test(w.resets||'')?new Date(w.resets):null;return date?date.toLocaleString():w.resets;};
+    const label=w=>(w.scope?w.scope+' ':'')+w.label;
+    return {
+      text:billing+' · '+windows.map(w=>label(w)+' '+w.left+'% left').join(' · '),
+      title:windows.filter(w=>w.resets).map(w=>label(w)+' resets '+reset(w)+'.').concat('Read from '+tool+' on the computer running Jetstream. Use the same account there as in Capy.').join(' '),
+      low:windows.some(w=>w.left<=10)
+    };
+  }
+  function capacity(model,account,limits){
     if(!model)return {text:'usage unknown',title:'This model is not in your model list, so its billing is unknown.'};
-    if((model.route||(model.billing==='Capy API'?'capy':''))!=='capy')return {text:(model.billing||'Own account')+' · limit unknown',title:'Billed to '+(model.billing||'your own account')+'. The Capy API does not report how much of a subscription or key limit is left.'};
+    if(service(model))return subscription(model,limits);
+    if((model.route||(model.billing==='Capy API'?'capy':''))!=='capy')return {text:(model.billing||'Own account')+' · limit unknown',title:'Billed to '+(model.billing||'your own account')+'. Jetstream can read limits for Claude and Codex subscriptions only.'};
     const credits=account?.credits;
     if(credits?.unlimited)return {text:'credits unlimited',title:'Your organization has unlimited Capy credits.'};
     if(!Number.isFinite(credits?.remaining))return {text:'credits unknown',title:account?.creditsError==='forbidden'?'This API key cannot read the credit balance. It needs whole-organization access.':'The credit balance is unavailable.'};
@@ -45,6 +65,6 @@
     return {text:'dock '+name+(dock?.online===false?' · offline':''),title:'This thread runs on the dock '+name+'.'};
   }
   function runtime(metadata,docks){return metadata?.dock?'Agent host: '+host(metadata,docks).text:'Agent host: unknown (API)';}
-  const api={selection,runtime,current,describe,capacity,host,find};
+  const api={selection,runtime,current,describe,capacity,service,host,find};
   if(typeof module==='object')module.exports=api;else root.ConversationSettings=api;
 })(globalThis);

@@ -212,7 +212,7 @@
     const link = document.createElement('a'); link.href = result.download; link.download = result.name; document.body.append(link); link.click(); link.remove();
     return {saved:true};
   };
-  const methods = ['changelog','workspaceConfig','saveWorkspaceConfig','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','dev','conversationMetadata','capacity','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','providerInfo','creationOptions','createCaptain'];
+  const methods = ['changelog','workspaceConfig','saveWorkspaceConfig','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','dev','conversationMetadata','capacity','providerLimits','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','providerInfo','creationOptions','createCaptain'];
   const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, media,
     provider:{...Object.fromEntries(Object.entries(providerMethods).map(([name, operation]) => [name, providerInvoke(operation)])), onStream:listen('stream')},
     onStream:listen('stream'), onConfig:listen('config'), onZoom:listen('zoom'), onDev:listen('dev'), web};

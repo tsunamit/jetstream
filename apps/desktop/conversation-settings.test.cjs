@@ -51,7 +51,7 @@ test('credits show only for models billed to credits, and unknown limits stay un
   assert.equal(capacity(capy,account({remaining:-3.1,granted:100})).text,'$3.10 overdrawn');
   assert.equal(capacity(capy,account({remaining:null,unlimited:true})).text,'credits unlimited');
   assert.match(capacity(capy,{credits:null,creditsError:'forbidden'}).title,/whole-organization/);
-  assert.equal(capacity({billing:'Claude subscription',route:'member_seat'},account({remaining:62,granted:100})).text,'Claude subscription · limit unknown');
+  assert.equal(capacity({id:'xai/grok',billing:'SuperGrok',route:'member_seat'},account({remaining:62,granted:100})).text,'SuperGrok · limit unknown');
   assert.equal(host({dock:'d1'},[{id:'d1',name:'studio',online:false}]).text,'dock studio · offline');
   assert.equal(host({device:{name:'Mac'}}).text,'device unknown');
 });

@@ -185,6 +185,7 @@ body[data-layout] #composer .composer-actions:has(#reply-facts:not([hidden])){gr
 #composer .composer-actions:has(#reply-facts:not([hidden])) #send{grid-column:3}
 #reply-capacity[data-low=true]{color:var(--hl-warn)}
 #composer{container-type:inline-size}
-@container(max-width:1150px){
+@container(max-width:1500px){
+ #reply-capacity{white-space:normal}
  #reply-facts{grid-row:1;grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap}
 }

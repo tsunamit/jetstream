@@ -8,7 +8,7 @@ methods.push('layoutState','saveLayout');
 methods.push('threadReceipt','threadReadState');
 methods.push('threadAction');
 methods.push('dev');
-methods.push('conversationMetadata','capacity');
+methods.push('conversationMetadata','capacity','providerLimits');
 methods.push('userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity');
 methods.push('providerInfo');
 methods.push('changelog');
