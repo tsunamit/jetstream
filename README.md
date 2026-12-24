@@ -6,26 +6,49 @@
 
 Read, reply, and jump between threads without leaving the keyboard.
 
-<a href="docs/images/demo.mp4"><img src="docs/images/demo.gif" alt="Reading a thread, jumping between panes, switching threads, searching, replying in Vim, and creating a Captain and a thread, all from the keyboard" width="100%"></a>
+<a href="docs/images/hero.mp4"><img src="docs/images/hero.gif" alt="Finding a thread, editing a reply with Vim keys, sending it, and moving through a Captain's crew" width="100%"></a>
 
 <sub>Real app, sample data. Click for the full-quality video.</sub>
 
 </div>
 
-## Keys you already know
+## Your muscle memory works here
 
-| Keys | What they do |
-| --- | --- |
-| `Ctrl` + `h` `j` `k` `l` | Jump between panes |
-| `j` `k` `Enter` | Pick and open a thread |
-| `Ctrl` + `o` / `i` | Go back / forward |
-| `Space` `p` `f` | Find any thread or Captain |
-| `{` `}` | Jump between messages |
-| `i` | Reply in a Vim editor |
-| `Space` `t` `n` | New thread |
-| `Space` `t` `c` | New Captain |
+### Fuzzy find any thread
 
-Forget one? Press `Space` and wait. You can [remap them all](apps/desktop/CONFIG.md).
+`Space` `p` `f` searches every project. `Ctrl` + `n` / `p` moves, `Enter` opens.
+
+<img src="docs/images/search.gif" alt="Typing webhook in the finder, moving through three results, and opening one" width="100%">
+
+### Edit replies in Vim
+
+Motions, text objects, registers, macros, and dot repeat.
+
+<img src="docs/images/vim.gif" alt="Reordering lines with dd and p, repeating an edit with dot, undoing, and changing a word with ciw" width="100%">
+
+### Move by window and jump list
+
+`Ctrl` + `h` `j` `k` `l` switches windows. `Ctrl` + `o` / `i` goes back and forward through threads.
+
+<img src="docs/images/panes.gif" alt="Moving between the tree, chat, and reply box, then going back and forward through three threads" width="100%">
+
+### Start a thread with `:wq`
+
+`Space` `t` `n` opens a new thread as a buffer. Write the prompt, pick a Captain, then `:wq`.
+
+<img src="docs/images/create.gif" alt="Writing a prompt, assigning it to the Payments Captain, and creating the thread with :wq" width="100%">
+
+### Fold tool output
+
+`zo` and `zc` for one group. `zR` and `zM` for all of them.
+
+<img src="docs/images/folds.gif" alt="Opening and closing folded tool output in a chat" width="100%">
+
+### Forget a key? Pause.
+
+Press `Space` and Jetstream shows what comes next. You can [remap every key](apps/desktop/CONFIG.md).
+
+<img src="docs/images/keys.gif" alt="A popup listing the keys available after Space, then after Space t" width="100%">
 
 ## Try it
 
