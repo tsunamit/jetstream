@@ -2,19 +2,19 @@
   --primary: #033dfc;
   --hl-normal: #000000;
   --hl-normal-nc: #000000;
-  --hl-fg: #f6f8ff;
-  --hl-comment: #bbb3d0;
-  --hl-border: #494064;
+  --hl-fg: #f7f9ff;
+  --hl-comment: #98a5bc;
+  --hl-border: #282f40;
   --hl-nontext: var(--hl-comment);
-  --hl-select: #a3baff;
+  --hl-select: #abc7ff;
   --hl-select-fg: #000;
-  --hl-info: #d3a9ff;
-  --hl-warn: #ffafe1;
-  --hl-statusline: #100c20;
-  --hl-winbar: #1c1732;
-  --hl-winbar-nc: #0c091b;
+  --hl-info: #c4b7f3;
+  --hl-warn: #ffc6e8;
+  --hl-statusline: var(--hl-winbar-nc);
+  --hl-winbar: #131c31;
+  --hl-winbar-nc: #090c14;
   --hl-winbar-fg: #fff;
-  --hl-cursorline: #151336;
+  --hl-cursorline: #0c1932;
   --hl-visual: var(--primary);
   --hl-current-search: var(--primary);
 }
@@ -22,27 +22,59 @@
   --accent: var(--hl-select);
   .attachment, .code-block { background: var(--hl-winbar-nc); }
   .attachment button { background: var(--hl-winbar); }
-  .brand, #thread-code, .markdown code, .markdown li::marker,
-  #entries article[data-role=user] header .message-role { color: var(--hl-select); }
-  .brand { font-weight: 700; }
+  .top { color: var(--muted); }
+  .top button:not(:hover,:focus-visible) { border-color: transparent; }
+  .brand { color: #c6d0e3; font-weight: 700; }
+  #navigator:not(.workspace-active), #composer:not(.workspace-active) {
+    color: var(--muted);
+    --ink: #98a4bb;
+    --hl-comment: #8491a7;
+  }
+  #navigator #threads button[aria-current=true] {
+    background: #0b1120; color: #b8c5df; box-shadow: inset 2px 0 #7993c9;
+  }
+  #conversation:not(.workspace-active) #entries {
+    --ink: #dae1ee;
+    --hl-cursorline: #0c1528;
+  }
+  #conversation.workspace-active #conversation-winbar {
+    background: var(--primary);
+    color: white;
+    #thread-code, #chat-actions > summary, .conversation-identity > *, #tool-visibility-status { color: white; }
+    #title { font-weight: 700; }
+  }
+  #entries article[data-role=user] {
+    background: var(--hl-cursorline);
+    box-shadow: inset 3px 0 #7ca4ff;
+    padding-block: 7px;
+  }
+  #entries article.turn-answer { padding-block: 10px; }
+  #entries article[data-role=user] header .message-role, .markdown code, .markdown li::marker { color: var(--hl-select); }
+  #entries .markdown :is(p,li) { line-height: 1.65 !important; }
+  #composer.workspace-active { background: #081127; box-shadow: inset 0 4px var(--primary); }
+  #composer:not(.workspace-active) #send:enabled { color: var(--muted); background: var(--hl-winbar); }
   #workspace-message, .markdown pre, #picker, #picker-preview, #picker-search,
   #picker-tabs button, #picker-list [aria-selected=false] { background: var(--bg); color: var(--ink); }
-  article[data-role=user], .markdown tbody tr:nth-child(even), #picker-browse, #close-picker { background: var(--hl-winbar-nc); }
-  article[data-role=user] { box-shadow: inset 3px 0 var(--primary); }
-  #threads button[aria-current=true], #threads button:focus, #picker-list [aria-selected=true],
-  #statusline:not([data-mode="insert"]):not([data-mode="visual"]) #mode,
-  #picker-open, #tree-winbar, #composer #send:enabled, #picker-tabs button[aria-pressed=true] {
+  .markdown tbody tr:nth-child(even), #picker-browse, #close-picker { background: var(--hl-winbar-nc); }
+  #navigator.workspace-active #threads button:focus, #picker-list [aria-selected=true],
+  #statusline[data-mode]:not([data-mode="visual"]) #mode,
+  #picker-open, #composer.workspace-active #send:enabled {
     background: var(--primary); color: white; box-shadow: none;
   }
   #threads button:is(:focus,[aria-current=true]) *, #threads button[aria-current=true] .thread-name::before,
   #picker-list [aria-selected=true] *, #tree-winbar * { color: inherit; }
   #threads button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-  .markdown th, .markdown code, .code-toolbar, #picker-keys, #status-connection, .badge { background: var(--hl-winbar); }
-  .markdown th, .markdown strong, #picker-keys { color: var(--hl-warn); }
-  .markdown blockquote { color: var(--hl-warn); border-left: 3px solid var(--hl-info); }
+  .markdown th, .markdown code, .code-toolbar, .badge { background: var(--hl-winbar); }
+  .markdown th, .markdown blockquote { color: #e1e7ff; }
+  .markdown blockquote { border-left: 3px solid var(--hl-info); }
   .markdown pre code { background: none; }
-  #status-connection, #status-position, #preview-title, #picker-title { color: var(--hl-info); }
-  #picker-search { border-color: var(--hl-select); }
+  #statusline, #statusline #pane, #status-position, #picker-keys { color: var(--muted); }
+  #status-connection { background: transparent; color: var(--muted); }
+  #picker-title { color: white; }
+  #preview-title { color: var(--hl-info); }
+  #picker #picker-tabs button[aria-pressed=true] { background: var(--hl-winbar); box-shadow: inset 0 -3px var(--focus); }
+  #picker #picker-preview { background: #090d17; }
+  #picker #picker-search { background: #081127; border-color: var(--hl-select); }
   #picker-search::placeholder, #picker-list [aria-selected=false] span { color: var(--muted); }
   #composer #send:disabled { opacity: 1; color: #8793ac; }
 }
