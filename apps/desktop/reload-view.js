@@ -31,7 +31,7 @@ const devReload = {
   },
   async reload() {
     if(!this.enabled||this.busy)return;
-    if(pending||changingConnection||navigating||layoutView.drag||[...readState.model.items.values()].some(state=>state.pending)||document.querySelector('dialog[open]')||composer.prompt()) {
+    if(newThread.busy||pending||changingConnection||navigating||layoutView.drag||[...readState.model.items.values()].some(state=>state.pending)||document.querySelector('dialog[open]')||composer.prompt()) {
       this.output.textContent='Finish the send, navigation, drag or dialog before reloading.';return;
     }
     this.busy=true;
@@ -89,6 +89,7 @@ const devReload = {
     this.restoring=true;this.holdReads=true;
     try {
       for(const [id,text] of saved.drafts)drafts.set(id,text);
+      newThread.restore(saved.drafts);
       for(const [id,state] of saved.paneStates){paneStates.set(id,state);if(drafts.has(id)){composer.switchTo(id,drafts.get(id));composer.restore(state.editor);}}
       for(const entry of saved.outgoing)outgoing.items.set(entry.clientKey,entry);
       if(typeof conversationControls!=='undefined')for(const [id,value] of this.modelChoices(saved.modelChoices))conversationControls.choices.set(id,value);

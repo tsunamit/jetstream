@@ -33,7 +33,7 @@ Preload transports plain `{value}` / `{error,code}` envelopes; the renderer's `c
 | Capability | `{supported:boolean, reason?:string}` for send, stream, read, models, create, hierarchy, attachments, activity history and runtime; model selection/state add their semantics. The UX disables unsupported model/read actions, prevents creation submission, explains unavailable functions, and omits unsupported captain controls and fixture-only historical counts. Main independently enforces capabilities. |
 | Error | Bounded preload errors preserve a safe message and a code: `unsupported`, `stale`, `invalid`, `unauthorized`, `forbidden`, `rate-limited`, or generic `provider`. Existing actionable Capy validation errors remain intact; transport bodies and credentials are not exposed. |
 
-Facade methods are `info`, `workspace`, `workspaceSettings`, `saveWorkspaceSettings`, `projects`, `conversations`, `content`, `send`, `models`, `createConversation`, `metadata`, `readState`, `markRead`, `reference`, `activity`, `stream`, `ack`, `cancelContent`, and `onStream`.
+Facade methods are `info`, `workspace`, `workspaceSettings`, `saveWorkspaceSettings`, `projects`, `conversations`, `content`, `send`, `models`, `creationOptions`, `createConversation`, `createCaptain` (capability `captainCreation`), `metadata`, `readState`, `markRead`, `reference`, `activity`, `stream`, `ack`, `cancelContent`, and `onStream`.
 
 ## Stream contract
 

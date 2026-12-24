@@ -13,6 +13,13 @@
     toggleSidebar: ['Show / hide sidebar', 'navigation', ['<leader>e']],
     toggleToolActivity: ['Show / hide public tool activity', 'navigation', ['<leader>vt']],
     newThread: ['New thread', 'navigation', ['<leader>tn']],
+    newCaptain: ['New Captain', 'navigation', ['<leader>tc']],
+    newThreadHere: ['New thread at tree cursor', 'navigator', ['a']],
+    newCaptainHere: ['New Captain in this project', 'navigator', ['A']],
+    createProject: ['New draft: project', 'createNormal', ['<leader>op']],
+    createCaptain: ['New draft: Captain', 'createNormal', ['<leader>oc']],
+    createModel: ['New draft: model', 'createNormal', ['<leader>om']],
+    createSize: ['New draft: cloud size', 'createNormal', ['<leader>os']],
     back: ['Back through views', 'navigation', ['<C-o>', '<A-Left>']],
     forward: ['Forward through views', 'navigation', ['<C-i>', '<A-Right>']],
     switchPane: ['Cycle windows', 'navigation', ['gt', 'gT', '<leader>ww']],
@@ -127,13 +134,14 @@
   }
   function activeScopes(scope) {
     if(scope==='localMatch')return ['localMatch','localWindow'];
-    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(['navigator','chat','composerNormal'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','chatControl','composerNormal','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse'].includes(scope) ? ['global'] : [])];
+    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse'].includes(scope) ? ['global'] : [])];
   }
   function overlaps(a, b) {
-    return ['navigator','chat','composerNormal','composer','picker','pickerBrowse','text','localMatch'].some(scope => {
+    return ['navigator','chat','composerNormal','createNormal','composer','picker','pickerBrowse','text','localMatch'].some(scope => {
       const active = activeScopes(scope); return active.includes(a) && active.includes(b);
     });
   }
+  const shadows = (a, b) => [a,b].includes('reply') && [a,b].some(id => ['newThreadHere','newCaptainHere'].includes(id));
   function parse(text, leader, mac, windowScope = false) {
     if (typeof text !== 'string' || !text || text.length > 120) throw Error('Use a nonempty sequence of at most 120 characters.');
     text = text.replace(/<leader>/gi, leader);
@@ -179,7 +187,7 @@
         if (scope === 'composer' && id === 'send' && !keys.every(k => /[CM]:/.test(k))) throw Error('Queue reply requires a Ctrl/Meta chord.');
         let yields = false;
         for (const other of [...bindings]) {
-          if (!overlaps(other.scope, scope)) continue;
+          if (!overlaps(other.scope, scope) || shadows(other.id, id)) continue;
           if (keys.slice(0, other.keys.length).join('\0') === other.keys.join('\0') || other.keys.slice(0, keys.length).join('\0') === keys.join('\0')) {
             if (soft(id)) { yields = true; break; }
             if (soft(other.id)) { bindings.splice(bindings.indexOf(other), 1); continue; }
@@ -201,21 +209,24 @@
     if (mods.length && key.length === 1) key = key.toLowerCase();
     return [...mods, key].join(':');
   }
+  function historyChord(binding) {
+    return ['back','forward'].includes(binding.id) && binding.keys.length === 1 && /^C:.$/.test(binding.keys[0]);
+  }
   function composerBinding(binding, mode, idle) {
-    if (['back','forward'].includes(binding.id) && binding.keys.some(key=>['C:o','C:i'].includes(key))) return false;
+    if (historyChord(binding)) return mode === 'insert' || mode === 'normal' && idle;
     if (binding.id === 'normal' && binding.keys.every(key=>key.length===1)) return false;
     const chord = /^(?:[ACMS]:)+/.test(binding.keys[0]);
     if (binding.scope === 'global' || binding.id === 'send' || binding.id === 'normal') return true;
     if (binding.scope === 'windows' && chord) return true;
     if (mode !== 'normal' || !idle) return false;
     if (binding.id === 'reply' && binding.keys.length===1 && ['i','o','a'].includes(binding.keys[0])) return false;
-    return ['windows','navigation','composerNormal'].includes(binding.scope);
+    return ['windows','navigation','composerNormal','createNormal'].includes(binding.scope);
   }
   function continuations(bindings, sequence) {
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',toggleToolActivity:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',toggleToolActivity:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];
@@ -228,7 +239,7 @@
       return {key,label:leaf?actions[leaf.id][0]:'+ '+(labels.length===1?labels[0]:'Commands'),count:items.length};
     });
   }
-  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, composerBinding, continuations, continuationGroups};
+  const api = {actions, defaults, fallback, migrate, parse, compile, eventKey, activeScopes, historyChord, composerBinding, continuations, continuationGroups};
   if (typeof module !== 'undefined') module.exports = api;
   else root.Keymaps = api;
 })(globalThis);

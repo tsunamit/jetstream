@@ -107,13 +107,16 @@ body[data-layout] #entries > article[data-role="user"] + article[data-source="to
   padding-inline-start: 2ch;
 }
 #new-output {
-  white-space: normal;
-  color: var(--hl-warn, #e2c078);
+  grid-row: 2;
+  grid-column: 1;
+  align-self: end;
+  justify-self: end;
+  z-index: 1;
+  margin: 0 var(--content-gutter,14px) 8px;
+  color: var(--hl-fg,#d5dbdf);
   font: inherit;
-  width: 100%;
-  text-align: left;
-  padding: 3px var(--content-gutter,14px);
-  background: var(--hl-normal-nc,#191e24);
-  border: 0;
-  border-top: 1px solid var(--hl-border,#353e48);
+  padding: 2px 8px;
+  background: var(--hl-cursorline,#2b3540);
+  border: 1px solid var(--hl-border,#353e48);
 }
+#conversation > #transcript { grid-row: 2; grid-column: 1; }

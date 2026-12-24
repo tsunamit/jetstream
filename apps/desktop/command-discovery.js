@@ -14,7 +14,7 @@
   entry.onclick=()=>{
     const previous=document.activeElement;
     if(previous===entry) {
-      const target=entryOrigin?.isConnected && !['text','dialog'].includes(effectiveScope(entryOrigin).scope)?entryOrigin:pane==='composer'?composer.view.contentDOM:$(pane==='navigator'?'navigator':'conversation');
+      const target=entryOrigin?.isConnected && !['text','dialog'].includes(effectiveScope(entryOrigin).scope)?entryOrigin:newThread.active?newThread.editor.view.contentDOM:pane==='composer'?composer.view.contentDOM:$(pane==='navigator'?'navigator':'conversation');
       target.focus({preventScroll:true});
     }
     entryOrigin=null;
@@ -42,7 +42,8 @@
       for(const group of Keymaps.continuationGroups(bindings,snapshot)) {
         const row=document.createElement('div'),key=document.createElement('kbd'),label=document.createElement('span');
         key.textContent=displayKey(group.key);
-        label.textContent=group.label;
+        const current=newThread.optionValue(bindings.find(b=>b.keys.length===snapshot.length+1&&b.keys[snapshot.length]===group.key)?.id);
+        label.textContent=group.label+(current?' · '+current:'');
         row.append(key,label);panel.append(row);
       }
       panel.hidden=false;

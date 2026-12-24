@@ -83,6 +83,7 @@ function navigationHints() {
   if(scope==='chat'&&currentReference())return referenceLabel(currentReference())+' · '+(primaryMappingLabel('chatReference')||'Unmapped')+' open reference · Enter '+(currentReference().matches('.diagram')?'inspect inline':currentReference().matches('.image-button')?'preview':'open')+' · '+primaryMappingLabel('back')+' back · '+primaryMappingLabel('forward')+' forward';
   if(scope==='chatControl'&&document.activeElement.matches('pre,table,.diagram'))return 'Arrow keys scroll content · Home / End horizontal bounds · Esc return to chat';
   if(scope==='chatControl')return (document.activeElement.matches('[data-reference],.image-button')?primaryMappingLabel('chatReference')+' open reference · ':'')+'Enter / Space activate · Esc return to chat · '+primaryMappingLabel('windowDown')+' reply window';
+  if(newThread.active&&['composer','createNormal','createOptions'].includes(scope))return primaryMappingLabel('send')+' create · '+primaryMappingLabel('createModel')+' model · :q close';
   if(scope==='composer')return primaryMappingLabel('normal')+' Normal · '+primaryMappingLabel('windowUp')+' chat · '+primaryMappingLabel('send')+' queue reply';
   if(scope==='composerNormal')return 'Vim motions / i Insert · '+primaryMappingLabel('switchPane',true)+' cycle windows · '+primaryMappingLabel('send')+' queue reply';
   const ids=scope==='chat'?['chatDown','chatUp','chatHalfDown','chatSearch','reply','help']:scope==='navigator'?['down','up','navigatorFirst','navigatorFind','navigatorExpand','help']:['reply','switchPane','help'];
