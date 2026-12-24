@@ -42,7 +42,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await page.locator('#model-apply').click();
     assert.match(await page.locator('#conversation-model').innerText(),/Next message: model-a/);
     assert.match(await page.locator('#conversation-last-model').innerText(),/model-old/);
-    assert.equal(await page.evaluate(()=>draft.value),'Preserved draft');assert.equal(await app.evaluate(()=>posts.length),beforePosts);
+    assert.match(await page.locator('[data-outgoing="failed"]').innerText(),/Preserved draft/);assert.equal(await app.evaluate(()=>posts.length),beforePosts);
     await page.evaluate(()=>{$('conversation').focus();});await page.keyboard.type(' tm');
     await page.locator('#conversation-settings[open]').waitFor();await page.waitForFunction(()=>!$('model-apply').disabled);
     await page.locator('#reply-model').selectOption('model-b');
@@ -64,7 +64,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await page.locator('#conversation-model').click();await page.waitForFunction(()=>!$('model-apply').disabled);
     await page.locator('#reply-model').selectOption('model-b');await page.locator('#reply-reasoning').selectOption('medium');
     await page.locator('#reply-modes [data-mode="pro"]').check();await page.locator('#model-apply').click();
-    await page.locator('[data-outgoing="failed"] button').click();await waitPosts(2);
+    await page.locator('[data-outgoing="failed"] button').first().click();await waitPosts(2);
     assert.deepEqual(await app.evaluate(()=>posts[1].body),first,'Retry keeps the original model and client key');
     await app.evaluate(()=>posts[1].resolve(Response.json({id:'01J00000000000000000000011',deduped:false})));
     await page.waitForFunction(()=>!pending);assert.match(await page.locator('#conversation-model').innerText(),/model-b/,'Newer next-message selection survives earlier receipt');
@@ -141,7 +141,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await page.evaluate(()=>{draft.value='Stale catalog draft';updateSend();$('composer').requestSubmit($('send'));});
     await page.waitForFunction(()=>!pending&&document.querySelector('[data-outgoing="failed"] button'));
     assert.equal(await app.evaluate(()=>posts.length),postCount,'Main process revalidates catalog before any POST');
-    assert.equal(await page.evaluate(()=>draft.value),'Stale catalog draft');
+    assert.match(await page.locator('[data-outgoing="failed"]').innerText(),/Stale catalog draft/);
     assert.match(await page.locator('#notice').innerText(),/no longer available/);
     assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.isVisible()||w.isFocused())),false);
     console.log('PASS hidden model controls: no save sends, last/next scope, catalog constraints, reload failure, original-model retry, newer selection retention, stale metadata, unknown host, keyboard Normal/Insert ownership');

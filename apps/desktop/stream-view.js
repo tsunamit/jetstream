@@ -90,6 +90,7 @@ const liveStream = {
         window.ConversationBuffer?.updateTool(node,item);
       }
       window.ConversationBuffer?.group();
+      outgoing.settle(id);
       if (messageState.started) messageCache.set(id,messageState);
       if(committing) {
         chatPosition=restoreChatLocation(position) ?? chatPosition;
@@ -158,6 +159,7 @@ client.onStream(batch=>{
     changed=liveStream.record.accept(frame)||changed;
     liveStream.observe(frame);
   }
+  outbox.render();
   liveStream.paintPhase();
   if(changed) {
     messageState.streamRecord=liveStream.record;

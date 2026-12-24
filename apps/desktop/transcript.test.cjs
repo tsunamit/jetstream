@@ -26,3 +26,11 @@ test('repeated and cyclic forward cursors stop a batch but remain retryable',()=
  assert.equal(p.accept({items:[],cursor:'c',beforeCursor:null},{after:'c'}),false);
  assert.deepEqual(p.query('newer'),{after:'c'});
 });
+test('an edited message replaces the branch after the original and keeps older or unrelated messages',()=>{
+ const {live}=require('./transcript.js');
+ const edit=(id,editOf)=>({...item(id,'user'),editOf});
+ const ids=items=>live(items).map(i=>i.id);
+ assert.deepEqual(ids([item('u1','user'),item('a1'),item('u2','user'),item('a2'),edit('u3','u2'),item('a3')]),['u1','a1','u3','a3']);
+ assert.deepEqual(ids([item('u1','user'),edit('u2','u1'),item('a2'),edit('u3','u1')]),['u3']);
+ assert.deepEqual(ids([item('a1'),edit('u2','not-loaded'),item('a2')]),['a1','u2','a2']);
+});

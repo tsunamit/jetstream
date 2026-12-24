@@ -14,6 +14,7 @@
     toggleToolActivity: ['Show / hide public tool activity', 'navigation', ['<leader>vt']],
     changelog: ['Changelog', 'navigation', ['<leader>vc']],
     reloadThread: ['Reload thread', 'navigation', ['<leader>tr']],
+    outbox: ['Unsent messages: unsend, edit, retry', 'navigation', ['<leader>u']],
     newThread: ['New thread', 'navigation', ['<leader>tn']],
     newCaptain: ['New Captain', 'navigation', ['<leader>tc']],
     newThreadHere: ['New thread at tree cursor', 'navigator', ['a']],
@@ -73,6 +74,7 @@
     chatFold:['Chat: toggle tool output','chat',['<leader>cz','za']],
     chatFoldOpen:['Chat: expand tool output','chat',['zo']], chatFoldClose:['Chat: collapse tool output','chat',['zc']],
     chatFoldOpenAll:['Chat: expand all tool output','chat',['zR']], chatFoldCloseAll:['Chat: collapse all tool output','chat',['zM']],
+    chatMenu:['Chat: message actions','chat',['m']],
     chatFollow:['Chat: follow latest output','chat',['<leader>cf']],
     chatVisual:['Chat: character visual selection','chat',['v']], chatVisualLine:['Chat: line visual selection','chat',['V']],
     chatYank:['Chat: yank visual selection','chat',['y']], chatCancel:['Chat: cancel visual selection','chat',['<Esc>']],
@@ -194,7 +196,7 @@
     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
     const bindings = [];
-    const soft = id => id.startsWith('chatFold') && !Object.hasOwn(config.mappings, id);
+    const soft = id => (id.startsWith('chatFold') || ['chatMenu','outbox'].includes(id)) && !Object.hasOwn(config.mappings, id);
     for (const [id, [label, scope]] of Object.entries(actions)) {
       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');
@@ -246,7 +248,7 @@
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',toggleToolActivity:'View',changelog:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',changelog:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];

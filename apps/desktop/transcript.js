@@ -17,6 +17,15 @@
    return query.before?Boolean(this.before&&this.before!==query.before):Boolean(this.next&&this.next!==query.after);
   }
  }
- const exported={Pager,key};
+ function live(items){
+  let result=items;
+  for(const item of items){
+   if(!item.editOf)continue;
+   const from=result.findIndex(other=>other.id===item.editOf||other.editOf===item.editOf),to=result.indexOf(item);
+   if(from>=0&&from<to)result=[...result.slice(0,from),...result.slice(to)];
+  }
+  return result;
+ }
+ const exported={Pager,key,live};
  if(typeof module!=='undefined')module.exports=exported;else root.Transcript=exported;
 })(globalThis);

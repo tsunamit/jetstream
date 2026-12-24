@@ -49,6 +49,7 @@
   <script defer src="keyboard.js"></script>
   <script defer src="command-discovery.js"></script>
   <script defer src="tree-actions.js"></script>
+  <script defer src="outbox.js"></script>
   <script defer src="local-find-view.js"></script>
   <script defer src="activity-view.js"></script>
   <script defer src="changelog-view.js"></script>
@@ -95,6 +96,7 @@
         <span id="message-health" role="status"></span>
       </div>
       <div id="agent-phase" aria-label="Agent activity" hidden><span class="work-indicator" aria-hidden="true"></span><span id="agent-phase-label" role="status"></span><span id="agent-phase-elapsed"></span><span id="agent-phase-detail"></span><span id="agent-phase-note"></span></div>
+      <div id="outbox" role="region" aria-label="Messages not in the chat yet" hidden></div>
     </section>
       <div id="attention-host"></div>
       <div id="reply-resize" class="split-handle" role="separator" tabindex="0" aria-label="Reply height" aria-orientation="horizontal" aria-controls="composer" title="Drag to resize reply · Up/Down · Home/End · double-click to reset"></div>

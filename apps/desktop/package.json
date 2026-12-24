@@ -57,6 +57,7 @@
     "agent-phase-smoke": "node web/agent-phase-smoke.cjs",
     "changelog-smoke": "node web/changelog-smoke.cjs",
     "tree-actions-smoke": "node web/tree-actions-smoke.cjs",
+    "messages-smoke": "node web/messages-smoke.cjs",
     "live-updates-smoke": "node web/live-updates-smoke.cjs"
   },
   "devDependencies": {

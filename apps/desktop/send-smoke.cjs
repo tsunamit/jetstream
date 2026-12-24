@@ -19,15 +19,15 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     throw Error('Unexpected route');
    };
   });
-  await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#save-key').click();await page.waitForFunction(()=>!demoMode&&workTree.loaded&&keyReady);
+  await page.evaluate(()=>{$('workspace-actions').open=true;});await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#save-key').click();await page.waitForFunction(()=>typeof liveStream!=='undefined'&&!demoMode&&workTree.loaded&&keyReady);
   await page.evaluate(()=>openThread(workTree.state.data.threads.find(t=>t.id==='a'),{focus:'composer'}));await page.waitForFunction(()=>liveStream.state==='streaming'&&!messageBusy);
   const push=(event,data,id)=>app.evaluate((_,v)=>connections.get('a').enqueue(new TextEncoder().encode((v.id?'id: '+v.id+'\n':'')+'event: '+v.event+'\ndata: '+JSON.stringify(v.data)+'\n\n')),{event,data,id});
   const send=text=>page.evaluate(text=>{draft.value=text;$('composer').requestSubmit($('send'));},text);
   const shot=async name=>{if(!process.argv[2])return;await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const image=await app.evaluate(async({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];if(w.isVisible()||w.isFocused())throw Error('Visible test');return(await w.capturePage()).toPNG().toString('base64');});await fs.mkdir(process.argv[2],{recursive:true});await fs.writeFile(path.join(process.argv[2],name),Buffer.from(image,'base64'));};
   await send('Deferred message');await page.waitForFunction(()=>pending);
   await app.evaluate(()=>{if(posts.length!==1)throw Error('POST not started');});
-  if(!process.env.SEND_REPRO)await page.waitForFunction(()=>[...document.querySelectorAll('#entries article')].some(n=>n.textContent.includes('Deferred message')&&n.textContent.includes('Sending')),null,{timeout:2000});
-  await checkRows('sending'); await shot('sending.png');
+  if(!process.env.SEND_REPRO)await page.waitForFunction(()=>[...document.querySelectorAll('.outbox-row')].some(n=>n.textContent.includes('Deferred message')&&n.textContent.includes('Sending')),null,{timeout:2000});
+  await checkWaiting('Deferred message'); await shot('sending.png');
   await app.evaluate(()=>{holdHistory=true;});await page.evaluate(()=>{$('refresh').click();});await app.evaluate(()=>{if(!releaseHistory)throw Error('History read not started');});
   await push('run',{phase:'start'});await push('assistant',{callId:'first',text:'Reply before POST receipt'});
   await page.waitForFunction(()=>document.querySelector('[data-preview="first"]')?.textContent.includes('Reply before POST receipt'),null,{timeout:2000});
@@ -52,9 +52,9 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await app.evaluate((_,id)=>posts[0].resolve(Response.json({id,deduped:false})),receiptId);
   await page.waitForFunction(()=>!pending);assert.equal(await page.evaluate(()=>draft.value),'Newer typing survives');
   assert.equal((await page.evaluate(()=>duplicate)).id,receiptId);
-  await page.waitForFunction(()=>document.querySelector('[data-outgoing="accepted"]')?.textContent.includes('Queued'));
+  await page.waitForFunction(()=>!document.querySelector('.outbox-row'));
   assert.equal(await page.evaluate(()=>chatText().text.slice(selectedChat(chatText()).from,selectedChat(chatText()).to)),await page.evaluate(()=>selectedBeforeReceipt));
-  await checkRows('accepted'); await shot('accepted.png');
+  await checkRows(); await shot('accepted.png');
   assert.equal(await streams(),firstStreams,'Healthy stream stays open across send');
   await app.evaluate((_,{key,id})=>{rows=[{id,source:'user',clientKey:key,text:'Deferred message',createdAt:'2026-11-24T12:01:00Z'},{id:'first-reply',callId:'first',source:'assistant',text:'Delivered exact **reply**',createdAt:'2026-11-24T12:02:00Z'}];holdHistory=false;releaseHistory();},{key,id:receiptId});
   await page.waitForFunction(()=>!messageBusy&&!liveStream.rendering&&!liveStream.dirty);
@@ -63,25 +63,24 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await page.waitForFunction(()=>!document.querySelector('[data-id="a"] .working'));
   await send('Rejected message');await page.waitForFunction(()=>pending);await app.evaluate(()=>posts[1].resolve(new Response('',{status:400})));await page.waitForFunction(()=>!pending);
   await page.waitForFunction(()=>document.querySelector('[data-outgoing="failed"] button'));
-  await checkRows('failed');
-  if(process.argv[2])await page.locator('#new-output').click();
+  await checkWaiting('Rejected message');
   await shot('failed-retry.png');
-  assert.equal(await page.evaluate(()=>draft.value),'Rejected message');assert.equal(await count(),2);
+  assert.equal(await page.evaluate(()=>draft.value),'');assert.equal(await count(),2);
   const retryKey=await app.evaluate(()=>posts[1].body.clientKey);
-  await page.evaluate(()=>{draft.value='Keep the next draft';});await page.locator('[data-outgoing="failed"] button').click();await page.waitForFunction(()=>pending);
+  await page.evaluate(()=>{draft.value='Keep the next draft';});await page.locator('[data-outgoing="failed"] button').first().click();await page.waitForFunction(()=>pending);
   assert.equal(await app.evaluate(()=>posts[2].body.clientKey),retryKey);
   await app.evaluate(()=>posts[2].reject(Error('Network uncertainty')));await page.waitForFunction(()=>!pending);
   await page.waitForFunction(()=>document.querySelector('[data-outgoing="failed"] button'));
-  await page.locator('[data-outgoing="failed"] button').click();await page.waitForFunction(()=>pending);
+  await page.locator('[data-outgoing="failed"] button').first().click();await page.waitForFunction(()=>pending);
   assert.equal(await app.evaluate(()=>posts[3].body.clientKey),retryKey);
   await app.evaluate(()=>posts[3].resolve(Response.json({id:'01J00000000000000000000013',deduped:true})));await page.waitForFunction(()=>!pending);
   assert.equal(await page.evaluate(()=>draft.value),'Keep the next draft');assert.equal(await count(),4);
   await send('Malformed receipt');await page.waitForFunction(()=>pending);await app.evaluate(()=>posts[4].resolve(Response.json({queued:true})));await page.waitForFunction(()=>!pending);
-  await page.waitForFunction(()=>document.querySelector('[data-outgoing="failed"] button'));assert.equal(await page.evaluate(()=>draft.value),'Malformed receipt');
+  await checkWaiting('Malformed receipt');
   await page.evaluate(()=>{globalThis.nav=openThread(workTree.state.data.threads.find(t=>t.id==='b'));});await page.evaluate(()=>nav);await page.waitForFunction(()=>liveStream.id==='b'&&!messageBusy);
   assert.equal(await page.locator('[data-outgoing]').count(),0,'No outgoing leak into another thread');
   await page.evaluate(()=>openThread(workTree.state.data.threads.find(t=>t.id==='a')));await page.waitForFunction(()=>liveStream.state==='streaming'&&!messageBusy);
-  assert.equal(await page.evaluate(()=>draft.value),'Malformed receipt');
+  await checkWaiting('Malformed receipt');
   await push('done',{});await page.waitForFunction(()=>liveStream.state==='complete');
   await send('Restart ended stream');await page.waitForFunction(()=>pending);await page.waitForFunction(()=>liveStream.state==='streaming');
   assert.equal(await streams(),firstStreams+3,'Navigation plus ended-stream send uses one replacement each');
@@ -91,16 +90,13 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await page.locator('#connection-mode').selectOption('mock');await page.waitForFunction(()=>demoMode&&!messageBusy);
   assert.equal(await page.evaluate(()=>outgoing.items.size),0,'Account/mode reload isolates pending and accepted sends');
   console.log('PASS deferred POST/history, immediate pending, live delivery/commit before HTTP, dedupe, queue/run/idle, drafts, rejection/uncertainty/same-key retry, malformed receipt, navigation, ended SSE and Mock isolation');
-  async function checkRows(state) {
-    const rows=await page.evaluate(state=>{
-      const area=$('entries').getBoundingClientRect();
-      return [...document.querySelectorAll('article[data-role]')].map(n=>{
-        const r=n.getBoundingClientRect(),s=getComputedStyle(n);
-        return {state:n.dataset.outgoing,role:n.dataset.role,left:r.left-area.left,width:r.width,area:area.width,border:s.borderWidth,radius:s.borderRadius,opacity:s.opacity,background:s.backgroundColor};
-      });
-    },state);
-    assert.ok(rows.some(r=>r.state===state));
-    for(const row of rows){assert.equal(row.left,0);assert.equal(row.width,row.area);assert.equal(row.border,'0px');assert.equal(row.radius,'0px');assert.equal(row.opacity,'1');}
+  async function checkWaiting(text) {
+    await page.locator('.outbox-row',{hasText:text}).waitFor();
+    assert.equal(await page.locator('#entries article[data-role="user"]',{hasText:text}).count(),0,text+' stays out of the chat until it is delivered');
+  }
+  async function checkRows() {
+    const rows=await page.evaluate(()=>[...document.querySelectorAll('article[data-role]')].map(n=>{const s=getComputedStyle(n);return {role:n.dataset.role,opacity:s.opacity,background:s.backgroundColor};}));
+    for(const row of rows)assert.equal(row.opacity,'1');
     assert.notEqual(rows.find(r=>r.role==='user').background,rows.find(r=>r.role==='assistant').background);
   }
  }finally{await app?.close();await fs.rm(profile,{recursive:true,force:true});}

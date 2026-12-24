@@ -23,7 +23,7 @@ const newThread = {
     if(!allowed.supported){say(allowed.reason||'Creation is unavailable.');return;}
     clearKeySequence();
     const place=this.target(),captainId=kind==='thread'&&capability('createCaptain').supported?place.captainId:'';
-    let draft=this.drafts.find(d=>d.kind===kind&&d.projectId===place.projectId&&d.captainId===captainId);
+    let draft=this.drafts.find(d=>d.kind===kind&&d.projectId===place.projectId&&d.captainId===captainId&&!d.fork);
     if(!draft){
       draft={id:'create-draft-'+(++this.count),kind,projectId:place.projectId,captainId,text:'',why:{project:place.why,captain:captainId?place.why:''},...this.defaults(kind,place.projectId)};
       this.drafts.push(draft);
@@ -31,6 +31,20 @@ const newThread = {
     this.show(draft);this.write();
     if(!workTree.enabled)workTree.refresh().catch(fail);
     return this.load();
+  },
+  fork({id,label,text}){
+    if(changingConnection||this.busy||document.querySelector('dialog[open]'))return;
+    const allowed=capability('create');
+    if(!allowed.supported){say(allowed.reason||'Creation is unavailable.');return;}
+    let draft=this.drafts.find(d=>d.fork?.id===id);
+    if(!draft){
+      const captainId=capability('createCaptain').supported?thread.isCaptain?thread.id:thread.parentId||'':'',projectId=thread.projectId||project,why='same as the original thread';
+      draft={id:'create-draft-'+(++this.count),kind:'thread',projectId,captainId,text,seed:text,fork:{id,label:label.slice(0,60)},why:{project:why,captain:captainId?why:''},...this.defaults('thread',projectId)};
+      this.drafts.push(draft);this.persist(draft);
+    }
+    this.show(draft);this.write();
+    say('Write what the fork should do on line 1. Nothing starts until you create it.');
+    if(!workTree.enabled)workTree.refresh().catch(fail);
   },
   defaults(kind,projectId){
     if(kind==='captain')return {model:null,size:'',modelWhy:''};
@@ -73,9 +87,9 @@ const newThread = {
     if(title!==this.title(draft))workTree.render();
     this.render();
   },
-  title(draft){return draft.text.split('\n')[0].trim()||(draft.kind==='captain'?'New Captain':'New thread');},
+  title(draft){return draft.text.split('\n')[0].trim()||(draft.fork?'Fork of '+draft.fork.label:draft.kind==='captain'?'New Captain':'New thread');},
   persist(draft){
-    const key='create:'+JSON.stringify([draft.kind,draft.projectId,draft.captainId]);
+    const key='create:'+JSON.stringify([draft.kind,draft.projectId,draft.captainId,...(draft.fork?[draft.fork]:[])]);
     if(draft.key!==key)drafts.delete(draft.key);
     draft.key=key;
     if(draft.text)drafts.set(key,draft.text);else drafts.delete(key);
@@ -84,8 +98,8 @@ const newThread = {
     for(const [key,text] of rows||[]){
       if(!key.startsWith('create:')||this.drafts.some(d=>d.key===key))continue;
       try{
-        const [kind,projectId,captainId]=JSON.parse(key.slice(7));
-        this.drafts.push({id:'create-draft-'+(++this.count),key,kind,projectId,captainId,text,why:{},model:null,size:'',modelWhy:''});
+        const [kind,projectId,captainId,fork]=JSON.parse(key.slice(7));
+        this.drafts.push({id:'create-draft-'+(++this.count),key,kind,projectId,captainId,...(fork?{fork}:{}),text,why:{},model:null,size:'',modelWhy:''});
       }catch{drafts.delete(key);}
     }
     workTree.render();
@@ -93,7 +107,7 @@ const newThread = {
   forget(draft){
     drafts.delete(draft.key);this.drafts=this.drafts.filter(d=>d!==draft);this.editor.remove(draft.id);
   },
-  drop(draft){if(!draft.text.trim())this.forget(draft);},
+  drop(draft){if(!draft.text.trim()||draft.text===draft.seed)this.forget(draft);},
   leave(){
     if(!this.active)return;
     if($('create-picker').open)$('create-picker').close();
@@ -108,7 +122,7 @@ const newThread = {
   },
   close(discard=false){
     if(!this.active||this.busy)return;
-    const draft=this.draft,origin=this.origin,kept=!discard&&Boolean(draft.text.trim());
+    const draft=this.draft,origin=this.origin,kept=!discard&&Boolean(draft.text.trim())&&draft.text!==draft.seed;
     if(discard)this.forget(draft);
     this.leave();this.returnTo(origin);
     say(discard?'Draft discarded.':kept?'Draft kept in the work tree.':'Closed. Nothing was created.');
@@ -246,6 +260,7 @@ const newThread = {
     if(!this.active||this.busy)return;
     const d=this.draft,origin=this.origin,captain=d.kind==='captain';
     if(!d.text.trim()||captain&&!d.text.split('\n')[0].trim()){say(captain?'Line 1 needs a name.':'Write a prompt first.');return;}
+    if(d.text===d.seed){say('Write what the fork should do on line 1.');return;}
     this.busy=true;d.error=null;this.editor.host.disabled=true;this.render();
     let created;
     try{

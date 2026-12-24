@@ -57,10 +57,10 @@ const treeMenu = {
     if (!this.edit && !this.rows.length) { const empty = document.createElement('div'); empty.className = 'tree-menu-group'; empty.textContent = 'No matching action.'; list.append(empty); }
     const selected = this.rows[this.index], learn = $('tree-menu-learn');
     $('tree-menu-query').setAttribute('aria-activedescendant', selected ? 'tree-menu-option-' + this.index : '');
-    learn.textContent = this.note || (selected?.key ? 'Next time: press ' + selected.key + ' in the tree' : '');
+    learn.textContent = this.note || selected?.hint || (selected?.key ? 'Next time: press ' + selected.key + ' in the tree' : '');
     $('tree-menu-option-' + this.index)?.scrollIntoView({block:'nearest'});
   },
-  open({title, detail = '', rows = [], placeholder = 'Find an action', edit = null, note = '', anchor}) {
+  open({title, detail = '', rows = [], placeholder = 'Find an action', edit = null, note = '', anchor, at}) {
     if (this.dialog.open) return Promise.resolve(null);
     this.source = rows; this.edit = edit !== null; this.note = note;
     this.index = Math.max(0, rows.findIndex(row => row.start));
@@ -70,9 +70,9 @@ const treeMenu = {
     $('tree-menu-list').hidden = this.edit;
     $('tree-menu-keys').textContent = this.edit ? 'Enter save · Esc cancel' : '↑↓ move · Enter run · Esc close';
     this.render();
-    const box = $('navigator').getBoundingClientRect(), top = anchor?.getBoundingClientRect().top ?? box.top;
+    const box = $('navigator').getBoundingClientRect(), top = at?.top ?? anchor?.getBoundingClientRect().top ?? box.top;
     this.dialog.showModal();
-    this.dialog.style.left = Math.max(8, Math.min(box.right + 8, innerWidth - this.dialog.offsetWidth - 8)) + 'px';
+    this.dialog.style.left = Math.max(8, Math.min(at ? at.right - this.dialog.offsetWidth : box.right + 8, innerWidth - this.dialog.offsetWidth - 8)) + 'px';
     this.dialog.style.top = Math.max(8, Math.min(top - 4, innerHeight - this.dialog.offsetHeight - 8)) + 'px';
     query.focus(); if (this.edit) query.select();
     return new Promise(resolve => { this.resolve = resolve; });
