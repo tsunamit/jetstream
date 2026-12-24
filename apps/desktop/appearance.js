@@ -1,5 +1,6 @@
 (() => {
   const key = 'jetstream.theme';
+  const fontKey = 'jetstream.font';
   const themes = [
     ['orbit', 'Orbit', 'Electric blue · OLED'],
     ['oled', 'OLED', 'Mint · True black'],
@@ -14,12 +15,54 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = getComputedStyle(root).getPropertyValue('--hl-normal').trim();
   }
-  try { apply(localStorage.getItem(key)); } catch { apply(null); }
+  function saved(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, value); }
+    catch { document.getElementById('theme-storage').textContent = 'Storage unavailable. Changes apply to this tab only.'; }
+  }
+  apply(saved(key));
   window.addEventListener('storage', event => {
     if (event.key === key || event.key === null) apply(event.newValue);
   });
   document.addEventListener('DOMContentLoaded', () => {
     const dialog = document.getElementById('app-settings');
+    const font = document.getElementById('ui-font');
+    const status = document.getElementById('font-status');
+    const variants = new Map([
+      ['iosevka', {weights:[400, 500, 600], description:'Tree: 15px Medium · Chat: 16px Regular'}],
+      ['jetbrains-light', {weights:[325, 500, 600], description:'Tree: 14px Medium · Chat: 15px Light'}]
+    ]);
+    if (root.classList.contains('web-host')) font.options[0].textContent = 'JetBrains Mono';
+    async function chooseFont(value, persist = false) {
+      const variant = variants.get(value);
+      font.value = variant ? value : 'default';
+      status.textContent = '';
+      if (variant) {
+        const family = font.selectedOptions[0].textContent;
+        status.textContent = `Loading ${family}…`;
+        try {
+          const faces = await Promise.all(variant.weights.map(weight => document.fonts.load(`${weight} 16px "${family}"`, 'AaĀ')));
+          if (faces.some(matches => !matches.length)) throw Error('Missing font');
+        } catch {
+          if (font.value !== value) return;
+          font.value = 'default';
+          root.dataset.font = 'default';
+          status.textContent = `${family} could not load. Using the default font.`;
+          return;
+        }
+        if (font.value !== value) return;
+        status.textContent = variant.description;
+      }
+      root.dataset.font = font.value;
+      if (persist) save(fontKey, font.value);
+    }
+    font.onchange = () => chooseFont(font.value, true);
+    window.addEventListener('storage', event => {
+      if (event.key === fontKey || event.key === null) chooseFont(event.newValue);
+    });
+    chooseFont(saved(fontKey));
     const options = document.getElementById('theme-options');
     for (const [id, name, description] of themes) {
       const label = document.createElement('label');
@@ -31,8 +74,7 @@
       radio.checked = id === root.dataset.theme;
       radio.onchange = () => {
         apply(id);
-        try { localStorage.setItem(key, id); }
-        catch { document.getElementById('theme-storage').textContent = 'Storage unavailable. Theme applies to this tab only.'; }
+        save(key, id);
       };
       options.append(label);
     }
