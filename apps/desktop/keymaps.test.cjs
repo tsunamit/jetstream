@@ -78,3 +78,12 @@ test('window keys use the active leader without capturing unrelated text or pick
  assert.ok(!K.activeScopes('picker').includes('windows'));
  assert.throws(()=>K.compile({...K.defaults(false),mappings:{normal:['j<C-k>']}}),/text scopes/);
 });
+
+test('default fold keys give way to custom mappings that already use z', () => {
+  const bindings = K.compile({...K.defaults(),mappings:{reply:['z']}});
+  assert.ok(bindings.some(b=>b.id==='reply'&&b.notation==='z'));
+  assert.deepEqual(bindings.filter(b=>b.id.startsWith('chatFold')&&b.keys[0]==='z'),[]);
+  assert.ok(bindings.some(b=>b.id==='chatFold'&&b.notation==='<leader>cz'));
+  assert.ok(!K.compile({...K.defaults(),mappings:{chatVisual:['zR']}}).some(b=>b.id==='chatFoldOpenAll'));
+  assert.deepEqual(K.compile(K.defaults()).filter(b=>b.id.startsWith('chatFold')).map(b=>b.notation),['<leader>cz','za','zo','zc','zR','zM']);
+});

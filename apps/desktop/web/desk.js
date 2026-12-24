@@ -28,7 +28,19 @@
     if (result.repairKeymaps?.mappings) result.repairKeymaps = appleKeymaps(result.repairKeymaps);
     return result;
   }
+  let control = null;
   async function request(name, args, keepalive = false) {
+    const ordered = ['cancelMessages', 'stream'].includes(name);
+    if (control && (ordered || name === 'messages')) await control;
+    const sending = post(name, args, keepalive);
+    if (ordered) {
+      const settled = Promise.race([sending.catch(() => {}), new Promise(resolve => setTimeout(resolve, 3000))]);
+      control = settled;
+      settled.then(() => { if (control === settled) control = null; });
+    }
+    return sending;
+  }
+  async function post(name, args, keepalive) {
     const response = await fetch('desk/' + name, {method:'POST', keepalive, credentials:'same-origin', headers:{'Content-Type':'application/json', 'X-Jetstream-Desk':'1'}, body:JSON.stringify({args})});
     if (!response.ok) return {error:response.status === 401 || response.status === 403 ? 'Web host refused the request (' + response.status + '). Reload the page.' : 'Web host returned HTTP ' + response.status + '.', code:'provider'};
     return response.json();
@@ -68,8 +80,16 @@
     else if (version !== loadedVersion) update({type:'renderer', version});
   });
   events.addEventListener('update', event => update(JSON.parse(event.data)));
-  events.onerror = () => web.state('reconnecting');
-  events.onopen = () => web.state('');
+  let dropped = false;
+  events.onerror = () => { dropped = true; web.state('reconnecting'); };
+  events.onopen = () => {
+    web.state('');
+    if (!dropped) return;
+    dropped = false;
+    if (typeof liveStream === 'undefined' || !thread || document.hidden) return;
+    liveStream.select(thread);
+    scheduleMessages();
+  };
 
   function currentDrafts() {
     try {
