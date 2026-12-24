@@ -119,8 +119,15 @@ class Controller {
     this.view.dispatch({selection:EditorSelection.create(snapshot.selection.ranges.map(r=>EditorSelection.range(Math.min(r.anchor,length),Math.min(r.head,length))),snapshot.selection.main)});
     this.view.scrollDOM.scrollTop=snapshot.scroll;
   }
+  replaceDoc(id,text,when) {
+    const view=this.views.get(id)?.view;
+    if(!view||!when(view.state.doc.toString().trim()))return false;
+    view.dispatch({changes:{from:0,to:view.state.doc.length,insert:text},selection:{anchor:text.length},annotations:[Transaction.addToHistory.of(false),isolateHistory.of('full')]});
+    return true;
+  }
+  clearSent(id,text) {return this.replaceDoc(id,'',current=>current===text);}
+  restoreUnsent(id,text) {return this.replaceDoc(id,text,current=>!current);}
   atFirstLine() {return Boolean(this.view)&&this.view.state.doc.lineAt(this.view.state.selection.main.head).number===1;}
   remove(id) {const record=this.views.get(id);if(!record)return;this.views.delete(id);record.view.destroy();if(this.id===id)this.id=null;}
-  clearSent(id,doc) {const view=this.views.get(id)?.view; if(!view || view.state.doc!==doc)return false; view.dispatch({changes:{from:0,to:doc.length,insert:''},annotations:[Transaction.addToHistory.of(false),isolateHistory.of('full')]}); return true;}
 }
 globalThis.ComposerEngine={Controller,Vim,getCM,EditorSelection,undoDepth,setInsertEscapes};
