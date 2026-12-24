@@ -5,6 +5,9 @@
 #navigator #threads button.tree-selected { background: var(--hl-winbar); box-shadow: inset 3px 0 var(--hl-warn); }
 #navigator #threads button.tree-selected:focus { background: var(--hl-cursorline); }
 #threads button.tree-selected .thread-name::before { content: "✓ " !important; color: var(--hl-warn) !important; }
+#threads .tree-dragging { opacity: .5; }
+#navigator #threads button.tree-drop-before { box-shadow: inset 0 2px var(--hl-warn); }
+#navigator #threads button.tree-drop-after { box-shadow: inset 0 -2px var(--hl-warn); }
 #threads .tree-moved { color: var(--hl-warn); flex-shrink: 0; }
 [data-theme="orbit"] #navigator #threads button.tree-selected:focus { background: var(--primary); }
 #tree-hints {

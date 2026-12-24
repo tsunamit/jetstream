@@ -95,7 +95,7 @@ Live sessions use a dedicated work-tree sidebar. **Filters** expands its control
 |---|---|
 | `m` | Open the action menu |
 | `p` | Pin / unpin |
-| `J` / `K` | Move down / up |
+| `J` / `K`, or drag the row | Move down / up |
 | `d` / `u` | Archive or unarchive / undo |
 | `r` | Rename |
 | `v` | Select the row and move on; `Esc` clears |
@@ -106,7 +106,7 @@ Live sessions use a dedicated work-tree sidebar. **Filters** expands its control
 | `H` | Show / hide archived |
 | `E` / `W` | Expand / collapse all |
 
-Pins, archive, rename, stop and captain changes are written to Capy. The first move switches sort to **My order**. My order and the order of pins are saved with the work-tree settings on this host because the Capy API has no reorder endpoint; new threads go to the top. Archiving asks first when an agent is working or the row is a Captain, because archiving stops agents and takes the crew along. Undo restores the thread but does not restart its agent. Stop asks first and has no undo. `npm run tree-actions-smoke -- <capture-directory>` drives all of this in Chromium against a fake API.
+Pins, archive, rename, stop and captain changes are written to Capy. Threads stay where they are by default (**My order**): new threads go to the top, newest first, and activity never moves a row. Move rows with `J` / `K` or by dragging within one list; dragging a selected row moves the whole selection. `S` switches to Recent activity, Name or Status, and moving a row there switches back to My order. Settings saved before this default change from Recent activity to My order once. My order and the order of pins are saved with the work-tree settings on this host because the Capy API has no reorder endpoint. Archiving asks first when an agent is working or the row is a Captain, because archiving stops agents and takes the crew along. Undo restores the thread but does not restart its agent. Stop asks first and has no undo. `npm run tree-actions-smoke -- <capture-directory>` drives all of this in Chromium against a fake API.
 
 The main process reads every thread page for every accessible project and every Captain page, then swaps in a complete snapshot. It never silently substitutes a truncated page: repeated cursors, more than 200 pages per collection or a 30-second refresh budget produce an explicit stale/error state (an already-running request can take up to another 15 seconds). While visible, the sidebar refreshes at most once every 60 seconds, without overlapping reads. Hidden windows stop scheduled polls. Manual refresh and reconnect retry remain available. Failed reads retain last-known statuses marked **STALE**, not idle. A two-minute **just finished turn** label appears only after observing working → idle/waiting/failed during this session, not for historical idle threads or across a disconnected/hidden interval. It is not a task-completion claim.
 

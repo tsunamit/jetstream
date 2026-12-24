@@ -48,7 +48,7 @@ function demo() {
   function add(body, list, item, prompt) {
     if (created.has(body.requestId)) return created.get(body.requestId);
     const id = 'demo-' + randomBytes(6).toString('hex'), createdAt = new Date().toISOString();
-    const value = {id, projectId:body.projectId, status:'working', activityMinutes:0, lastActivityAt:createdAt, ...item};
+    const value = {id, projectId:body.projectId, status:'working', activityMinutes:0, createdAt, lastActivityAt:createdAt, ...item};
     list.push(value); created.set(body.requestId, value);
     replies.set(id, [...(prompt ? [{id:id + '-prompt', source:'user', text:prompt, createdAt}] : []), {id:id + '-sample', source:'assistant', text:(item.isCaptain && !prompt ? 'Hi, I’m ' + item.title + '. What should I take care of?' : 'Got it.') + '\n\nThis is a sample reply. Mock mode started no agent.', createdAt}]);
     return value;

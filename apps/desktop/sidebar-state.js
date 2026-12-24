@@ -1,11 +1,12 @@
 (function(root){
   const maxBytes=400000;
-  const defaults=()=>({version:1,mode:'tree',sort:'recent',project:'current',status:'all',text:'',archive:false,counts:true,projectRoots:false,order:[],pinOrder:[],hints:true,sections:['threads','captains'],expanded:[],createDefaults:{}});
+  const defaults=()=>({version:2,mode:'tree',sort:'manual',project:'current',status:'all',text:'',archive:false,counts:true,projectRoots:false,order:[],pinOrder:[],hints:true,sections:['threads','captains'],expanded:[],createDefaults:{}});
   function config(value) {
     if (!value || typeof value!=='object' || Array.isArray(value) || JSON.stringify(value).length>maxBytes) throw Error('Invalid work-tree configuration.');
     if (Object.keys(value).some(k=>!Object.hasOwn(defaults(),k))) throw Error('Unknown work-tree option.');
     const c={...defaults(),...value};
-    if(c.version!==1 || !['tree','activity'].includes(c.mode) || !['recent','name','status','manual'].includes(c.sort) || !['all','unread','needs-you','working','waiting','idle','failed','archived'].includes(c.status) || typeof c.project!=='string' || typeof c.text!=='string' || c.text.length>200 || typeof c.archive!=='boolean' || typeof c.counts!=='boolean') throw Error('Invalid work-tree options.');
+    if(c.version===1){c.version=2;if(c.sort==='recent')c.sort='manual';}
+    if(c.version!==2 || !['tree','activity'].includes(c.mode) || !['recent','name','status','manual'].includes(c.sort) || !['all','unread','needs-you','working','waiting','idle','failed','archived'].includes(c.status) || typeof c.project!=='string' || typeof c.text!=='string' || c.text.length>200 || typeof c.archive!=='boolean' || typeof c.counts!=='boolean') throw Error('Invalid work-tree options.');
     if(typeof c.projectRoots!=='boolean')throw Error('Invalid project roots option.');
     if(typeof c.hints!=='boolean')throw Error('Invalid key hints option.');
     for(const list of [c.order,c.pinOrder])if(!Array.isArray(list)||list.length>5000||new Set(list).size!==list.length||list.some(id=>typeof id!=='string'||!id||id.length>160))throw Error('Invalid saved order.');
@@ -19,12 +20,13 @@
   }
   const status=item=>item.archived ? 'archived' : item.needsYou || item.owed ? 'needs-you' : item.status ?? 'idle';
   const recent=(a,b)=>Date.parse(b.lastActivityAt||b.updatedAt||0)-Date.parse(a.lastActivityAt||a.updatedAt||0)||0;
+  const created=(a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0)||(a.id<b.id?-1:a.id>b.id?1:0);
   function comparator(c) {
     if(c.sort==='name')return (a,b)=>(a.title||a.name||'').localeCompare(b.title||b.name||'');
     if(c.sort==='status')return (a,b)=>status(a).localeCompare(status(b));
     if(c.sort!=='manual')return recent;
     const place=new Map(c.order.map((id,index)=>[id,index]));
-    return (a,b)=>(place.get(a.id)??-1)-(place.get(b.id)??-1)||recent(a,b);
+    return (a,b)=>(place.get(a.id)??-1)-(place.get(b.id)??-1)||created(a,b);
   }
   function shift(ids,moving,delta) {
     const next=[...ids],chosen=new Set(moving);
@@ -33,6 +35,13 @@
       const target=index+delta;
       if(chosen.has(next[index])&&target>=0&&target<next.length&&!chosen.has(next[target]))[next[index],next[target]]=[next[target],next[index]];
     }
+    return next;
+  }
+  function insert(ids,moving,target,after) {
+    const chosen=new Set(moving);
+    if(chosen.has(target)||!ids.includes(target))return [...ids];
+    const next=ids.filter(id=>!chosen.has(id));
+    next.splice(next.indexOf(target)+(after?1:0),0,...ids.filter(id=>chosen.has(id)));
     return next;
   }
   function place(order,siblings) {
@@ -103,6 +112,6 @@
       return result;
     }
   }
-  const api={defaults,config,status,State,shift,place,maxBytes};
+  const api={defaults,config,status,State,shift,insert,place,maxBytes};
   if(typeof module!=='undefined')module.exports=api;else root.WorkTree=api;
 })(typeof window!=='undefined'?window:globalThis);

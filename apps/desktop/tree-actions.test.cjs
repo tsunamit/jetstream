@@ -27,6 +27,22 @@ test('My order puts new threads first and pins lead with their own order',()=>{
   assert.equal(items(state.rows(c,'other')),'');
   for(const bad of [{order:['a','a']},{order:[1]},{pinOrder:'a'},{hints:'yes'}])assert.throws(()=>Tree.config(bad));
 });
+test('the default order ignores activity, and older saved settings move to it once',()=>{
+  const state=new Tree.State(),at=n=>new Date(n*1000).toISOString(),thread=(id,made,active)=>({id,projectId:'p',title:id,createdAt:at(made),lastActivityAt:at(active)});
+  const accept=threads=>state.accept({projects:[{id:'p'}],activity:[],captains:[],threads});
+  accept([thread('old',1,9),thread('mid',2,1),thread('new',3,5)]);
+  const c=Tree.defaults();assert.equal(items(state.rows(c,'p')),'new mid old');
+  accept([thread('mid',2,99),thread('new',3,5),thread('old',1,50)]);assert.equal(items(state.rows(c,'p')),'new mid old');
+  c.order=['old','new','mid'];accept([thread('x',4,1),thread('mid',2,99),thread('y',5,0),thread('new',3,5),thread('old',1,50)]);
+  assert.equal(items(state.rows(c,'p')),'y x old new mid');
+  assert.equal(Tree.config({version:1,sort:'recent'}).sort,'manual');assert.equal(Tree.config({version:1,sort:'name'}).sort,'name');
+  const chosen=Tree.config({version:2,sort:'recent'});assert.equal(chosen.sort,'recent');assert.equal(Tree.config(chosen).sort,'recent');
+});
+test('insert drops one or several siblings beside a target',()=>{
+  assert.deepEqual(Tree.insert(['a','b','c','d'],['a'],'c',true),['b','c','a','d']);
+  assert.deepEqual(Tree.insert(['a','b','c','d'],['d','b'],'a',false),['b','d','a','c']);
+  assert.deepEqual(Tree.insert(['a','b'],['a'],'a',true),['a','b']);assert.deepEqual(Tree.insert(['a','b'],['a'],'z',true),['a','b']);
+});
 test('thread actions use the documented endpoints and check a running agent before archiving',async()=>{
   const calls=[];let status='working';
   const fetcher=async(url,init)=>{calls.push([init.method,url.pathname.replace('/api/v1/',''),init.body&&JSON.parse(init.body)]);

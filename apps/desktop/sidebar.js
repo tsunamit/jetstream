@@ -61,7 +61,7 @@ const workTree = {
     };
     select('View','tree-mode',[['Tree','tree'],['Activity','activity']],this.config.mode,v=>this.config.mode=v);
     const options=document.createElement('details'),heading=document.createElement('summary');options.id='tree-options';options.open=Boolean(wasOpen);heading.textContent='Sort / filter / sections';options.append(heading);target=document.createElement('div');target.className='tree-options';options.append(target);host.append(options);
-    select('Sort','tree-sort',[['Recent activity','recent'],['Name','name'],['Status','status'],['My order','manual']],this.config.sort,v=>this.setSort(v));
+    select('Sort','tree-sort',[['My order','manual'],['Recent activity','recent'],['Name','name'],['Status','status']],this.config.sort,v=>this.setSort(v));
     select('Project filter','tree-project',[['Current project','current'],['All projects','all'],...this.state.data.projects.map(p=>[p.name,p.id])],this.config.project,v=>this.config.project=v);
     select('Status','tree-status',['all','unread','needs-you','working','waiting','idle','failed','archived'].map(s=>[s,s]),this.config.status,v=>this.config.status=v);
     const label=document.createElement('label');label.textContent='Filter text';const input=document.createElement('input');input.id='tree-text';input.type='search';input.maxLength=200;input.value=this.config.text;
@@ -107,6 +107,7 @@ const workTree = {
   schedule(){clearTimeout(this.timer);if(!document.hidden)this.timer=setTimeout(()=>this.refresh(true).catch(()=>{}),60000);},
   render(){
     if(!this.enabled)return;
+    if(typeof treeActions!=='undefined'&&treeActions.drag){treeActions.drag.stale=true;return;}
     const active=document.activeElement,focused=active.closest('#threads button')?.dataset.id,parents=new Map([...$('threads').querySelectorAll('button')].map(b=>[b.dataset.id,b.dataset.parent])),scroll=$('navigator').scrollTop;
     const list=$('threads');list.replaceChildren();list.setAttribute('role',this.config.mode==='tree'?'tree':'list');
     const rows=newThread.treeRows(this.state.rows(this.config,project));
@@ -142,6 +143,7 @@ const workTree = {
         const unread=item.isProject&&typeof readState!=='undefined'?children.filter(i=>readState.value(i)===true).length:0;
         const count=document.createElement('span');count.className='tree-type row-details';count.textContent=row.count+' matching loaded'+(unread?' · '+unread+' unread threads (loaded)':'')+(working?' · '+working+' working '+(item.isProject?'threads':'crew')+' (loaded)':'');b.append(count);
       }
+      b.draggable=!item.isDraft&&!item.isProject;
       b.onclick=()=>{if(item.isDraft)newThread.show(newThread.drafts.find(d=>d.id===item.id));else if(!item.isProject)openThread(item,{projectId:item.projectId}).catch(fail);};
       li.append(b);list.append(li);
     }
