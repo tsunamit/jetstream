@@ -27,10 +27,13 @@ async function read(directory = path.resolve(__dirname, '../../changelog')) {
   }
   const notes = await Promise.all(names.map(async name => ({name, ...parse(await fs.readFile(path.join(directory, name), 'utf8'))})));
   const added = new Map(), commits = new Map();
+  let history = [];
   let error = '';
   try {
-    for (const commit of await log(directory, ['--diff-filter=A', '--name-only', '--', '.'])) for (const file of commit.files) if (!added.has(file)) added.set(file, commit);
-    const hashes = notes.flatMap(note => note.hash ?? []);
+    for (const commit of await log(directory, ['--first-parent', '--diff-merges=first-parent', '--diff-filter=A', '--name-only', '--', '.'])) for (const file of commit.files) if (!added.has(file)) added.set(file, commit);
+    history = await log(directory, ['--first-parent', '--']);
+    for (const commit of history) commits.set(commit.hash, commit);
+    const hashes = notes.flatMap(note => note.hash && !commits.has(note.hash) ? [note.hash] : []);
     if (hashes.length) for (const commit of await log(directory, ['--no-walk', '--ignore-missing', ...hashes, '--'])) commits.set(commit.hash, commit);
   } catch { error = 'Git history is unavailable, so some commits are missing.'; }
   const entries = notes.filter(note => note.text).map(note => {
@@ -38,6 +41,13 @@ async function read(directory = path.resolve(__dirname, '../../changelog')) {
     const hash = note.hash ?? commit?.hash ?? null;
     return {id:note.name, text:note.text, hash, date:commit?.date ?? null, subject:commit?.subject ?? '', url:hash && repository + '/commit/' + hash};
   });
+  const covered = new Set(entries.map(entry => entry.hash));
+  for (const note of notes) if (note.hash) covered.add(added.get(note.name)?.hash);
+  for (const {hash, date, subject} of history) {
+    if (covered.has(hash)) continue;
+    const text = subject.length > 119 ? subject.slice(0, 118) + '…' : subject || 'Untitled commit';
+    entries.push({id:hash, text, hash, date, subject, url:repository + '/commit/' + hash});
+  }
   const time = entry => entry.date ? Date.parse(entry.date) : entry.hash ? 0 : Infinity;
   entries.sort((a, b) => time(a) === time(b) ? 0 : time(b) - time(a));
   return {entries, error};
