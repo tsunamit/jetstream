@@ -125,6 +125,48 @@
     }
   };
 
+  const zoomKey = 'jetstream.zoomPercent';
+  let percent = 100;
+  try {
+    const saved = Number(localStorage.getItem(zoomKey));
+    if (saved >= 50 && saved <= 200 && saved % 10 === 0) percent = saved;
+  } catch {}
+  document.documentElement.style.setProperty('--web-zoom', percent / 100);
+  function changeZoom(step) {
+    percent = step ? Math.max(50, Math.min(200, percent + step)) : 100;
+    document.documentElement.style.setProperty('--web-zoom', percent / 100);
+    try { localStorage.setItem(zoomKey, percent); } catch {}
+    dispatch('zoom', {percent});
+  }
+  function mountZoom() {
+    const group = document.createElement('div');
+    group.id = 'web-zoom';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'App zoom');
+    function button(text, label, step, key) {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.textContent = text;
+      control.title = label + (apple ? ' · Ctrl ' + key : '');
+      control.setAttribute('aria-label', label);
+      control.onmousedown = event => event.preventDefault();
+      control.onclick = () => changeZoom(step);
+      group.append(control);
+      return control;
+    }
+    const minus = button('−', 'Zoom out', -10, '−');
+    const reset = button('', 'Reset zoom to 100%', 0, '0');
+    const plus = button('+', 'Zoom in', 10, '=');
+    function update() {
+      minus.disabled = percent === 50;
+      plus.disabled = percent === 200;
+      reset.textContent = percent + '%';
+      reset.setAttribute('aria-label', percent + '% · Reset zoom to 100%');
+    }
+    update();
+    listeners.zoom.add(update);
+    document.getElementById('workspace-message').append(group);
+  }
   const physical = {Enter:'Enter', NumpadEnter:'Enter', BracketLeft:'[', BracketRight:']', Comma:',', Period:'.', Slash:'/', Semicolon:';', Quote:"'", Minus:'-', Equal:'=', Backquote:'`', Backslash:'\\', Space:' '};
   function physicalKey(event) {
     const letter = /^Key([A-Z])$/.exec(event.code)?.[1], digit = /^Digit([0-9])$/.exec(event.code)?.[1];
@@ -132,6 +174,11 @@
   }
   function capture(event) {
     if (event.defaultPrevented || event.isComposing) return;
+    if (apple && event.ctrlKey && !event.metaKey && !event.altKey && ['=', '+', '-', '0'].includes(event.key)) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      changeZoom(event.key === '0' ? 0 : event.key === '-' ? -10 : 10);
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.isTrusted && (event.keyCode === 229 || ['Unidentified', 'Process', 'Dead'].includes(event.key))) {
       const key = physicalKey(event);
       if (!key) return;
@@ -189,6 +236,7 @@
   };
   const methods = ['workspaceConfig','saveWorkspaceConfig','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','dev','conversationMetadata','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','providerInfo','creationOptions'];
   const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, media,
+    zoomState:async () => ({percent}),
     provider:{...Object.fromEntries(Object.entries(providerMethods).map(([name, operation]) => [name, providerInvoke(operation)])), onStream:listen('stream')},
     onStream:listen('stream'), onConfig:listen('config'), onZoom:listen('zoom'), onDev:listen('dev'), web};
   Object.defineProperty(window, 'desk', {value:Object.freeze(surface), writable:false, configurable:false});
@@ -201,6 +249,7 @@
   }
   document.addEventListener('focusin', event => { if (event.target.closest?.('#composer')) sendHint(); });
   document.addEventListener('DOMContentLoaded', () => {
+    mountZoom();
     const sidebar = document.getElementById('navigator');
     const projects = document.getElementById('projects');
     projects.setAttribute('aria-label', 'Project');
