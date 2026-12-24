@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 
-if (process.env.REPLY_FACTS_FIXTURE) {
+if (process.env.STATUS_USAGE_FIXTURE) {
   const upstream = globalThis.fetch;
   const threads = [
     {id:'credits', title:'Billed to credits', lastModelId:'anthropic/claude-opus-5-6', dock:'dock_1'},
@@ -62,7 +62,7 @@ require('node:readline').createInterface({input:process.stdin}).on('line', line 
 });`, {mode:0o755});
   fs.writeFileSync(path.join(bin, 'claude'), '#!' + process.execPath + `
 console.log(JSON.stringify({result:'Current session: 35% used · resets Dec 24 at 6pm (UTC)\\nCurrent week (all models): 92% used · resets Dec 28 at 9am (UTC)'}));`, {mode:0o755});
-  const host = spawn(process.execPath, ['-r', __filename, path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + data, '--live'], {stdio:['ignore','ignore','inherit'], env:{...process.env, PATH:bin + path.delimiter + process.env.PATH, REPLY_FACTS_FIXTURE:'1', CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
+  const host = spawn(process.execPath, ['-r', __filename, path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + data, '--live'], {stdio:['ignore','ignore','inherit'], env:{...process.env, PATH:bin + path.delimiter + process.env.PATH, STATUS_USAGE_FIXTURE:'1', CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
   const browser = await chromium.launch({executablePath, args:['--no-sandbox']});
   try {
     for (let i = 0; ; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} assert(i < 100, 'Web host did not start.'); await new Promise(resolve => setTimeout(resolve, 100)); }
@@ -72,47 +72,66 @@ console.log(JSON.stringify({result:'Current session: 35% used · resets Dec 24 a
     await page.goto(base);
     await page.waitForFunction(() => typeof keyReady !== 'undefined' && keyReady && workTree.state.data.threads.length === 4 && historyIndex >= 0 && !navigating);
     const open = id => page.evaluate(value => openThread(workTree.state.data.threads.find(item => item.id === value), {focus:'conversation'}), id);
+    await page.evaluate(() => { window.statusFacts = () => [...document.querySelectorAll('#status-model, #status-device')].map(node => node.innerText.replace(/\s+/g, ' ').trim()); });
     const facts = async (...expected) => {
-      try { await page.waitForFunction(value => JSON.stringify([...document.querySelectorAll('#reply-facts > *')].map(node => node.textContent)) === value, JSON.stringify(expected)); }
-      catch { assert.deepEqual(await page.locator('#reply-facts > *').allTextContents(), expected); }
+      try { await page.waitForFunction(value => JSON.stringify(statusFacts()) === value, JSON.stringify(expected)); }
+      catch { assert.deepEqual(await page.evaluate(() => statusFacts()), expected); }
     };
     const shot = async name => { if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, name + '.png')}); } };
     await open('seat');
-    await facts('GPT-6.2 Sol · strength unknown', 'ChatGPT subscription · 5h 72% left · week 41% left', 'device unknown');
-    await shot('subscription');
+    await facts('GPT-6.2 Sol · strength ? 5h 72% wk 41% left', 'device ?');
+    await shot('codex');
     await open('claude');
-    await facts('Claude Sonnet 5.6 · strength unknown', 'Claude subscription · 5h 65% left · week 8% left', 'device unknown');
-    assert.equal(await page.locator('#reply-capacity').getAttribute('data-low'), 'true');
+    await facts('Sonnet 5.6 · strength ? 5h 65% wk 8% left!', 'device ?');
+    assert.deepEqual(await page.locator('.usage-meter').evaluateAll(nodes => nodes.map(node => [node.dataset.low, node.querySelector('.usage-bar > i').style.width])), [['false','65%'], ['true','8%']]);
+    assert.match(await page.locator('#status-model').getAttribute('aria-label'), /Claude Sonnet 5\.6, strength unknown\. Claude subscription: 5h 65% left, week 8% left/);
     await shot('claude');
     await open('blank');
-    await facts('model unknown', 'usage unknown', 'device unknown');
+    await facts('model ? usage ?', 'device ?');
     await open('credits');
-    await facts('Claude Opus 5.6 · strength unknown', '$62.40 of $100 left', 'dock studio-mac');
-    await page.locator('#reply-model-fact').click();
+    await facts('Opus 5.6 · strength ? $62 left', 'dock studio-mac');
+    await page.evaluate(() => insertDraft());
+    await page.locator('#status-model').click();
     await page.waitForFunction(() => !$('model-apply').disabled);
+    assert.match(await page.locator('#usage-now').innerText(), /\$62\.40 of \$100 left/);
+    await shot('details');
+    await page.locator('#model-close').click();
+    assert.equal(await page.evaluate(() => composer.focused()), true, 'Closing the details returns to the reply');
+    await page.evaluate(() => $('conversation').focus());
+    await page.keyboard.press('Space'); await page.keyboard.press('t'); await page.keyboard.press('m');
+    await page.waitForFunction(() => $('conversation-settings').open && !$('model-apply').disabled);
     await page.locator('#reply-model').selectOption('anthropic/claude-opus-5-6');
     await page.locator('#reply-reasoning').selectOption('high');
     await page.locator('#reply-modes [data-mode="fast"]').check();
     await page.locator('#model-apply').click();
-    await facts('next: Claude Opus 5.6 · high · fast', '$62.40 of $100 left', 'dock studio-mac');
+    await facts('next: Opus 5.6 · high · fast $62 left', 'dock studio-mac');
     await page.evaluate(() => { draft.value = 'Use more effort'; updateSend(); });
     await shot('credits-next');
     await page.locator('#send').click();
-    await facts('Claude Opus 5.6 · high · fast', '$62.40 of $100 left', 'dock studio-mac');
+    await facts('Opus 5.6 · high · fast $62 left', 'dock studio-mac');
     await page.waitForFunction(() => $('entries').textContent.includes('Switched.'));
-    await facts('Claude Opus 5.6 · high · fast', '$62.40 of $100 left', 'dock studio-mac');
-    await shot('credits-sent');
+    await facts('Opus 5.6 · high · fast $62 left', 'dock studio-mac');
+    const narrow = {credits:'Opus 5.6 $62 left', claude:'Sonnet 5.6 wk 8% left!'};
     for (const id of ['credits', 'claude']) for (const width of [1600, 1280, 820, 390]) {
       await open(id);
       await page.setViewportSize({width, height:800});
       await page.waitForTimeout(300);
-      assert.ok(await page.evaluate(() => {
-        const box = $('composer').getBoundingClientRect();
-        return ['reply-model-fact','reply-capacity','reply-host','edit-reply','send'].every(id => { const node = $(id), r = node.getBoundingClientRect(); return r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom + 1 && node.scrollWidth <= node.clientWidth + 1; });
-      }), id + ' facts and actions fit at ' + width);
+      const layout = await page.evaluate(() => {
+        const line = $('statusline').getBoundingClientRect(), visible = [...$('statusline').children].filter(node => node.getClientRects().length && node.textContent);
+        return {fits:visible.every(node => { const r = node.getBoundingClientRect(); return r.left >= line.left && r.right <= line.right + 1 && r.top >= line.top && r.bottom <= line.bottom + 1 && (node.id === 'status-context' || node.scrollWidth <= node.clientWidth + 1); }), height:line.height, context:$('status-context').getBoundingClientRect().width, device:$('status-device').getClientRects().length > 0};
+      });
+      console.log(id, width, JSON.stringify(layout));
+      assert.ok(layout.fits, id + ' status line fits at ' + width);
+      assert.equal(layout.device, width > 600);
+      if (width >= 1280) assert.ok(layout.height < 30, id + ' status line stays on one row at ' + width);
+      if (width === 390) assert.equal(await page.evaluate(() => $('status-model').innerText.replace(/\s+/g, ' ').trim()), narrow[id]);
       await shot(id + '-' + width);
     }
+    await page.locator('#status-model').click();
+    await page.waitForFunction(() => $('conversation-settings').open && !$('model-apply').disabled);
+    assert.ok(await page.evaluate(() => { const r = $('conversation-settings').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), 'Details fit at 390');
+    await shot('details-390');
     assert.deepEqual(errors, []);
-    console.log('PASS reply facts: model, strength, credits, subscription, dock, unknown states, next-message choice, send and narrow widths');
+    console.log('PASS status usage: model, strength, meters, low limit, credits, dock, unknown states, details, next-message choice, send and narrow widths');
   } finally { await browser.close(); host.kill(); fs.rmSync(data, {recursive:true, force:true}); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

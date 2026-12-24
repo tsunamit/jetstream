@@ -1,6 +1,6 @@
 const conversationControls={
   choices:new Map(),models:[],revision:0,catalogRequest:0,loading:false,metadata:null,error:'',origin:null,target:null,
-  sentModels:new Map(),createdModels:new Map(),catalog:[],account:null,accountAt:0,accountLoading:false,limits:new Map(),paintTimer:null,
+  sentModels:new Map(),createdModels:new Map(),catalog:[],account:null,accountAt:0,accountLoading:false,limits:new Map(),paintTimer:null,painted:'',
   select(item){
     const revision=++this.revision;
     this.metadata=null;this.error='';this.loading=Boolean(item);this.render();
@@ -40,19 +40,39 @@ const conversationControls={
   },
   paintSoon(){this.paintTimer??=setTimeout(()=>{this.paintTimer=null;this.facts();},50);},
   facts(){
-    const line=$('reply-facts'),selectable=capability('modelSelection').supported;
-    line.hidden=!thread||!selectable&&!capability('capacity').supported;
-    if(line.hidden)return;
+    const button=$('status-model'),device=$('status-device'),selectable=capability('modelSelection').supported;
+    button.hidden=device.hidden=!thread||!selectable&&!capability('capacity').supported;
+    if(button.hidden)return;
     const next=this.choices.get(thread.id),settled=messageState.caughtUp;
     const items=settled?outgoing.project(liveStream.project(messageState,thread.id),thread.id).filter(i=>!i.outgoingLocal||i.outgoingState==='accepted'):[];
     const selected=next||ConversationSettings.current({items,lastModelId:this.metadata?.lastModelId,sent:this.sentModels,created:settled&&!messageState.before?this.createdModels.get(thread.id):undefined});
-    const model=ConversationSettings.find(this.catalog,selected.modelId),service=ConversationSettings.service(model);
+    const entry=ConversationSettings.find(this.catalog,selected.modelId),service=ConversationSettings.service(entry);
     this.refreshLimits(service);
-    const set=(id,{text,title,low})=>{const node=$(id);if(node.textContent!==text)node.textContent=text;node.title=title;node.dataset.low=String(Boolean(low));};
-    set('reply-model-fact',{text:this.loading&&!selected.modelId?'model loading…':(next?'next: ':'')+ConversationSettings.describe(selected,this.catalog),title:(next?'Applies to your next message only.':selected.strength==='unknown'?'The Capy API reports the last model, not its strength. Strength shows here when you pick it in Jetstream.':'Model and strength you picked for the latest message.')+' Choose the next model'+(typeof keyHint==='function'?keyHint('conversationModel'):'')});
-    $('reply-model-fact').disabled=!selectable;
-    set('reply-capacity',this.loading||this.accountLoading&&!this.account?{text:'usage loading…',title:''}:ConversationSettings.capacity(model,this.account,this.limits.get(service)?.value));
-    set('reply-host',this.loading?{text:'device loading…',title:''}:ConversationSettings.host(this.metadata,this.account?.docks));
+    const loading=this.loading&&!selected.modelId,model=loading?{name:'model …',strength:'',full:'Model loading'}:ConversationSettings.describe(selected,this.catalog);
+    const usage=this.loading||this.accountLoading&&!this.account?{billing:'',limits:[],text:'usage …',note:'Loading usage.'}:ConversationSettings.capacity(entry,this.account,this.limits.get(service)?.value);
+    const host=this.loading?{text:'device …',title:'Loading device.'}:ConversationSettings.host(this.metadata,this.account?.docks);
+    const signature=JSON.stringify([Boolean(next),model,usage,host,selectable]);
+    if(signature===this.painted)return;
+    this.painted=signature;
+    const node=(tag,className,...children)=>{const element=document.createElement(tag);element.className=className;element.append(...children);return element;};
+    const bar=limit=>{const fill=document.createElement('i'),track=node('i','usage-bar',fill);track.setAttribute('aria-hidden','true');fill.style.width=limit.left+'%';return track;};
+    const amount=limit=>limit.exact||limit.value+' left';
+    const shown=ConversationSettings.meters(usage.limits);
+    const name=node('span','status-model-name',(next?'next: ':'')+model.name);
+    if(model.strength)name.append(node('span','status-strength',' · '+model.strength));
+    button.replaceChildren(name,node('span','status-usage',...(shown.length?shown.map(limit=>{
+      const meter=node('span','usage-meter',...(limit.short?[node('span','',limit.short+' ')]:[]),...(limit.left===null?[]:[bar(limit)]),node('span','usage-value',limit.value,node('span','usage-left',limit.over?' over':' left'),limit.low?'!':''));
+      meter.dataset.low=String(limit.low);meter.dataset.tightest=String(limit.tightest);return meter;
+    }):[usage.text])));
+    const spoken=usage.limits.length?usage.limits.map(limit=>limit.label+' '+amount(limit)).join(', '):usage.text.replace('?','unknown').replace('…','loading');
+    button.dataset.next=String(Boolean(next));button.disabled=!selectable;
+    button.setAttribute('aria-label',(next?'Next message: ':'')+model.full+'. '+(usage.billing?usage.billing+': ':'')+spoken+'. Usage details and model');
+    button.title=[(next?'Next message: ':'')+model.full,usage.billing,...usage.limits.map(limit=>limit.label+': '+amount(limit)+(limit.resets?', resets '+limit.resets:'')),'Click for details'+(typeof keyHint==='function'?keyHint('conversationModel'):'')].filter(Boolean).join('\n');
+    device.textContent=host.text;device.title=host.title;
+    $('usage-now').replaceChildren(node('h3','',['Usage now',model.name,usage.billing].filter(Boolean).join(' · ')),
+      ...usage.limits.map(limit=>{const row=node('div','usage-row',node('span','',limit.label),limit.left===null?'':bar(limit),node('span','usage-value',amount(limit)+(limit.low?'!':'')),node('span','muted',limit.resets?'resets '+limit.resets:''));row.dataset.low=String(limit.low);return row;}),
+      ...(usage.limits.length?[]:[node('p','',usage.text.replace('?','unknown'))]),
+      node('p','muted',usage.note),node('p','muted',model.full+' · '+host.text.replace('?','unknown')));
   },
   render(){
     this.facts();
@@ -119,7 +139,8 @@ const conversationControls={
   }
 };
 $('conversation-model').onclick=()=>conversationControls.open();
-$('reply-model-fact').onclick=()=>conversationControls.open();
+$('status-model').onmousedown=event=>event.preventDefault();
+$('status-model').onclick=()=>conversationControls.open();
 $('model-close').onclick=()=>$('conversation-settings').close();
 $('model-reload').onclick=()=>conversationControls.reload();
 $('reply-model').onchange=()=>conversationControls.model();

@@ -58,7 +58,7 @@
     "changelog-smoke": "node web/changelog-smoke.cjs",
     "tree-actions-smoke": "node web/tree-actions-smoke.cjs",
     "live-updates-smoke": "node web/live-updates-smoke.cjs",
-    "reply-facts-smoke": "node web/reply-facts-smoke.cjs"
+    "status-usage-smoke": "node web/status-usage-smoke.cjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",

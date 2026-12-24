@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {parseClaude,parseCodex,limits}=require('./provider-limits.cjs');
-const {capacity,service}=require('./conversation-settings.js');
+const {capacity,meters,service}=require('./conversation-settings.js');
 
 test('Claude Code usage text becomes remaining windows with model scope',()=>{
   const windows=parseClaude('You are currently using your subscription\n\nCurrent session: 60% used · resets Aug 10 at 8:59pm (Asia/Seoul)\nCurrent week (all models): 96% used · resets Aug 13 at 7:59am (Asia/Seoul)\nCurrent week (Fable): 100% used · resets Aug 13 at 8am (Asia/Seoul)\nLast 24h · 507 requests');
@@ -23,9 +23,11 @@ test('limits follow the selected model and the subscription that pays for it',()
   assert.equal(service(seat('anthropic/claude-opus-5-6','Capy API','capy')),null);
   const windows=[{label:'5h',left:40,scope:null},{label:'week',left:50,scope:null},{label:'week',left:3,scope:'Fable'}];
   const opus=capacity(seat('anthropic/claude-opus-5-6','Claude'),null,{windows});
-  assert.equal(opus.text,'Claude · 5h 40% left · week 50% left');assert.equal(opus.low,false);
+  assert.deepEqual(opus.limits.map(l=>[l.label,l.left,l.low]),[['5h',40,false],['week',50,false]]);
+  assert.deepEqual(meters(opus.limits).map(l=>[l.short,l.left,l.tightest]),[['5h',40,true],['wk',50,false]]);
   const fable=capacity(seat('anthropic/claude-fable-5','Claude'),null,{windows});
-  assert.match(fable.text,/Fable week 3% left$/);assert.equal(fable.low,true);
-  assert.match(capacity(seat('anthropic/claude-opus-5-6','Claude'),null,{windows:[],error:'missing'}).title,/Install Claude Code/);
+  assert.deepEqual(fable.limits.map(l=>l.label),['5h','week','Fable week']);
+  assert.deepEqual(meters(fable.limits).map(l=>[l.short,l.left,l.low,l.tightest]),[['5h',40,false,false],['wk',3,true,true]]);
+  assert.match(capacity(seat('anthropic/claude-opus-5-6','Claude'),null,{windows:[],error:'missing'}).note,/Install Claude Code/);
 });
 test('unknown usage sources never run a command',async()=>{await assert.rejects(limits('sh'),/Unknown usage source/);});

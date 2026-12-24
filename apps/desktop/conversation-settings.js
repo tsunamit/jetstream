@@ -21,9 +21,10 @@
     return {modelId,strength:'unknown'};
   }
   function describe(selected,models){
-    if(!selected?.modelId)return 'model unknown';
-    const strength=selected.strength==='unknown'?'strength unknown':selected.reasoningMode||'default strength';
-    return [find(models,selected.modelId)?.name||tail(selected.modelId),strength,...Object.entries(selected.modes||{}).filter(([,on])=>on).map(([mode])=>mode)].join(' · ');
+    if(!selected?.modelId)return {name:'model ?',strength:'',full:'Model unknown'};
+    const name=find(models,selected.modelId)?.name||tail(selected.modelId),modes=Object.entries(selected.modes||{}).filter(([,on])=>on).map(([mode])=>mode);
+    const unknown=selected.strength==='unknown',strength=selected.reasoningMode||'default';
+    return {name:name.replace(/^Claude /,''),strength:unknown?'strength ?':[strength,...modes].join(' · '),full:name+', '+(unknown?'strength unknown':[strength+' strength',...modes].join(', '))};
   }
   const dollars=value=>'$'+(Number.isInteger(value)?String(value):value.toFixed(2));
   const tools={claude:'Claude Code',codex:'Codex CLI'};
@@ -31,40 +32,49 @@
     if(model?.route!=='member_seat'||/copilot|grok/i.test(model.billing||''))return null;
     return /^anthropic\//.test(model.id)?'claude':/^openai\//.test(model.id)?'codex':null;
   }
+  const unknown=(billing,note)=>({billing,limits:[],text:'usage ?',note});
   function subscription(model,limits){
     const tool=tools[service(model)],billing=model.billing||'Subscription';
-    if(!limits)return {text:billing+' · usage loading…',title:''};
+    if(!limits)return {billing,limits:[],text:'usage …',note:'Loading usage.'};
     const applies=scope=>!scope||(model.name+' '+tail(model.id)).toLowerCase().includes(scope.toLowerCase());
     const windows=limits.windows.filter(w=>w.left!==null&&applies(w.scope));
-    if(!windows.length)return {text:billing+' · limit unknown',title:(limits.error==='missing'?'Install '+tool+' and sign in':'Check that '+tool+' is up to date and signed in')+' on the computer running Jetstream to see this limit.'};
-    const reset=w=>{const date=/^\d{4}-/.test(w.resets||'')?new Date(w.resets):null;return date?date.toLocaleString():w.resets;};
-    const label=w=>(w.scope?w.scope+' ':'')+w.label;
+    if(!windows.length)return unknown(billing,(limits.error==='missing'?'Install '+tool+' and sign in':'Check that '+tool+' is up to date and signed in')+' on the computer running Jetstream to see this limit.');
+    const reset=w=>/^\d{4}-/.test(w.resets||'')?new Date(w.resets).toLocaleString():w.resets;
     return {
-      text:billing+' · '+windows.map(w=>label(w)+' '+w.left+'% left').join(' · '),
-      title:windows.filter(w=>w.resets).map(w=>label(w)+' resets '+reset(w)+'.').concat('Read from '+tool+' on the computer running Jetstream. Use the same account there as in Capy.').join(' '),
-      low:windows.some(w=>w.left<=10)
+      billing,note:'Read from '+tool+' on the computer running Jetstream. Use the same account there as in Capy.',
+      limits:windows.map(w=>({short:w.label==='week'?'wk':w.label,label:(w.scope?w.scope+' ':'')+w.label,left:w.left,value:w.left+'%',low:w.left<=10,resets:reset(w)}))
     };
   }
   function capacity(model,account,limits){
-    if(!model)return {text:'usage unknown',title:'This model is not in your model list, so its billing is unknown.'};
+    if(!model)return unknown('','This model is not in your model list, so its billing is unknown.');
     if(service(model))return subscription(model,limits);
-    if((model.route||(model.billing==='Capy API'?'capy':''))!=='capy')return {text:(model.billing||'Own account')+' · limit unknown',title:'Billed to '+(model.billing||'your own account')+'. Jetstream can read limits for Claude and Codex subscriptions only.'};
-    const credits=account?.credits;
-    if(credits?.unlimited)return {text:'credits unlimited',title:'Your organization has unlimited Capy credits.'};
-    if(!Number.isFinite(credits?.remaining))return {text:'credits unknown',title:account?.creditsError==='forbidden'?'This API key cannot read the credit balance. It needs whole-organization access.':'The credit balance is unavailable.'};
-    const {remaining,granted}=credits,resets=new Date(credits.resetsAt||NaN);
-    return {
-      text:remaining<0?dollars(-remaining)+' overdrawn':dollars(remaining)+(granted>0?' of '+dollars(granted):'')+' left',
-      title:'Capy credits, shared by your organization across all models.'+(Number.isNaN(resets.getTime())?'':' Resets '+resets.toLocaleDateString()+'.'),
-      low:remaining<=0||granted>0&&remaining/granted<=.1
-    };
+    if((model.route||(model.billing==='Capy API'?'capy':''))!=='capy')return unknown(model.billing||'Own account','Jetstream can read limits for Claude and Codex subscriptions only.');
+    const credits=account?.credits,billing='Capy credits',note='Shared by your organization across all models.';
+    if(credits?.unlimited)return {billing,limits:[],text:'unlimited',note};
+    if(!Number.isFinite(credits?.remaining))return unknown(billing,account?.creditsError==='forbidden'?'This API key cannot read the credit balance. It needs whole-organization access.':'The credit balance is unavailable.');
+    const {remaining,granted}=credits,resets=new Date(credits.resetsAt||NaN),over=remaining<0,share=granted>0?Math.max(0,Math.min(100,remaining/granted*100)):null;
+    return {billing,note,limits:[{
+      short:'',label:'credits',left:share,over,low:remaining<=0||share!==null&&share<=10,
+      value:'$'+(Math.abs(remaining)<10?dollars(Math.abs(remaining)).slice(1):Math.floor(Math.abs(remaining))),
+      exact:dollars(Math.abs(remaining))+(over?' over':(granted>0?' of '+dollars(granted):'')+' left'),
+      resets:Number.isNaN(resets.getTime())?null:resets.toLocaleDateString()
+    }]};
+  }
+  function meters(limits){
+    const shown=[];
+    for(const limit of limits){
+      const at=shown.findIndex(s=>s.short===limit.short);
+      if(at<0)shown.push(limit);else if(limit.left<shown[at].left)shown[at]=limit;
+    }
+    const tightest=shown.reduce((best,limit)=>!best||limit.left<best.left?limit:best,null);
+    return shown.map(limit=>({...limit,tightest:limit===tightest}));
   }
   function host(metadata,docks=[]){
-    if(!metadata?.dock)return {text:'device unknown',title:'The Capy API names a dock only. This thread may run in the cloud or on a paired device.'};
+    if(!metadata?.dock)return {text:'device ?',title:'The Capy API names a dock only. This thread may run in the cloud or on a paired device.'};
     const dock=docks.find(d=>d.id===metadata.dock),name=dock?.name||metadata.dock;
     return {text:'dock '+name+(dock?.online===false?' · offline':''),title:'This thread runs on the dock '+name+'.'};
   }
   function runtime(metadata,docks){return metadata?.dock?'Agent host: '+host(metadata,docks).text:'Agent host: unknown (API)';}
-  const api={selection,runtime,current,describe,capacity,service,host,find};
+  const api={selection,runtime,current,describe,capacity,meters,service,host,find};
   if(typeof module==='object')module.exports=api;else root.ConversationSettings=api;
 })(globalThis);
