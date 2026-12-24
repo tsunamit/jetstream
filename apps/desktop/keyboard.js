@@ -136,6 +136,7 @@ function renderKeyHints() {
   $('active-keys').textContent = ['switchPane','reply','help'].map(id => (mappingLabel(id) || 'unmapped') + ' ' + Keymaps.actions[id][0].toLowerCase()).join(' · ');
   pickerHints();
   globalThis.CommandDiscovery?.refresh();
+  globalThis.TreeActions?.hints();
   $('active-shortcuts').replaceChildren(...Object.entries(Keymaps.actions).filter(([id])=>visibleAction(id,keyConfig)).flatMap(([id, [label, scope]]) => {
     const dt = document.createElement('dt'), dd = document.createElement('dd');
     dt.textContent = mappingLabel(id) || 'Unmapped'; dd.textContent = label + ' · ' + scope;
@@ -221,6 +222,7 @@ function runKeyAction(id,count=1) {
   catch(error) { fail(error); }
 }
 function actionAvailable(id) {
+  if (id.startsWith('tree') && !globalThis.TreeActions?.available(id)) return false;
   if (typeof keyHandlers[id] !== 'function') return false;
   if (id === 'attentionList' && typeof workActivity.openSplit !== 'function') return false;
   if (['chatFold','chatFollow'].includes(id) && (!globalThis.ConversationBuffer || !thread || referenceTarget)) return false;
@@ -289,7 +291,7 @@ document.addEventListener('keydown', event => {
   if (event.repeat) {
     const active = Keymaps.activeScopes(scope), token = Keymaps.eventKey(event);
     const bindings = keyBindings.filter(b => active.includes(b.scope) && b.keys[0] === token);
-    const safe = bindings.find(b => b.keys.length === 1 && (repeatNavigation(b.id) || ['windowLeft','windowDown','windowUp','windowRight','chatLeft','chatRight','chatWord','chatBackWord','chatStart','chatEnd','chatPreviousMessage','chatNextMessage','draftLeft','draftRight','draftDown','draftUp','draftWord','draftBackWord','draftStart','draftEnd'].includes(b.id)));
+    const safe = bindings.find(b => b.keys.length === 1 && (repeatNavigation(b.id) || ['treeMoveUp','treeMoveDown','windowLeft','windowDown','windowUp','windowRight','chatLeft','chatRight','chatWord','chatBackWord','chatStart','chatEnd','chatPreviousMessage','chatNextMessage','draftLeft','draftRight','draftDown','draftUp','draftWord','draftBackWord','draftStart','draftEnd'].includes(b.id)));
     const pending = keySequence.length > 0;
     if (bindings.length || pending) event.preventDefault();
     clearKeySequence();

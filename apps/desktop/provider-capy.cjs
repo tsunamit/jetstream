@@ -5,7 +5,7 @@ const Shape = require('./provider-shapes.cjs');
 const supported = {supported:true};
 const unavailable = reason => ({supported:false,reason});
 const capabilities = demo => ({
-  send:supported, stream:supported, read:supported, hierarchy:supported, attachments:supported,
+  send:supported, stream:supported, read:supported, manage:supported, hierarchy:supported, attachments:supported,
   models:demo ? unavailable('Use Connect live to load models. Demo choices stay offline.') : supported,
   create:supported, createModel:supported, createCaptain:supported, createMachineSize:supported, captainCreation:supported,
   activityHistory:demo ? supported : unavailable('Historical activity is not available through this adapter.'),
@@ -23,7 +23,7 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
     id:'capy', name:mock?'Capy demo':'Capy', capabilities:capabilities(mock),
     workspace:async () => {
       const value=await (mock ? fixture.activity() : Workspace.workspace(client()));
-      return {projects:value.projects.map(Shape.project),threads:value.threads.map(Shape.conversation),captains:value.captains.map(Shape.conversation),activity:value.activity};
+      return {projects:value.projects.map(Shape.project),threads:value.threads.map(Shape.conversation),captains:value.captains.map(Shape.conversation),activity:value.activity,pinned:value.pinned??null};
     },
     projects:async () => Shape.page(await data().projects(),Shape.project),
     threads:async (...args) => Shape.page(await data().threads(...args),Shape.conversation),
@@ -66,6 +66,21 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       if(!identifier(id)||!['read','unread'].includes(action)||action==='read'&&!cursor(eventId))throw Error('Invalid read receipt.');
       const item=mock?{id,hasUnreads:action==='unread'}:await client().receipt(id,action,eventId);
       return {id:item.id,hasUnreads:item.hasUnreads};
+    },
+    manage:async input => {
+      if(!input || Object.keys(input).some(key=>!['id','action','value','confirmed'].includes(key)) || !identifier(input.id))throw Error('Invalid thread action.');
+      const {id,action,value,confirmed}=input;
+      if(!['archive','unarchive','interrupt','rename','pin','unpin','assign','unassign'].includes(action))throw Error('Unknown thread action.');
+      if(action==='rename' && (typeof value!=='string' || !value.trim() || value.trim().length>200))throw Error('Use a title of 1–200 characters.');
+      if(['assign','unassign'].includes(action) && !identifier(value))throw Error('Choose a Captain.');
+      const current=mock?fixture:client();
+      if(action==='archive' && confirmed!==true && (await current.thread(id)).status==='working')return {id,confirm:'working'};
+      const result=await {
+        archive:()=>current.archive(id), unarchive:()=>current.unarchive(id), interrupt:()=>current.interrupt(id),
+        rename:()=>current.rename(id,value.trim()), pin:()=>current.pin(id,true), unpin:()=>current.pin(id,false),
+        assign:()=>current.addCrew(value,id), unassign:()=>current.removeCrew(value,id)
+      }[action]();
+      return {id,item:result && result.id===id && result.status ? Shape.conversation(result) : null};
     },
     context:async (kind,id) => {
       if(!['thread','captain'].includes(kind)||typeof id!=='string'||!/^jam_[A-Za-z0-9]{26}$/.test(id))throw Error('Unsupported reference identity.');

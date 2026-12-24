@@ -88,6 +88,25 @@ The active account/mode renderer caches up to 30 transcripts in memory. Reopenin
 
 Live sessions use a dedicated work-tree sidebar. **Filters** expands its controls; the **Tree / Activity** selector and **Refresh / retry** stay visible. Sort by activity timestamp, name or status. Filter the current project, all accessible projects, one project, status or text. Archive visibility, counts, section visibility/order and expanded Captain IDs persist. Captains join crew through the API's `captain.jamId`, never title matching. `j/k` moves rows, `h/l` collapses/expands, and Enter or clicking toggles a Captain and opens its conversation. Crew Enter opens the actual thread. The old paged demo navigator stays available; **Work tree** enables the component on sample data.
 
+**Tree actions** work on the focused row, or on every selected row. Press **m** (or right-click) for a searchable menu that shows each shortcut. All keys can be changed in Keymaps.
+
+| Key | Action |
+|---|---|
+| `m` | Open the action menu |
+| `p` | Pin / unpin |
+| `J` / `K` | Move down / up |
+| `d` / `u` | Archive or unarchive / undo |
+| `r` | Rename |
+| `v` | Select the row and move on; `Esc` clears |
+| `c` | Assign to a captain, or remove from one |
+| `s` | Stop the agent |
+| `y` | Copy the Capy link |
+| `S` | Change sort |
+| `H` | Show / hide archived |
+| `E` / `W` | Expand / collapse all |
+
+Pins, archive, rename, stop and captain changes are written to Capy. The first move switches sort to **My order**. My order and the order of pins are saved with the work-tree settings on this host because the Capy API has no reorder endpoint; new threads go to the top. Archiving asks first when an agent is working or the row is a Captain, because archiving stops agents and takes the crew along. Undo restores the thread but does not restart its agent. Stop asks first and has no undo. `npm run tree-actions-smoke -- <capture-directory>` drives all of this in Chromium against a fake API.
+
 The main process reads every thread page for every accessible project and every Captain page, then swaps in a complete snapshot. It never silently substitutes a truncated page: repeated cursors, more than 200 pages per collection or a 30-second refresh budget produce an explicit stale/error state (an already-running request can take up to another 15 seconds). While visible, the sidebar refreshes at most once every 60 seconds, without overlapping reads. Hidden windows stop scheduled polls. Manual refresh and reconnect retry remain available. Failed reads retain last-known statuses marked **STALE**, not idle. A two-minute **just finished turn** label appears only after observing working → idle/waiting/failed during this session, not for historical idle threads or across a disconnected/hidden interval. It is not a task-completion claim.
 
 Threads and Captains are written in a draft buffer that covers the conversation and reply windows. The draft shows in the work tree where it will land.
