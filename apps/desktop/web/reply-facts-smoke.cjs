@@ -59,7 +59,7 @@ const shots = process.argv[2];
     page.setDefaultTimeout(8000);
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base);
-    await page.waitForFunction(() => typeof keyReady !== 'undefined' && keyReady && workTree.loaded);
+    await page.waitForFunction(() => typeof keyReady !== 'undefined' && keyReady && workTree.state.data.threads.length === 3 && historyIndex >= 0 && !navigating);
     const open = id => page.evaluate(value => openThread(workTree.state.data.threads.find(item => item.id === value), {focus:'conversation'}), id);
     const facts = async (...expected) => {
       try { await page.waitForFunction(value => JSON.stringify([...document.querySelectorAll('#reply-facts > *')].map(node => node.textContent)) === value, JSON.stringify(expected)); }
