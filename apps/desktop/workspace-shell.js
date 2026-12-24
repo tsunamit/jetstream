@@ -29,10 +29,6 @@
   window.WorkspaceShell = Object.freeze({setWindow, announce});
   const conversationSummary = byId('chat-actions').querySelector('summary');
   conversationSummary.setAttribute('aria-label', 'Conversation actions');
-  function actionLabel() {
-    conversationSummary.textContent = window.matchMedia?.('(max-width:600px)').matches ? '⋮' : 'Conversation actions';
-  }
-  actionLabel();
   document.addEventListener('focusin', render);
   document.addEventListener('focusout', () => queueMicrotask(render));
   for (const event of ['input', 'select', 'editor-mode-change', 'editor-context-change']) byId('draft').addEventListener(event, render);
@@ -56,7 +52,6 @@
   window.addEventListener('resize', () => {
     byId('workspace-actions').open = false;
     byId('chat-actions').open = false;
-    actionLabel();
     render();
   });
   byId('toggle-sidebar').addEventListener('click', event => {

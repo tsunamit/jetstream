@@ -137,7 +137,7 @@ const keyboardMode = () => {
   const rows = [...$('threads').querySelectorAll('button')];
   const status = {
     mode, pane:resolved.dialog ? resolved.dialog.id : creating ? 'new ' + newThread.draft.kind : inDraft ? 'composer' : document.activeElement.id || pane,
-    context:[projectPicker.selectedOptions[0]?.textContent, thread?.code || thread?.id, thread?.parentId ? 'crew of ' + thread.parentId : '', thread?.title].filter(Boolean).join(' / '),
+    context:[projectPicker.selectedOptions[0]?.textContent, thread?.code || thread?.id, thread?.parentId ? 'crew of ' + thread.parentId : ''].filter(Boolean).join(' / '),
     position:text ? 'Ln ' + lines.length + ', Col ' + (Array.from(lines.at(-1)).length + 1) : 'Row ' + Math.max(0,rows.indexOf(document.activeElement) + 1) + '/' + rows.length,
     sequence:keySequence.length ? 'KEYS ' + keySequence.map(displayKey).join(' ') : '',
     connection:demoMode ? 'DEMO' : $('connection-state').textContent

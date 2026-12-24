@@ -40,7 +40,7 @@
   #conversation.workspace-active #conversation-winbar {
     background: var(--primary);
     color: white;
-    #thread-code, #chat-actions > summary, .conversation-identity > *, #tool-visibility-status { color: white; }
+    #chat-actions > summary, #tool-visibility-status { color: white; }
     #title { font-weight: 700; }
   }
   #entries article[data-role=user] {
