@@ -1,11 +1,18 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const K=require('./keymaps.js');
-test('composer Normal app bindings follow configured mappings while editor entry and jump keys remain local',()=>{
+test('composer Normal app bindings follow configured mappings while editor entry keys remain local',()=>{
  const config=K.defaults(true),bindings=K.compile(config,true);
  const allowed=(id,notation,mode='normal',idle=true)=>K.composerBinding(bindings.find(b=>b.id===id&&(!notation||b.notation===notation)),mode,idle,config);
  for(const [id,notation] of [['windowUp','<leader>wk'],['switchPane','gt'],['centralSearch'],['help']])assert.equal(allowed(id,notation),true);
- for(const id of ['back','forward','reply'])assert.equal(allowed(id),false);
+ assert.equal(allowed('reply'),false);
+ for(const [id,chord,arrow] of [['back','<C-o>','<A-Left>'],['forward','<C-i>','<A-Right>']]){
+  assert.equal(allowed(id,chord),true);
+  assert.equal(allowed(id,chord,'insert',false),true);
+  assert.equal(allowed(id,chord,'normal',false),false);
+  assert.equal(allowed(id,chord,'visual',false),false);
+  assert.equal(allowed(id,arrow,'insert',false),false);
+ }
  assert.equal(allowed('windowUp','<leader>wk','insert',false),false);
  assert.equal(allowed('windowUp','<C-k>','insert',false),true);
  assert.equal(allowed('centralSearch',null,'visual',false),false);
