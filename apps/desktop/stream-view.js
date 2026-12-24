@@ -134,7 +134,7 @@ const liveStream = {
 };
 const health=document.createElement('span');health.id='stream-health';health.className='muted';
 const crew=document.createElement('span');crew.id='crew-health';crew.className='muted';
-const output=document.createElement('button');output.id='new-output';output.type='button';output.textContent='New output ↓';output.hidden=true;
+const output=document.createElement('button');output.id='new-output';output.type='button';output.textContent='Latest ↓';output.hidden=true;
 output.onclick=()=>{if(window.ConversationBuffer)window.ConversationBuffer.follow();else {transcript.scrollTop=transcript.scrollHeight;output.hidden=true;}};
 $('thread-code').after(health,crew);
 $('conversation').append(output);
@@ -177,8 +177,6 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('offline',()=>{client.stream(null).catch(()=>{});liveStream.state='offline';liveStream.health();});
 window.addEventListener('online',()=>{if(!document.hidden)liveStream.select(thread);});
-window.addEventListener('desk-events-lost',()=>{if(!liveStream.id||document.hidden||liveStream.state==='mock')return;liveStream.state='reconnecting';liveStream.health();});
-window.addEventListener('desk-events-open',()=>{if(liveStream.id&&!document.hidden&&navigator.onLine)liveStream.select(thread);});
 setInterval(()=>{if(!document.hidden)liveStream.paintPhase();},1000);
 window.addEventListener('beforeunload',()=>{liveStream.token=null;client.stream(null).catch(()=>{});});
 if (thread) liveStream.select(thread);

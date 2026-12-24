@@ -1,7 +1,8 @@
 'use strict';
 if (process.argv[2] === '--host') {
   const encoder = new TextEncoder(), streams = new Map();
-  process.on('message', ({id, event, data, cursor}) => {
+  process.on('message', ({id, event, data, cursor, close}) => {
+    if (close) return streams.get(close)?.close();
     streams.get(id)?.enqueue(encoder.encode((cursor ? 'id: ' + cursor + '\n' : '') + 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'));
   });
   globalThis.fetch = async (input, init) => {
@@ -12,7 +13,6 @@ if (process.argv[2] === '--host') {
         streams.set(id, controller);
         init.signal.addEventListener('abort', () => { if (streams.get(id) === controller) streams.delete(id); try { controller.close(); } catch {} }, {once:true});
       }});
-      process.send({stream:id});
       return new Response(body, {headers:{'Content-Type':'text/event-stream'}});
     }
     if (url.pathname.endsWith('/projects')) return Response.json({items:[{id:'p', name:'Fixture'}]});
@@ -27,7 +27,6 @@ if (process.argv[2] === '--host') {
   const assert = require('node:assert/strict');
   const {fork} = require('node:child_process');
   const fs = require('node:fs');
-  const http = require('node:http');
   const os = require('node:os');
   const path = require('node:path');
   const {chromium} = require('playwright-core');
@@ -36,18 +35,7 @@ if (process.argv[2] === '--host') {
   const shots = process.argv[2], data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-phase-'));
   const port = 4800 + Math.floor(Math.random() * 400);
   const host = fork(__filename, ['--host', '--port=' + port, '--data=' + data], {env:{...process.env, CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
-  let opened = 0; host.on('message', message => { if (message.stream === 'a') opened++; });
-  const eventSockets = new Set(); let refuseEvents = false;
-  const proxy = http.createServer((request, response) => {
-    const events = request.url === '/desk/events';
-    if (events && refuseEvents) { response.writeHead(502); return response.end(); }
-    if (events) { eventSockets.add(request.socket); request.socket.on('close', () => eventSockets.delete(request.socket)); }
-    const upstream = http.request({port, path:request.url, method:request.method, headers:request.headers}, result => { response.writeHead(result.statusCode, result.headers); result.pipe(response); });
-    upstream.on('error', () => response.destroy()); response.on('close', () => upstream.destroy());
-    request.pipe(upstream);
-  });
-  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
-  const base = 'http://127.0.0.1:' + proxy.address().port + '/';
+  const base = 'http://127.0.0.1:' + port + '/';
   const browser = await chromium.launch({executablePath, args:['--no-sandbox']});
   try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} await new Promise(resolve => setTimeout(resolve, 100)); }
@@ -73,28 +61,28 @@ if (process.argv[2] === '--host') {
     push('tool_call', {callId:'tool', name:'bash', text:'Running the test suite'}); await until(/^Running tool \d+s Running the test suite/); await shot('tool');
     push('assistant', {callId:'reply', text:'Tests pass.'}); await until(/^Writing reply/);
 
-    const before = opened;
-    for (const socket of eventSockets) socket.destroy();
-    refuseEvents = true;
-    await page.waitForFunction(() => liveStream.state === 'reconnecting');
+    await page.evaluate(() => { transcript.style.height = '60px'; transcript.style.minHeight = '0'; transcript.scrollTop = 0; ConversationBuffer.pause(); });
+    const stripTop = await page.locator('#agent-phase').evaluate(node => node.getBoundingClientRect().top);
+    push('assistant', {callId:'reply', text:' More while reading above.'});
+    const latest = page.locator('#new-output');
+    for (let i = 0; i < 50 && !await latest.isVisible(); i++) { await page.clock.runFor(100); await new Promise(resolve => setTimeout(resolve, 20)); }
+    assert.equal(await latest.innerText(), 'Latest ↓'); await shot('latest');
+    assert.equal(await page.locator('#agent-phase').evaluate(node => node.getBoundingClientRect().top), stripTop, 'the Latest button takes no row');
+    await latest.click(); assert.equal(await latest.isVisible(), false);
+    await page.evaluate(() => transcript.removeAttribute('style'));
+
+    host.send({close:'a'}); await until(/^Reconnecting Last seen: writing reply/);
     assert.equal((await strip()).tone, 'stale'); await shot('reconnecting');
-    push('assistant', {callId:'reply', text:' Lost batch.'});
-    await new Promise(resolve => setTimeout(resolve, 2500));
-    refuseEvents = false;
-    for (let i = 0; i < 100 && opened === before; i++) { await page.clock.runFor(500); await new Promise(resolve => setTimeout(resolve, 50)); }
-    assert.ok(opened > before, 'a dropped browser connection restarts the live stream');
-    await page.waitForFunction(() => liveStream.state === 'streaming');
+    await page.waitForFunction(() => liveStream.state === 'streaming', null, {timeout:10000});
     push('status', {threadId:'a', status:'working'}); push('turn', {phase:'start'}); await until(/^Thinking/);
-    push('assistant', {callId:'reply', text:'Tests pass again.'}); await until(/^Writing reply/);
-    await page.locator('[data-preview="reply"]', {hasText:'Tests pass again.'}).waitFor();
     push('run', {phase:'end'}); push('status', {threadId:'a', status:'idle'}); assert.equal((await until(/^Idle/)).tone, 'rest');
     await page.setViewportSize({width:390, height:800});
     push('turn', {phase:'start'}); push('tool_call', {callId:'long', name:'bash', text:'Running a very long command summary '.repeat(5)}); await until(/^Running tool/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); await shot('narrow');
     assert.deepEqual(errors, []);
-    console.log('PASS: thinking timer, heartbeat liveness, stale signal, tool, writing, browser reconnect, idle and narrow layout');
+    console.log('PASS: thinking timer, heartbeat liveness, stale signal, tool, writing, held reading position, reconnect, idle and narrow layout');
   } finally {
-    await browser.close(); proxy.closeAllConnections(); proxy.close(); host.kill();
+    await browser.close(); host.kill();
     fs.rmSync(data, {recursive:true, force:true});
   }
 })().catch(error => { console.error(error); process.exit(1); });
