@@ -47,7 +47,7 @@ const liveStream = {
     for(const key of ['threads','captains'])data[key]=data[key].map(item=>{const seen=this.observed.get(item.id);return seen && seen.at>=started?{...item,...seen.value}:item;});
   },
   project(state,id) {if(id!==this.id)return state.items;state.streamRecord=this.record;return this.record.visible(state.items);},
-  hydrated() {this.needsCommit=true;this.revision++;this.health();if (this.dirty || this.record.live.size || this.record.committed.size) this.schedule();if(typeof readState!=='undefined')readState.schedule();},
+  hydrated() {conversationControls.paintSoon();this.needsCommit=true;this.revision++;this.health();if (this.dirty || this.record.live.size || this.record.committed.size) this.schedule();if(typeof readState!=='undefined')readState.schedule();},
   schedule() {this.dirty = true;if (!this.timer) this.timer = setTimeout(()=>{this.timer=null;this.render().catch(()=>{this.dirty=false;});},100);},
   async render() {
     if (this.rendering || !thread || thread.id !== this.id) return;
@@ -105,6 +105,7 @@ const liveStream = {
     } finally {this.rendering=false;if (this.dirty) this.schedule();}
   },
   observe(frame) {
+    conversationControls.observe(frame);
     if (!['status','subagent','task','transcript','run'].includes(frame.event)) return;
     if(frame.event==='run'){if(frame.data.phase==='start'&&thread?.id===this.id)this.observe({event:'status',data:{threadId:this.id,status:'working',archived:thread.archived}});return;}
     const d=frame.data;

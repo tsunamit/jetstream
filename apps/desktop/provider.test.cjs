@@ -88,3 +88,11 @@ test('second provider accepts non-Capy receipts/cursors and preserves stream ack
   assert.equal((await session.call('receipt','t1','read','cursor:message/1')).hasUnreads,false);
   session.stop();
 });
+
+test('capacity keeps credits and docks independent and exposes no other billing fields',async()=>{
+  const signal=()=>new AbortController().signal;
+  const make=fetcher=>capyProvider({key:'test-only',mock:false,signal,transcriptSignal:signal,emit:()=>{},fetcher});
+  const adapter=make(async url=>String(url).endsWith('/docks')?Response.json({docks:[{id:'d1',name:'studio',online:true,sources:['api']}]}):Response.json({remainingDollars:5,grantedDollars:20,unlimited:false,resetsAt:null,organization:{name:'private'}}));
+  assert.deepEqual(await adapter.capacity(),{credits:{remaining:5,granted:20,unlimited:false,resetsAt:null},creditsError:null,docks:[{id:'d1',name:'studio',online:true}]});
+  assert.deepEqual(await make(async()=>Response.json({},{status:403})).capacity(),{credits:null,creditsError:'forbidden',docks:[]});
+});

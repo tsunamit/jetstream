@@ -1,10 +1,12 @@
 const conversationControls={
   choices:new Map(),models:[],revision:0,catalogRequest:0,loading:false,metadata:null,error:'',origin:null,target:null,
+  sentModels:new Map(),createdModels:new Map(),catalog:[],account:null,accountAt:0,accountLoading:false,paintTimer:null,
   select(item){
     const revision=++this.revision;
     this.metadata=null;this.error='';this.loading=Boolean(item);this.render();
     if($('conversation-settings').open)$('conversation-settings').close();
     if(!item)return;
+    this.refreshAccount();
     client.metadata(item.id).then(value=>{
       if(revision!==this.revision)return;
       this.metadata=value;this.loading=false;this.render();
@@ -13,13 +15,44 @@ const conversationControls={
       this.error='Model metadata unavailable';this.loading=false;this.render();
     });
   },
+  async refreshAccount(){
+    if(!capability('capacity').supported&&!capability('modelSelection').supported||Date.now()-this.accountAt<60000)return;
+    this.accountAt=Date.now();this.accountLoading=true;
+    const [models,account]=await Promise.allSettled([client.models(),client.capacity()]);
+    if(models.status==='fulfilled')this.catalog=models.value.items;
+    this.account=account.status==='fulfilled'?account.value:null;this.accountLoading=false;
+    this.render();
+  },
+  observe(frame){
+    if(frame.event==='run'&&frame.data.phase==='end'&&thread){
+      const revision=this.revision;
+      client.metadata(thread.id).then(value=>{if(revision===this.revision){this.metadata=value;this.render();}}).catch(()=>{});
+      this.refreshAccount();
+    }
+    if(frame.event==='transcript')this.paintSoon();
+  },
+  paintSoon(){this.paintTimer??=setTimeout(()=>{this.paintTimer=null;this.facts();},50);},
+  facts(){
+    const line=$('reply-facts'),selectable=capability('modelSelection').supported;
+    line.hidden=!thread||!selectable&&!capability('capacity').supported;
+    if(line.hidden)return;
+    const next=this.choices.get(thread.id),settled=messageState.caughtUp;
+    const items=settled?outgoing.project(liveStream.project(messageState,thread.id),thread.id).filter(i=>!i.outgoingLocal||i.outgoingState==='accepted'):[];
+    const selected=next||ConversationSettings.current({items,lastModelId:this.metadata?.lastModelId,sent:this.sentModels,created:settled&&!messageState.before?this.createdModels.get(thread.id):undefined});
+    const set=(id,{text,title,low})=>{const node=$(id);if(node.textContent!==text)node.textContent=text;node.title=title;node.dataset.low=String(Boolean(low));};
+    set('reply-model-fact',{text:this.loading&&!selected.modelId?'model loading…':(next?'next: ':'')+ConversationSettings.describe(selected,this.catalog),title:(next?'Applies to your next message only.':selected.strength==='unknown'?'The Capy API reports the last model, not its strength. Strength shows here when you pick it in Jetstream.':'Model and strength you picked for the latest message.')+' Choose the next model'+(typeof keyHint==='function'?keyHint('conversationModel'):'')});
+    $('reply-model-fact').disabled=!selectable;
+    set('reply-capacity',this.loading||this.accountLoading&&!this.account?{text:'usage loading…',title:''}:ConversationSettings.capacity(ConversationSettings.find(this.catalog,selected.modelId),this.account));
+    set('reply-host',this.loading?{text:'device loading…',title:''}:ConversationSettings.host(this.metadata,this.account?.docks));
+  },
   render(){
+    this.facts();
     const choice=this.choices.get(thread?.id),last=this.metadata?.lastModelId;
     $('conversation-model').disabled=!thread||!capability('modelSelection').supported;
     $('conversation-model').textContent=choice?'Next message: '+choice.modelId:'Next message model · Choose';
     $('conversation-last-model').textContent=!thread?'Model: no conversation selected':this.loading?'Last model: loading…':last?'Last-reported: '+last:'Last model: unknown'+(this.error?' · metadata unavailable':'');
     $('conversation-model').title=(!capability('modelSelection').supported?capability('modelSelection').reason+'. ':'')+(this.error?this.error+'. ':'')+'Last-reported ID only; current reasoning and modes are not exposed. Choose model for your next message.'+(typeof keyHint==='function'?keyHint('conversationModel'):'');
-    $('conversation-runtime').textContent=thread?(this.loading?'Agent host: loading…':ConversationSettings.runtime()):'Agent host: no conversation selected';
+    $('conversation-runtime').textContent=thread?(this.loading?'Agent host: loading…':ConversationSettings.runtime(this.metadata,this.account?.docks)):'Agent host: no conversation selected';
     $('conversation-runtime').title=capability('runtime').reason || 'Execution host reported by the provider.';
   },
   async open(){
@@ -71,11 +104,13 @@ const conversationControls={
     }catch(error){$('model-error').textContent=error.message+' Existing choice unchanged.';}
   },
   sent(entry){
+    if(entry.model)this.sentModels.set(entry.clientKey,entry.model);
     if(JSON.stringify(this.choices.get(entry.threadId))===JSON.stringify(entry.model))this.choices.delete(entry.threadId);
     this.render();
   }
 };
 $('conversation-model').onclick=()=>conversationControls.open();
+$('reply-model-fact').onclick=()=>conversationControls.open();
 $('model-close').onclick=()=>$('conversation-settings').close();
 $('model-reload').onclick=()=>conversationControls.reload();
 $('reply-model').onchange=()=>conversationControls.model();

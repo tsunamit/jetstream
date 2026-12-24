@@ -18,8 +18,8 @@ const layoutView={
   },
   geometry(event){
     if(!this.ready||event.detail.id!==composer.id)return;
-    const chrome=$('composer').clientHeight-draft.clientHeight;
-    this.naturalHeight=Math.ceil(event.detail.height+chrome);
+    const chrome=$('composer').scrollHeight-draft.clientHeight;
+    this.naturalHeight=Math.ceil(Math.max(event.detail.height,parseFloat(getComputedStyle(draft).minHeight)||0)+chrome);
     const main=document.querySelector('main'),size=LayoutState.replySize(this.config.replyHeight,this.naturalHeight,main.clientHeight,this.limits,this.drag?.key==='replyHeight');
     if($('reply-resize').getAttribute('aria-valuemin')!==String(size.min))$('reply-resize').setAttribute('aria-valuemin',size.min);
     if(size.height===Math.round($('composer').getBoundingClientRect().height)||this.frame!==null)return;
@@ -96,6 +96,7 @@ for(const [id,key] of [['sidebar-resize','sidebarWidth'],['reply-resize','replyH
 $('reset-layout').onclick=()=>layoutView.reset();
 draft.addEventListener('geometry',event=>layoutView.geometry(event));
 draft.addEventListener('compositionend',()=>composer.measure(true));
+new ResizeObserver(()=>composer.measure()).observe($('reply-facts'));
 $('centered-reading').onchange=()=>{layoutView.editRevision=userSettings.revision;layoutView.config.centeredReading=$('centered-reading').checked;layoutView.apply();layoutView.save();};
 new ResizeObserver(()=>{
   if(!layoutView.ready)return;

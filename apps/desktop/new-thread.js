@@ -263,6 +263,7 @@ const newThread = {
     }finally{this.busy=false;this.editor.host.disabled=false;}
     if(!created){if(this.draft===d){this.render();this.focus();}return;}
     const watching=this.draft===d,what=captain?'Captain':'Thread',title=created.title||this.title(d);
+    if(d.model)conversationControls.createdModels.set(created.id,d.model);
     this.forget(d);
     if(watching)this.leave();
     if(!captain)workTree.config.createDefaults[d.projectId]={modelId:d.model?.modelId||'',reasoningMode:d.model?.reasoningMode||'',machineSize:d.size,modes:d.model?.modes||{}};

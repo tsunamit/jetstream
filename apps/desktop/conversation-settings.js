@@ -9,7 +9,42 @@
     if(value.modes!==undefined&&(!value.modes||typeof value.modes!=='object'||Array.isArray(value.modes)||Object.entries(value.modes).some(([k,v])=>!['fast','pro','ultrafast'].includes(k)||typeof v!=='boolean'||!model[k])))throw Error('Selected mode is unavailable for this model.');
     return {modelId:model.id,...(value.reasoningMode?{reasoningMode:value.reasoningMode}:{}),...(value.modes?{modes:{...value.modes}}:{})};
   }
-  function runtime(){return 'Agent host: unknown (API)';}
-  const api={selection,runtime};
+  const tail=id=>String(id).split('/').at(-1);
+  const same=(a,b)=>Boolean(a&&b)&&(a===b||tail(a)===tail(b));
+  const find=(models,id)=>models.find(m=>m.id===id)||models.find(m=>same(m.id,id));
+  function current({items=[],lastModelId=null,sent=new Map(),created}){
+    const users=items.filter(i=>i.source==='user'),at=items.lastIndexOf(users.at(-1));
+    const request=sent.get(users.at(-1)?.clientKey)||(users.length===1?created:undefined);
+    const reply=items.slice(at+1).filter(i=>i.source==='assistant'&&i.model).at(-1);
+    const modelId=reply?.model||lastModelId;
+    if(request&&(!reply||same(request.modelId,modelId)))return {...request,strength:'known'};
+    return {modelId,strength:'unknown'};
+  }
+  function describe(selected,models){
+    if(!selected?.modelId)return 'model unknown';
+    const strength=selected.strength==='unknown'?'strength unknown':selected.reasoningMode||'default strength';
+    return [find(models,selected.modelId)?.name||tail(selected.modelId),strength,...Object.entries(selected.modes||{}).filter(([,on])=>on).map(([mode])=>mode)].join(' · ');
+  }
+  const dollars=value=>'$'+(Number.isInteger(value)?String(value):value.toFixed(2));
+  function capacity(model,account){
+    if(!model)return {text:'usage unknown',title:'This model is not in your model list, so its billing is unknown.'};
+    if((model.route||(model.billing==='Capy API'?'capy':''))!=='capy')return {text:(model.billing||'Own account')+' · limit unknown',title:'Billed to '+(model.billing||'your own account')+'. The Capy API does not report how much of a subscription or key limit is left.'};
+    const credits=account?.credits;
+    if(credits?.unlimited)return {text:'credits unlimited',title:'Your organization has unlimited Capy credits.'};
+    if(!Number.isFinite(credits?.remaining))return {text:'credits unknown',title:account?.creditsError==='forbidden'?'This API key cannot read the credit balance. It needs whole-organization access.':'The credit balance is unavailable.'};
+    const {remaining,granted}=credits,resets=new Date(credits.resetsAt||NaN);
+    return {
+      text:remaining<0?dollars(-remaining)+' overdrawn':dollars(remaining)+(granted>0?' of '+dollars(granted):'')+' left',
+      title:'Capy credits, shared by your organization across all models.'+(Number.isNaN(resets.getTime())?'':' Resets '+resets.toLocaleDateString()+'.'),
+      low:remaining<=0||granted>0&&remaining/granted<=.1
+    };
+  }
+  function host(metadata,docks=[]){
+    if(!metadata?.dock)return {text:'device unknown',title:'The Capy API names a dock only. This thread may run in the cloud or on a paired device.'};
+    const dock=docks.find(d=>d.id===metadata.dock),name=dock?.name||metadata.dock;
+    return {text:'dock '+name+(dock?.online===false?' · offline':''),title:'This thread runs on the dock '+name+'.'};
+  }
+  function runtime(metadata,docks){return metadata?.dock?'Agent host: '+host(metadata,docks).text:'Agent host: unknown (API)';}
+  const api={selection,runtime,current,describe,capacity,host,find};
   if(typeof module==='object')module.exports=api;else root.ConversationSettings=api;
 })(globalThis);

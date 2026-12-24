@@ -177,3 +177,14 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 .local-find-bar input { width: 200px; max-width: 100%; min-width: 0; }
 .local-find-bar output { overflow-wrap: anywhere; }
 .local-find-bar.committed input { width: 120px; }
+body[data-layout] #composer .composer-actions:has(#reply-facts:not([hidden])){grid-template-columns:auto minmax(0,1fr) auto}
+#reply-facts{grid-row:2;grid-column:2;display:flex;align-items:center;justify-content:flex-end;gap:0 16px;min-width:0;color:var(--muted);white-space:nowrap}
+#reply-facts[hidden]{display:none}
+#reply-facts>*{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#composer #reply-facts #reply-model-fact{padding-inline:0;border-color:transparent;background:transparent;color:var(--ink);text-align:left}
+#composer .composer-actions:has(#reply-facts:not([hidden])) #send{grid-column:3}
+#reply-capacity[data-low=true]{color:var(--hl-warn)}
+#composer{container-type:inline-size}
+@container(max-width:1150px){
+ #reply-facts{grid-row:1;grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap}
+}

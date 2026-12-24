@@ -87,6 +87,7 @@ const operations = {
     if(!opaque(id))throw Error('Invalid conversation ID.');
     return provider.call('metadata',id);
   },
+  capacity: () => provider.call('capacity'),
   referenceContext: (kind,id) => provider.call('context',kind,id),
   threadReadState: async id => {
     if(!opaque(id))throw Error('Invalid conversation ID.');

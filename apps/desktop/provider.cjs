@@ -4,8 +4,8 @@ class ProviderError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 const opaque = value => typeof value === 'string' && value.length > 0 && value.length <= 256;
-const methods = ['workspace','projects','threads','messages','send','models','creationOptions','create','createCaptain','metadata','readState','receipt','manage','context','attachment'];
-const required = {send:'send',models:'models',creationOptions:'create',create:'create',createCaptain:'captainCreation',receipt:'read',manage:'manage',readState:'read',context:'hierarchy',attachment:'attachments'};
+const methods = ['workspace','projects','threads','messages','send','models','creationOptions','create','createCaptain','metadata','capacity','readState','receipt','manage','context','attachment'];
+const required = {send:'send',models:'models',capacity:'capacity',creationOptions:'create',create:'create',createCaptain:'captainCreation',receipt:'read',manage:'manage',readState:'read',context:'hierarchy',attachment:'attachments'};
 
 class ProviderSession {
   constructor() { this.generation = 0; this.adapter = null; }
