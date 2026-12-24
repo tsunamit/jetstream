@@ -4,46 +4,28 @@
 
 **[Capy](https://capy.ai), with nvim keys.**
 
-Browse threads, read agent output, and reply without leaving the keyboard.
+Read, reply, and jump between threads without leaving the keyboard.
 
-<img src="docs/images/workspace.png" alt="Jetstream with a thread list on the left, a conversation with two lines of code selected in Visual mode, and a reply box below" width="100%">
+<a href="docs/images/demo.mp4"><img src="docs/images/demo.gif" alt="Reading a thread, jumping between panes, switching threads, searching, replying in Vim, and creating a Captain and a thread, all from the keyboard" width="100%"></a>
+
+<sub>Real app, sample data. Click for the full-quality video.</sub>
 
 </div>
 
 ## Keys you already know
 
-<img src="docs/images/keys.gif" alt="Moving through threads with j and k, finding a thread with Space p f, then editing a reply with Vim keys" width="100%">
-
 | Keys | What they do |
 | --- | --- |
-| `j` `k` | Move up and down |
-| `Ctrl` + `h` `j` `k` `l` | Switch windows |
-| `Space` `p` `f` | Find a thread |
-| `Space` `q` | See what needs you |
-| `{` `}` | Jump between messages |
-| `v` `V` `y` | Select and copy |
-| `i` | Write a reply |
+| `Ctrl` + `h` `j` `k` `l` | Jump between panes |
+| `j` `k` `Enter` | Pick and open a thread |
 | `Ctrl` + `o` / `i` | Go back / forward |
+| `Space` `p` `f` | Find any thread or Captain |
+| `{` `}` | Jump between messages |
+| `i` | Reply in a Vim editor |
+| `Space` `t` `n` | New thread |
+| `Space` `t` `c` | New Captain |
 
-Press `?` to see every shortcut. You can [remap them](apps/desktop/CONFIG.md).
-
-## Find any thread
-
-`Space` `p` `f` searches every project and previews as you move.
-
-<img src="docs/images/find.png" alt="Search window with three matching threads and a preview" width="100%">
-
-## Forget a key? Press Space.
-
-Pause after `Space` and Jetstream shows what you can press next.
-
-<img src="docs/images/which-key.png" alt="Popup listing the keys available after Space" width="100%">
-
-## Reply in Vim
-
-The reply box has motions, text objects, registers, and macros. `Ctrl` + `Enter` sends.
-
-<img src="docs/images/reply.png" alt="A multi-line reply being edited in Normal mode" width="100%">
+Forget one? Press `Space` and wait. You can [remap them all](apps/desktop/CONFIG.md).
 
 ## Try it
 
