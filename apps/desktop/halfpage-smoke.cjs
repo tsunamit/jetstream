@@ -39,7 +39,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   for(let i=0;i<100;i++)await press('u',true);assert.equal((await state()).pos,0);assert.equal((await state()).scroll,0);
   await page.keyboard.type('v');for(let i=0;i<15;i++)await press('d',true);
   const selection=await page.evaluate(()=>{const p=chatText(),{from,to}=selectedChat(p);return {anchor:chatAnchor,text:p.text.slice(from,to),bad:[...CSS.highlights.get('chat-selection')].some(r=>r.startContainer.parentElement.closest('header,button,summary'))};});
-  assert.equal(selection.anchor,0);assert.ok(selection.text.includes('Body 1 row 0'));assert.equal(selection.bad,false);assert.ok(!selection.text.includes('17:12'));await page.keyboard.type('y');assert.equal(await app.evaluate(({clipboard})=>clipboard.readText()),selection.text);
+  assert.equal(selection.anchor,0);assert.ok(selection.text.includes('Body 1 row 0'));assert.equal(selection.bad,false);assert.ok(!selection.text.includes('17:12'));await page.keyboard.type(' y');assert.equal(await app.evaluate(({clipboard})=>clipboard.readText()),selection.text);
   const chat=(await state()).pos;await page.locator('#edit-reply').click();await press('d');await press('u');assert.equal((await state()).pos,chat);await page.keyboard.press('Escape');await press('d',true);await press('u',true);assert.equal((await state()).pos,chat);
   await page.locator('#conversation').focus();await page.keyboard.type('/');assert.equal(await press('d'),false);assert.equal(await press('u'),false);await page.keyboard.press('Escape');
   await page.locator('#keymaps-button').click();assert.equal(await press('d'),false);assert.equal(await press('u'),false);await page.keyboard.press('Escape');

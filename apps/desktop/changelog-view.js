@@ -37,20 +37,25 @@ const changelogView = {
     this.board.setAttribute('aria-activedescendant', row.id);
     row.scrollIntoView({block:'nearest'});
   },
-  async commit(copy = false) {
+  async yank(system) {
     const entry = this.entries[this.index];
     if (!entry?.hash) { this.status.textContent = this.error || 'This change has no commit yet.'; return; }
     try {
-      if (copy) { await desk.copyText(entry.hash); this.board.focus({preventScroll:true}); this.status.textContent = 'Copied ' + entry.hash.slice(0, 7); }
-      else await desk.openLink(entry.url);
+      await storeYank(entry.hash, system); this.board.focus({preventScroll:true});
+      this.status.textContent = (system ? 'Copied ' : 'Yanked ') + entry.hash.slice(0, 7);
     } catch (error) { this.status.textContent = error.message; }
+  },
+  async commit() {
+    const entry = this.entries[this.index];
+    if (!entry?.hash) { this.status.textContent = this.error || 'This change has no commit yet.'; return; }
+    try { await desk.openLink(entry.url); }
+    catch (error) { this.status.textContent = error.message; }
   },
   key(event) {
     if (event.target !== this.board || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     const moves = {j:this.index + 1, ArrowDown:this.index + 1, k:this.index - 1, ArrowUp:this.index - 1, g:0, Home:0, G:Infinity, End:Infinity};
     if (Object.hasOwn(moves, event.key)) this.select(moves[event.key]);
     else if (event.key === 'Enter') { if (!event.repeat) this.commit(); }
-    else if (event.key === 'y') { if (!event.repeat) this.commit(true); }
     else return;
     event.preventDefault();
   }

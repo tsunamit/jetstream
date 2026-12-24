@@ -14,6 +14,15 @@ Vim.defineAction('quitWithoutWriting',cm=>{editorCommand(cm,'quit',true);});Vim.
 for (const [name,prefix] of [['read','r'],['edit','e'],['source','so'],['javascript','javascript'],['js','js'],['lua','lua'],['shell','sh'],['terminal','ter'],['file','f'],['saveas','sav']]) {
   Vim.defineEx(name,prefix,() => {document.getElementById('notice').textContent='Unavailable: this composer has no files, shell or scripts.';});
 }
+const registers=Vim.getRegisterController(),pushRegister=registers.pushText;
+registers.pushText=function(name,operator,text,linewise,blockwise) {
+  if(name!=='+')return pushRegister.call(this,name,operator,text,linewise,blockwise);
+  const value=linewise&&!text.endsWith('\n')?text+'\n':text;
+  for(const register of [this.getRegister('+'),this.unnamedRegister])register.setText(value,linewise,blockwise);
+  desk.copyText(value).catch(error=>{document.getElementById('notice').textContent=error.message;});
+};
+const yankText=(text,linewise=false)=>registers.pushText(null,'yank',text,linewise);
+const yankedText=()=>registers.getRegister('"').toString();
 let insertEscapes=[];
 function setInsertEscapes(sequences,timeout) {
   for (const sequence of insertEscapes) Vim.unmap(sequence,'insert');
@@ -58,9 +67,9 @@ class Controller {
   mode() {const s=this.state(); return s?.insertMode ? 'insert' : s?.visualMode ? s.visualBlock ? 'visual block' : s.visualLine ? 'visual line' : 'visual' : 'normal';}
   focused() {return this.host.contains(document.activeElement);}
   prompt(target = document.activeElement) {return this.focused() && !this.view?.contentDOM.contains(target);}
-  idle() {
+  idle(visual=false) {
     const s=this.state(), i=s?.inputState;
-    return !!s && !s.insertMode && !s.visualMode && !s.insertModeReturn && !s.expectLiteralNext && !i?.operator && !i?.keyBuffer?.length && !i?.prefixRepeat?.length && !i?.motionRepeat?.length && !i?.registerName;
+    return !!s && !s.insertMode && (visual || !s.visualMode) && !s.insertModeReturn && !s.expectLiteralNext && !i?.operator && !i?.keyBuffer?.length && !i?.prefixRepeat?.length && !i?.motionRepeat?.length && !i?.registerName;
   }
   switchTo(id,text='') {
     this.host.dispatchEvent(new Event('editor-context-change'));
@@ -130,4 +139,4 @@ class Controller {
   atFirstLine() {return Boolean(this.view)&&this.view.state.doc.lineAt(this.view.state.selection.main.head).number===1;}
   remove(id) {const record=this.views.get(id);if(!record)return;this.views.delete(id);record.view.destroy();if(this.id===id)this.id=null;}
 }
-globalThis.ComposerEngine={Controller,Vim,getCM,EditorSelection,undoDepth,setInsertEscapes};
+globalThis.ComposerEngine={Controller,Vim,getCM,EditorSelection,undoDepth,setInsertEscapes,yankText,yankedText};
