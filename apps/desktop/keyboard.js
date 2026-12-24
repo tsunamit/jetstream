@@ -12,6 +12,7 @@ const keyHandlers = {
   chatReference:openCurrentReference,
   resetLayout:()=>layoutView.reset(),
   toggleSidebar:()=>toggleSidebar(),
+  changelog:()=>changelogView.open(),
   reloadThread:()=>reloadThread(),
   toggleToolActivity:()=>toggleToolActivity(),
   markRead:()=>readState.explicit('read'),markUnread:()=>readState.explicit('unread'),

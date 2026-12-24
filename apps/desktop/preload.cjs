@@ -11,6 +11,7 @@ methods.push('dev');
 methods.push('conversationMetadata');
 methods.push('userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity');
 methods.push('providerInfo');
+methods.push('changelog');
 methods.push('creationOptions','createCaptain');
 let providerContext;
 const invoke = name => async (...args) => {
