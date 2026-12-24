@@ -25,8 +25,8 @@ const liveStream = {
     const set=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
     if(strip.dataset.tone!==view.tone) {
       const indicator=strip.querySelector('.work-indicator');
-      if(strip.dataset.tone==='active')CubeIndicator.unmount(indicator);
-      if(view.tone==='active')CubeIndicator.mount(indicator);
+      if(strip.dataset.tone==='active')WorkingSpinner.unmount(indicator);
+      if(view.tone==='active')WorkingSpinner.mount(indicator);
       else indicator.textContent=view.tone==='stale'?'◇':'·';
       strip.dataset.tone=view.tone;
     }

@@ -22,7 +22,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     assert.equal(await work.getAttribute('aria-level'),'3');assert.equal(await work.getAttribute('data-parent'),'title-cap');
     assert.match(await work.getAttribute('title'),/crew of Coordinate release/);
     await assertRows('#threads button');
-    assert.equal(await work.locator('.working svg').count(),1);assert.equal(await work.locator('.unread-dot').count(),1);
+    assert.equal(await work.locator('.working[data-frame]').count(),1);assert.equal(await work.locator('.unread-dot').count(),1);
     assert.equal(await page.locator('#threads [data-id="title-idle"] .work-indicator').isHidden(),true);
     assert.equal(await page.locator('#threads [aria-label="Needs input"]').count(),1);assert.equal(await page.locator('#threads [aria-label="Failed"]').count(),1);
     assert.match(await work.textContent(),/Unread/);
@@ -48,7 +48,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight),true);
       assert.equal(await page.evaluate(()=>$('work-activity').scrollWidth<=$('work-activity').clientWidth),true);
     }
-    assert.deepEqual(errors,[]);console.log('PASS title-only tree/sidebar/pins/picker/activity columns and list; accessible ancestry/state, fresh cube/unread dot/attention, long titles, reduced motion, 50–200% root bounds');
+    assert.deepEqual(errors,[]);console.log('PASS title-only tree/sidebar/pins/picker/activity columns and list; accessible ancestry/state, fresh spinner/unread dot/attention, long titles, reduced motion, 50–200% root bounds');
     async function assertRows(selector){for(const row of await page.locator(selector).all())assert.equal(await row.evaluate(n=>visibleRowText(n)),await row.locator('.thread-name').evaluate(n=>visibleRowText(n)));}
     async function capture(name){if(!process.argv[2])return;await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const proof=await app.evaluate(async({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0],im=await w.capturePage(),b=im.toBitmap();return {visible:w.isVisible(),focused:w.isFocused(),colors:new Set(Array.from({length:b.length/4},(_,i)=>b.readUInt32LE(i*4))).size,png:im.toPNG().toString('base64')};});assert.equal(proof.visible,false);assert.equal(proof.focused,false);assert.ok(proof.colors>100);await fs.mkdir(process.argv[2],{recursive:true});await fs.writeFile(path.join(process.argv[2],name),Buffer.from(proof.png,'base64'));}
   }finally{await app?.close();await fs.rm(profile,{recursive:true,force:true});}
