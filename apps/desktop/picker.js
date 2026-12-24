@@ -5,18 +5,56 @@ let pickerQuerySnapshot = null;
 let pickerRequest = 0, pickerLoading = false, pickerError = '';
 let commandContext = null;
 const pickerCollections = new Map();
+let pickerBrowsing = false;
 function cyclePickerCollection(delta) {
   const tabs=[...$('picker-tabs').querySelectorAll('button')].filter(button=>!button.disabled);
   const index=tabs.findIndex(button=>button.dataset.picker===collection);
   showPicker(tabs[(index+delta+tabs.length)%tabs.length].dataset.picker);
 }
 function pickerHints() {
-  const browsing=document.activeElement===$('picker-list');
-  const actions=browsing?['pickerBrowseNext','pickerBrowseQuery']:['pickerNext','pickerBrowseMode'];
-  const edits=browsing&&collection==='pins'?['markCut','markPaste','markMoveDown','markMoveUp','markUndo'].filter(id=>primaryMappingLabel(id)).map(id=>primaryMappingLabel(id)+' '+({markCut:'cut',markPaste:'paste',markMoveDown:'down',markMoveUp:'up',markUndo:'undo'})[id]).join(' · ')+' · ':'';
-  $('picker-keys').textContent=edits+(browsing?'BROWSE':'QUERY')+' · '+(matches.length?selected+1:0)+'/'+matches.length+' · '+actions.filter(id=>primaryMappingLabel(id)).map(id=>primaryMappingLabel(id)+' '+(id==='pickerBrowseQuery'?'query':id==='pickerBrowseMode'?'browse':'next')).join(' · ')+' · '+primaryMappingLabel('pickerCollectionPrevious')+' / '+primaryMappingLabel('pickerCollectionNext')+' collection · '+(primaryMappingLabel('pickerOpen')||'Open button')+' open · Esc '+(pickerQuerySnapshot?'restore query':'cancel');
-  $('picker-browse').textContent='Browse results'+keyHint('pickerBrowseMode');
+  if (document.activeElement === search || document.activeElement === $('picker-list')) pickerBrowsing = document.activeElement !== search;
+  const hint = (id, action) => [primaryMappingLabel(id), action].filter(Boolean).join(' ');
+  $('picker-browse').textContent = pickerBrowsing ? hint('pickerBrowseQuery','insert') : hint('pickerBrowseMode','normal');
+  $('picker-open').textContent = hint('pickerOpen',collection === 'commands' ? 'run' : 'open');
+  $('close-picker').textContent = pickerQuerySnapshot ? 'Esc restore' : 'Esc close';
+  $('picker-help-toggle').textContent = hint(pickerBrowsing && primaryMappingLabel('pickerBrowseHelp') ? 'pickerBrowseHelp' : 'pickerHelp','pickers & keys');
 }
+function openPickerHelp() {
+  const keys = $('picker-mappings');
+  keys.replaceChildren();
+  for (const [id,[label,scope]] of Object.entries(Keymaps.actions)) {
+    if (!['picker','pickerBrowse'].includes(scope) || (id.startsWith('mark') && collection !== 'pins')) continue;
+    const term = document.createElement('dt'), description = document.createElement('dd');
+    term.textContent = mappingLabel(id) || 'Unmapped';
+    const action = label.replace(/^picker(?: ?browse)?: /i,'').replace(' (search focus)','');
+    description.textContent = (scope === 'pickerBrowse' ? 'Normal: ' : '') + action;
+    keys.append(term,description);
+  }
+  for (const button of $('picker-tabs').children) button.textContent = labels[button.dataset.picker] + keyHint(button.dataset.picker);
+  picker.querySelector('.picker-columns').inert = true;
+  $('picker-help-toggle').setAttribute('aria-expanded','true');
+  $('picker-help').hidden = false;
+  $('picker-help').scrollTop = 0;
+  $('picker-tabs').querySelector('[aria-pressed=true]').focus();
+}
+function closePickerHelp() {
+  if ($('picker-help').hidden) return false;
+  $('picker-help').hidden = true;
+  picker.querySelector('.picker-columns').inert = false;
+  $('picker-help-toggle').setAttribute('aria-expanded','false');
+  if (picker.open) (pickerBrowsing ? $('picker-list') : search).focus();
+  return true;
+}
+$('picker-help-toggle').onclick = openPickerHelp;
+$('picker-return').onclick = closePickerHelp;
+$('picker-tabs').onkeydown = event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+  const direction = {ArrowDown:1,j:1,ArrowUp:-1,k:-1}[event.key];
+  if (!direction) return;
+  event.preventDefault();
+  const buttons = [...$('picker-tabs').querySelectorAll('button:enabled')];
+  buttons[(buttons.indexOf(event.target) + direction + buttons.length) % buttons.length].focus();
+};
 function browsePicker() {pickerQuerySnapshot=null;$('picker-list').focus();pickerHints();keyboardMode();}
 function editPickerQuery() {pickerQuerySnapshot={query:search.value,selected,id:matches[selected]?.id,scroll:$('picker-list').scrollTop};search.focus();search.select();pickerHints();keyboardMode();}
 function cancelPickerQuery() {
@@ -152,6 +190,44 @@ function loadedMessage(id) {
   const text = RecentViews.mine(messageCache.get(id)?.items ?? [])?.text?.trim();
   return text ? 'You · ' + text.slice(0, 600) : '';
 }
+function pickerPreview(item, context) {
+  if (collection === 'results') return item.detail;
+  if (collection === 'commands') return item.detail + '\n\n' + item.id;
+  const messages = messageCache.get(item.threadId)?.items ?? [];
+  const latest = messages.findLast(entry => (entry.source === 'assistant' || entry.source === 'user' && !entry.sender) && typeof entry.text === 'string' && entry.text.trim());
+  const accepted = [...outgoing.items.values()].findLast(entry => entry.threadId === item.threadId && entry.state === 'accepted');
+  let body = context?.ask?.text;
+  if (!body && accepted && (!latest || Date.parse(accepted.createdAt) > Date.parse(latest.createdAt))) body = 'You\n' + accepted.text;
+  if (!body && latest) body = (latest.source === 'assistant' ? 'Assistant' : 'User') + '\n' + latest.text.trim();
+  const detail = collection === 'views' ? item.detail : '';
+  if (body) return [detail,body.slice(0,2400)].filter(Boolean).join('\n\n');
+  if (context && !demoMode) return [detail,context.description].filter(Boolean).join('\n\n');
+  return item.detail;
+}
+
+function pickerTitle(node, title) {
+  const phrase = search.value.toLowerCase().replace(/\s/g,'');
+  if (!phrase) { node.textContent = title; return; }
+  const exact = title.toLowerCase().indexOf(phrase);
+  if (exact >= 0) {
+    const mark = document.createElement('mark');
+    mark.textContent = title.slice(exact,exact + phrase.length);
+    node.append(title.slice(0,exact),mark,title.slice(exact + mark.textContent.length));
+    return;
+  }
+  const query = [...phrase], parts = document.createDocumentFragment();
+  let index = 0, plain = '';
+  for (const char of title) {
+    if (char.toLowerCase() !== query[index]) { plain += char; continue; }
+    const mark = document.createElement('mark');
+    mark.textContent = char;
+    parts.append(plain,mark);
+    plain = '';
+    index++;
+  }
+  if (index === query.length) node.append(parts,plain);
+  else node.textContent = title;
+}
 function viewRow({id, step, view}) {
   const item = view.item && (knownContext(view.item.id) ?? view.item), key = primaryMappingLabel(step < 0 ? 'back' : 'forward'), count = Math.abs(step);
   return {...item, id, threadId:item?.id, step, slot:step ? (step > 0 ? '+' : '−') + count : '●',
@@ -169,13 +245,13 @@ function pickerItems(data, contexts) {
   if (collection === 'pins') return pins.map((id, index) => {
     const item = knownContext(id);
     return {...item, id, threadId:id, slot:String(index + 1), title:item ? titleOf(item) : pickerLoading ? 'Loading…' : 'Thread not found',
-      detail:item ? loadedMessage(id) || activity.get(id)?.detail || 'Your last message is not loaded.' : id};
+      detail:item ? loadedMessage(id) || activity.get(id)?.detail || '' : id};
   });
   if (['threads', 'captains'].includes(collection)) return RecentViews.recent(contexts.filter(item => collection === 'threads' || item.isCaptain), sent, activeAt).map(item => {
     const at = item.sentAt ?? item.activeAt, label = at && RecentViews.age(at);
     return {...item, threadId:item.id, title:titleOf(item), age:label && (item.sentAt ? 'you ' : 'active ') + label,
       where:label ? (item.sentAt ? 'your last message ' : 'last activity ') + (label === 'now' ? 'just now' : label + ' ago') : '',
-      detail:loadedMessage(item.id) || activity.get(item.id)?.detail || 'Your last message is not loaded.'};
+      detail:loadedMessage(item.id) || activity.get(item.id)?.detail || ''};
   });
   return data.activity.filter(item => item.kind === collection).slice().sort((a, b) => a.minutes - b.minutes);
 }
@@ -202,23 +278,19 @@ function renderPicker(preserve = true, reveal = !preserve) {
     const context = contextOf(item);
     return [item.title, item.detail, context?.code, data.projects.find(p => p.id === context?.projectId)?.name].filter(Boolean).join(' ');
   });
-  if(collection==='centralSearch')matches=CentralSearch.rows(data,search.value,visits,item=>typeof readState!=='undefined'?readState.value(item):item.hasUnreads).map(item=>{
-    const known=messageCache.get(item.id)?.items.findLast(entry=>['user','assistant'].includes(entry.source)&&typeof entry.text==='string'&&entry.text.trim());
-    return known&&!item.ask?.text?{...item,detail:'Loaded message · '+known.text.trim().slice(0,600)}:item;
-  });
+  if(collection==='centralSearch')matches=CentralSearch.rows(data,search.value,visits,item=>typeof readState!=='undefined'?readState.value(item):item.hasUnreads);
   if(collection==='commands')matches=CentralSearch.search(commandDescriptors(commandContext).filter(item=>item.available),search.value,item=>item.label,item=>item.label+' '+item.id+' '+item.scope).map(item=>({
     ...item,title:item.label,detail:item.scope+' · '+(mappingLabel(item.id)||'Unmapped · available here')
   }));
   if(identity){const index=matches.findIndex(item=>item.id===identity);if(index>=0)selected=index;}
   selected = Math.max(0, Math.min(selected, matches.length - 1));
-  $('picker-title').textContent = collection==='centralSearch'?'Search captains and threads':labels[collection];
-  search.placeholder=collection==='commands'?'Search command labels or stable IDs…':collection==='centralSearch'?'Search titles, available codes, or projects…':'Search titles, codes, or updates…';
+  $('picker-title').textContent = labels[collection];
+  search.placeholder=collection==='commands'?'Label or ID':collection==='centralSearch'?'Title, code or project':'Filter';
   for (const button of $('picker-tabs').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.picker === collection));
   }
-  $('picker-count').textContent = matches.length + (collection === 'results' ? ' turn results · not completed tasks' : ' matches');
-  if (pickerLoading) $('picker-count').textContent += ' · '+(catalog ? 'cached · refreshing…' : 'loading catalog…');
-  if (pickerError) $('picker-count').textContent += ' · stale · '+pickerError+' · reopen collection to retry';
+  $('picker-count').textContent = (matches.length ? selected+1 : 0) + ' / ' + matches.length + (pickerLoading ? ' · loading' : pickerError ? ' · stale' : '');
+  $('picker-count').title = pickerError ? pickerError + ' · reopen collection to retry' : 'Position / matches';
   $('picker-list').replaceChildren(...matches.map((item, index) => {
     const row = document.createElement('div');
     row.id = 'picker-option-' + index;
@@ -226,16 +298,17 @@ function renderPicker(preserve = true, reveal = !preserve) {
     row.setAttribute('aria-selected', String(index === selected));
     const title = document.createElement('strong');
     title.className='thread-name';
-    title.textContent = item.title;
+    pickerTitle(title,item.title);
     const meta = document.createElement('span');
     meta.className='thread-meta';
     const context = contextOf(item);
     const projectName = data.projects.find(p => p.id === context?.projectId)?.name;
     meta.textContent = [context?.code, projectName, context ? WorkTree.status(context) : '', context?.parentId ? 'crew of ' + contexts.find(t => t.id === context.parentId)?.title : '',
       collection === 'results' ? viewed.has(item.id) ? 'viewed' : 'new' : '', item.minutes != null ? Math.round(item.minutes) + 'm ago' + (demoMode ? ' · sample activity' : '') : ''].filter(Boolean).join(' · ');
-    if(ownViews)meta.textContent=item.summary=[item.where,context?context.isCaptain?'Captain':'Thread':null,context?.code,projectName,context?WorkTree.status(context):null,context?.parentId?'crew of '+(contexts.find(t=>t.id===context.parentId)?.title||'Captain not loaded'):null].filter(Boolean).join(' · ');
+    if(ownViews)meta.textContent=[item.where,context?context.isCaptain?'Captain':'Thread':null,context?.code,projectName,context?WorkTree.status(context):null,context?.parentId?'crew of '+(contexts.find(t=>t.id===context.parentId)?.title||'Captain not loaded'):null].filter(Boolean).join(' · ');
     if(collection==='centralSearch')meta.textContent=[item.isCaptain?'Captain':'Thread',context?.code,projectName||'No project',context?.queuedAt?'queued':context?.status||'idle',context?.parentId?'crew of '+(contexts.find(t=>t.id===context.parentId)?.title||context.captain?.name||context.parentId):null,item.reason==='Unread'?null:item.reason].filter(Boolean).join(' · ');
     if(collection==='commands')meta.textContent=item.detail;
+    if (index === selected) $('preview-meta').textContent = collection === 'commands' ? '' : meta.textContent;
     const details=document.createElement('span');details.className='row-details';details.textContent=meta.textContent;meta.replaceChildren(details);row.title=[item.title,details.textContent].join(' · ');
     if(ownViews&&item.age){const age=document.createElement('span');age.className='picker-age';age.setAttribute('aria-hidden','true');age.textContent=item.age;meta.append(age);}
     if(item.slot){const slot=document.createElement('span');slot.className='picker-slot';slot.setAttribute('aria-hidden','true');slot.textContent=item.slot;row.append(slot);}
@@ -255,28 +328,19 @@ function renderPicker(preserve = true, reveal = !preserve) {
   }));
   const item = matches[selected];
   $('picker-open').disabled = !item;
-  $('picker-open').textContent=collection==='commands'?'Run command':collection==='centralSearch'?'Open context':collection==='views'?'Go to view':'Open thread';
   $('mark-actions').hidden = collection !== 'pins' || !item;
   for (const button of $('mark-actions').children) button.disabled = button.dataset.mark !== 'cut' && Boolean(search.value.trim());
-  $('preview-meta').textContent = item ? collection==='results'?'TURN RESULT':item.summary??'' : 'NO MATCHES';
+  if (!item) $('preview-meta').textContent = pickerError;
   $('preview-title').textContent = item?.title ?? (pickerLoading ? 'Loading available contexts…' : pickerError ? 'Catalog unavailable' : collection === 'pins' && !search.value.trim() ? 'No marks yet' : 'Try a different search');
-  $('preview-text').textContent = item?.detail ?? (collection === 'pins' && !search.value.trim() ? (primaryMappingLabel('pin') || 'Mark current thread') + ' marks the open thread.' : 'Search by thread title, code, or words in an update.');
-  $('preview-note').textContent = {
-    threads:'Threads you messaged come first, newest first. The rest follow by last activity, because Capy does not report when you last wrote. Open a thread once to pick up messages sent elsewhere.',
-    captains:'Captains you messaged come first, newest first. The rest follow by last activity.',
-    views:'Newest view on top. Going to a view keeps the whole stack; opening something else drops the views above you.',
-    pins:'Marks are saved on this device. ' + (search.value.trim() ? 'Clear the filter to reorder.' : 'Cut and paste moves a mark. Marks 1–4 have jump keys.'),
-    results:'Enter opens this specific update. Viewing it marks it as read in this demo session.'
-  }[collection] ?? 'Preview only. Your current thread and draft stay untouched until you press Enter.';
-  if(collection==='commands')$('preview-note').textContent='Current window: '+commandContext.scope+'. Preview only; Enter runs the selected command once. Escape cancels.';
+  $('preview-text').textContent = item ? pickerPreview(item,contextOf(item)) : collection === 'pins' && !search.value.trim() ? (primaryMappingLabel('pin') || 'Mark current thread') + ' marks the open thread.' : '';
   if (item) {
-    if(collection==='centralSearch')$('preview-note').textContent='Titles, available codes and projects · matching crew appears when you type. Preview only; Enter opens the context. No global message search.';
     search.setAttribute('aria-activedescendant', 'picker-option-' + selected);
     if(reveal)$('picker-option-' + selected).scrollIntoView({ block:'nearest',inline:'nearest' });
   } else search.removeAttribute('aria-activedescendant');
   if(item)$('picker-list').setAttribute('aria-activedescendant','picker-option-'+selected);else $('picker-list').removeAttribute('aria-activedescendant');
   if(!reveal)$('picker-list').scrollTop=scroll;
-  $('picker-preview').scrollTop=previewScroll;
+  $('picker-preview').scrollTop = $('picker-preview').dataset.item === item?.id ? previewScroll : 0;
+  $('picker-preview').dataset.item = item?.id ?? '';
   pickerHints();keyboardMode();
 }
 
@@ -284,13 +348,14 @@ async function showPicker(next) {
   if(next==='captains'&&!capability('hierarchy').supported){say(capability('hierarchy').reason);return;}
   clearKeySequence();
   if (document.querySelector('dialog[open]:not(#picker)')) return;
+  closePickerHelp();
   const request = ++pickerRequest;
   const wasOpen=picker.open, browsing=wasOpen&&document.activeElement===$('picker-list');
   if(!wasOpen)commandContext=effectiveScope();
   if(wasOpen)pickerCollections.set(collection,{query:search.value,id:matches[selected]?.id,index:selected,scroll:$('picker-list').scrollTop});
   else {pickerCollections.clear();markUndos=[];}
   try {
-    $('picker').querySelector('header .muted').textContent=next==='commands'?'Commands · current window · explicit commit only':demoMode?'Mock · simulated activity / session visits · no live API':'Live API · all accessible projects · historical results unavailable';
+    $('picker-source').textContent=demoMode?'Mock · simulated activity / session visits · no live API':'Live API · all accessible projects · historical results unavailable';
     if(!demoMode) {
       $('picker').querySelector('[data-picker="results"]').disabled=true;
       if(next==='results')next='threads';
@@ -310,7 +375,7 @@ async function showPicker(next) {
     renderPicker(false);
     if(saved?.id){const index=matches.findIndex(item=>item.id===saved.id);if(index>=0){selected=index;renderPicker();}}
     if(browsing||next==='pins')browsePicker();else search.focus();
-    $('picker-list').scrollTop=saved?.scroll??0;
+    if (saved) $('picker-list').scrollTop=saved.scroll;
     if (pickerLoading) {
       const readRevision = typeof readState!=='undefined'?readState.model.version:0;
       const data = collection==='centralSearch'&&!demoMode ? await workTree.refresh(true) : await client.activity();
@@ -370,9 +435,10 @@ $('find').onclick = () => {
   findOrigin=null;
   showPicker('centralSearch');
 };
-$('close-picker').onclick = () => picker.close();
+$('close-picker').onclick = () => { if (!cancelPickerQuery()) picker.close(); };
 picker.onclose = () => {
   if (picker.open) return;
+  closePickerHelp();
   ++pickerRequest; pickerLoading = false;
   if (document.activeElement === document.body || picker.contains(document.activeElement)) {
     const target=origin?.isConnected?origin:origin&&originRow?[...$('threads').querySelectorAll('button')].find(row=>row.dataset.id===originRow)??$('navigator'):null;
@@ -385,7 +451,7 @@ new MutationObserver(() => {
   if (picker.open && document.querySelector('dialog[open]:not(#picker)')) { origin = null; picker.close(); }
 }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 $('picker-open').onclick = commitPicker;
-$('picker-browse').onclick=browsePicker;
+$('picker-browse').onclick=() => pickerBrowsing ? editPickerQuery() : browsePicker();
 picker.addEventListener('focusin',pickerHints);
 for (const button of document.querySelectorAll('[data-picker]')) {
   button.onclick = () => showPicker(button.dataset.picker);

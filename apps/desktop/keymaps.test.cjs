@@ -1,6 +1,14 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const K = require('./keymaps.js');
+test('picker help defaults yield to existing query and browse mappings', () => {
+  for (const mac of [true,false]) {
+    const custom = {...K.defaults(mac), mappings:{pickerNext:['<C-/>'],pickerBrowseQuery:['?']}};
+    const bindings = K.compile(custom, mac);
+    assert.equal(bindings.some(binding => ['pickerHelp','pickerBrowseHelp'].includes(binding.id)), false);
+    assert.deepEqual(bindings.find(binding => binding.id === 'pickerBrowseQuery').keys, ['?']);
+  }
+});
 test('defaults, leader expansion, case and platform chords', () => {
   for (const mac of [true, false]) assert.ok(K.compile(K.defaults(mac), mac).length > 25);
   const config = {...K.defaults(false), leader:','};

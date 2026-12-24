@@ -158,19 +158,47 @@
   <dialog id="list-filter" aria-labelledby="list-filter-title"><form id="list-filter-form"><header><h2 id="list-filter-title">Filter navigator</h2><button type="button" id="close-list-filter">Cancel</button></header><label for="list-query">Title or code · current list preferences stay active</label><input id="list-query" type="search" maxlength="200" autocomplete="off"><button type="submit">Apply filter</button><p>Enter applies · Esc keeps the previous filter and selected row.</p></form></dialog>
   <dialog id="chat-search" aria-labelledby="chat-search-title"><form id="chat-search-form"><header><h2 id="chat-search-title">Search loaded conversation</h2><button type="button" id="close-chat-search">Close</button></header><label for="chat-query">TEXT · loaded messages only</label><input id="chat-query" type="search" autocomplete="off"><button type="submit">Find next</button><p id="chat-search-status" role="status"></p></form></dialog>
   <dialog id="picker" aria-labelledby="picker-title">
-    <header><div><h2 id="picker-title">Jump to a thread</h2><span class="muted">Demo prototype · all projects · sample activity / session visits</span></div><button id="close-picker">Esc · Close</button></header>
-    <nav id="picker-tabs" aria-label="Picker collection">
-      <button data-picker="centralSearch">Search</button>
-      <button data-picker="threads">Recent</button><button data-picker="captains">Captains</button><button data-picker="views">View stack</button><button data-picker="pins">Marks</button>
-      <button data-picker="running">Running</button><button data-picker="needs">Needs me</button><button data-picker="results">Recent results</button>
-    </nav>
-    <label for="picker-search">FUZZY SEARCH</label>
-    <input id="picker-search" type="search" autocomplete="off" placeholder="Search titles, codes, or updates…" role="combobox" aria-controls="picker-list" aria-expanded="true" aria-autocomplete="list">
     <div class="picker-columns">
-      <div><div id="picker-count" role="status"></div><button id="picker-browse" type="button">Browse results</button><div id="picker-list" role="listbox" aria-label="Search results" tabindex="0"></div></div>
-      <div id="picker-preview" tabindex="0" aria-label="Selected result preview"><div id="preview-meta" class="eyebrow"></div><h3 id="preview-title"></h3><p id="preview-text"></p><div id="mark-actions" hidden><button type="button" data-mark="up">Move up</button> <button type="button" data-mark="down">Move down</button> <button type="button" data-mark="cut">Remove</button></div><p id="preview-note" class="muted"></p></div>
+      <div class="picker-frame" id="picker-results">
+        <span class="picker-caption">Results</span>
+        <div id="picker-list" role="listbox" aria-label="Search results" tabindex="0"></div>
+      </div>
+      <div class="picker-frame" id="picker-prompt">
+        <label class="picker-caption" id="picker-title" for="picker-search">Jump to a thread</label>
+        <span aria-hidden="true">&gt;</span>
+        <input id="picker-search" type="search" autofocus autocomplete="off" spellcheck="false" role="combobox" aria-controls="picker-list" aria-expanded="true" aria-autocomplete="list" aria-describedby="picker-keys">
+        <span id="picker-count" role="status"></span>
+      </div>
+      <div class="picker-frame" id="picker-detail">
+        <span class="picker-caption">Preview</span>
+        <div id="picker-preview" tabindex="0" role="region" aria-label="Selected result preview">
+          <h3 id="preview-title"></h3><div id="preview-meta" class="muted"></div><p id="preview-text"></p>
+          <div id="mark-actions" hidden><button type="button" data-mark="up">Move up</button> <button type="button" data-mark="down">Move down</button> <button type="button" data-mark="cut">Remove</button></div>
+        </div>
+      </div>
+      <div id="picker-keys">
+        <button id="picker-browse"></button>
+        <button id="picker-open"></button>
+        <button id="close-picker">Esc close</button>
+        <button id="picker-help-toggle" aria-controls="picker-help" aria-expanded="false"></button>
+      </div>
     </div>
-    <div class="picker-footer"><span id="picker-keys"></span><button id="picker-open">Open thread</button></div>
+    <div id="picker-help" hidden>
+      <div>
+        <button id="picker-return">Esc back</button>
+        <h2>Switch picker · j/k</h2>
+        <nav id="picker-tabs" aria-label="Picker collection">
+          <button data-picker="centralSearch">Search</button>
+          <button data-picker="threads">Recent</button><button data-picker="captains">Captains</button><button data-picker="views">View stack</button><button data-picker="pins">Marks</button>
+          <button data-picker="running">Running</button><button data-picker="needs">Needs me</button><button data-picker="results">Recent results</button>
+        </nav>
+        <p id="picker-source" class="muted"></p>
+      </div>
+      <div>
+        <h2>Keys</h2>
+        <dl id="picker-mappings" tabindex="0" aria-label="Picker keys"></dl>
+      </div>
+    </div>
   </dialog>
   <dialog id="connection" aria-labelledby="connection-title">
     <form id="key-form"><header><h2 id="connection-title">Connect to Capy</h2><button type="button" id="close-connect">Close</button></header>
