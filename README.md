@@ -2,7 +2,7 @@
 
 # Jetstream
 
-**[Capy](https://capy.ai), with nvim keys.**
+**nvim agent orchestration experience**
 
 Read, reply, and jump between threads without leaving the keyboard.
 
@@ -49,6 +49,15 @@ Motions, text objects, registers, macros, and dot repeat.
 Press `Space` and Jetstream shows what comes next. You can [remap every key](apps/desktop/CONFIG.md).
 
 <img src="docs/images/keys.gif" alt="A popup listing the keys available after Space, then after Space t" width="100%">
+
+## Supported agents
+
+| Agent | Status |
+| --- | --- |
+| [Capy](https://capy.ai) | Works today |
+| Claude Code | Planned |
+| Codex | Planned |
+| OpenCode | Planned |
 
 ## Try it
 
