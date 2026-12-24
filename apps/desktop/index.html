@@ -113,7 +113,7 @@
       <div class="create-actions"><button id="create-submit" type="button"></button><button id="create-submit-back" type="button"></button></div>
     </section>
   </main>
-  <footer id="statusline" aria-label="Editor status"><span id="mode">NORMAL</span><span id="pane">navigator</span><span id="status-context"></span><span id="status-position"></span><span id="status-sequence" aria-live="polite"></span><span id="status-connection"></span><span class="keys" id="active-keys"></span></footer>
+  <footer id="statusline" aria-label="Editor status"><span id="mode">NORMAL</span><span id="pane">navigator</span><span id="status-context"></span><button id="status-model" type="button" hidden></button><span id="status-position"></span><span id="status-sequence" aria-live="polite"></span><span id="status-device" hidden></span><span id="status-connection"></span><span class="keys" id="active-keys"></span></footer>
   <div id="workspace-message" aria-label="Workspace messages"><span id="notice" role="status" aria-live="polite"></span><button id="keymaps-button">Keymaps</button></div>
   <dialog id="app-settings" aria-labelledby="app-settings-title">
     <header><h2 id="app-settings-title">Settings</h2><button id="close-settings">Close</button></header>
@@ -180,6 +180,7 @@
   <dialog id="conversation-settings" aria-labelledby="conversation-settings-title">
     <form id="conversation-settings-form">
       <header><h2 id="conversation-settings-title">Model for next message</h2><button id="model-close" type="button">Cancel</button></header>
+      <section id="usage-now" aria-label="Usage now"></section>
       <p>Applies when your next queued message is picked up. Saving sends nothing and leaves running work unchanged. This choice stays in this session until sent.</p>
       <p>Current reasoning and modes aren't reported by the API. Unspecified options are left to the server.</p>
       <p>Retrying an unconfirmed message keeps its original model and message ID.</p>

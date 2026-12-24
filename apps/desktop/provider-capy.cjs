@@ -9,7 +9,8 @@ const capabilities = demo => ({
   models:demo ? unavailable('Use Connect live to load models. Demo choices stay offline.') : supported,
   create:supported, createModel:supported, createCaptain:supported, createMachineSize:supported, captainCreation:supported,
   activityHistory:demo ? supported : unavailable('Historical activity is not available through this adapter.'),
-  runtime:unavailable('The Capy public API does not expose the execution host or machine moves.'),
+  runtime:unavailable('The Capy public API names a dock only. It does not say whether other threads run in the cloud or on a paired device.'),
+  capacity:demo ? unavailable('Connect live to read credits.') : supported,
   modelState:{supported:true,semantics:'last-reported'},
   modelSelection:{supported:!demo,semantics:'next-message',reason:demo?'Connect live to choose a next-message model.':undefined},
   hierarchyKind:'captain-crew', delivery:demo?'local':'queue'
@@ -59,7 +60,11 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       if(!identifier(id))throw Error('Invalid conversation ID.');
       const item=mock?{id}:await client().thread(id);
       if(item.id!==id)throw Error('Conversation changed.');
-      return {id,lastModelId:typeof item.lastModelId==='string'?item.lastModelId:null};
+      return {id,lastModelId:typeof item.lastModelId==='string'?item.lastModelId:null,...(typeof item.dock==='string'&&item.dock?{dock:item.dock}:{})};
+    },
+    capacity:async () => {
+      const current=client(), [balance,docks]=await Promise.allSettled([current.balance(),current.docks()]);
+      return {credits:balance.status==='fulfilled'?Shape.credits(balance.value):null,creditsError:balance.reason?.code??null,docks:docks.status==='fulfilled'&&Array.isArray(docks.value.docks)?docks.value.docks.map(Shape.dock):[]};
     },
     readState:async id => {
       if(!identifier(id))throw Error('Invalid conversation ID.');

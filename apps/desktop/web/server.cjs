@@ -84,6 +84,8 @@ const operations = {
   changelog: () => changelog.read(),
   dev: () => { throw Error('Dev reload is a desktop feature. The web client reloads from the server.'); },
   conversationMetadata: id => { if (!opaque(id)) throw Error('Invalid conversation ID.'); return provider.call('metadata', id); },
+  capacity: () => provider.call('capacity'),
+  providerLimits: service => require('../provider-limits.cjs').limits(service),
   referenceContext: (kind, id) => provider.call('context', kind, id),
   threadReadState: async id => {
     if (!opaque(id)) throw Error('Invalid conversation ID.');

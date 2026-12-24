@@ -8,7 +8,7 @@ methods.push('layoutState','saveLayout');
 methods.push('threadReceipt','threadReadState');
 methods.push('threadAction');
 methods.push('dev');
-methods.push('conversationMetadata');
+methods.push('conversationMetadata','capacity','providerLimits');
 methods.push('userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity');
 methods.push('providerInfo');
 methods.push('changelog');
@@ -21,7 +21,7 @@ const invoke = name => async (...args) => {
   if(name==='providerInfo'&&!providerContext)providerContext=result.value;
   return result.value;
 };
-const providerMethods = {info:'providerInfo',workspace:'workspace',workspaceSettings:'workspaceConfig',saveWorkspaceSettings:'saveWorkspaceConfig',projects:'projects',conversations:'threads',content:'messages',send:'send',models:'models',creationOptions:'creationOptions',createConversation:'createThread',createCaptain:'createCaptain',metadata:'conversationMetadata',readState:'threadReadState',markRead:'threadReceipt',manage:'threadAction',reference:'referenceContext',activity:'activity',stream:'stream',ack:'streamAck',cancelContent:'cancelMessages'};
+const providerMethods = {info:'providerInfo',workspace:'workspace',workspaceSettings:'workspaceConfig',saveWorkspaceSettings:'saveWorkspaceConfig',projects:'projects',conversations:'threads',content:'messages',send:'send',models:'models',creationOptions:'creationOptions',createConversation:'createThread',createCaptain:'createCaptain',metadata:'conversationMetadata',capacity:'capacity',readState:'threadReadState',markRead:'threadReceipt',manage:'threadAction',reference:'referenceContext',activity:'activity',stream:'stream',ack:'streamAck',cancelContent:'cancelMessages'};
 const onStream = callback => {
   if (typeof callback !== 'function') throw Error('Invalid stream listener.');
   const listener = (_event, batch) => callback(batch);

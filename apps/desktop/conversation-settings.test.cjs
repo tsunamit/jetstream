@@ -30,3 +30,37 @@ test('model rejection has actionable feedback without echoing private server tex
   const client=api('fixture',async()=>Response.json({_tag:'ModelSelection.Rejected',message:'private diagnostic'},{status:400}));
   await assert.rejects(client.send('t1','hello','same-key',{modelId:'m1'}),{message:'Selected model was rejected. Reload models and choose again. Your draft and next-message choice are preserved.'});
 });
+test('strength is claimed only for the message that carried the choice',()=>{
+  const {current,describe}=require('./conversation-settings.js');
+  const choice={modelId:'x/m1',reasoningMode:'high',modes:{fast:true}},sent=new Map([['mine',choice]]);
+  const mine={source:'user',clientKey:'mine'},other={source:'user'},reply={source:'assistant',model:'x/m1'};
+  const show=options=>describe(current({sent,...options}),[{id:'x/m1',name:'Model One'}]);
+  const text=options=>{const {name,strength}=show(options);return [name,strength].filter(Boolean).join(' · ');};
+  assert.equal(text({items:[mine],lastModelId:'x/old'}),'Model One · high · fast');
+  assert.equal(text({items:[mine,reply]}),'Model One · high · fast');
+  assert.equal(text({items:[mine,reply,other,reply]}),'Model One · strength ?');
+  assert.equal(text({items:[mine,{source:'assistant',model:'x/m2'}]}),'m2 · strength ?');
+  assert.equal(text({items:[other,reply],created:{modelId:'x/m1'}}),'Model One · default');
+  assert.equal(text({items:[other,reply,other],created:choice}),'model ?');
+  assert.equal(text({}),'model ?');
+});
+test('credits show only for models billed to credits, and unknown limits stay unknown',()=>{
+  const {capacity,host}=require('./conversation-settings.js');
+  const capy={billing:'Capy API',route:'capy'},credit=credits=>capacity(capy,{credits}).limits[0];
+  const healthy=credit({remaining:62.4,granted:100});
+  assert.deepEqual([healthy.value,healthy.exact,healthy.left,healthy.low],['$62','$62.40 of $100 left',62.4,false]);
+  assert.equal(credit({remaining:5,granted:100}).low,true);
+  const over=credit({remaining:-3.1,granted:100});
+  assert.deepEqual([over.value,over.exact,over.left,over.low],['$3.10','$3.10 over',0,true]);
+  assert.equal(credit({remaining:20,granted:null}).left,null);
+  assert.equal(capacity(capy,{credits:{remaining:null,unlimited:true}}).text,'unlimited');
+  assert.match(capacity(capy,{credits:null,creditsError:'forbidden'}).note,/whole-organization/);
+  const grok=capacity({id:'xai/grok',billing:'SuperGrok',route:'member_seat'},{credits:{remaining:62,granted:100}});
+  assert.deepEqual([grok.text,grok.limits],['usage ?',[]]);
+  assert.equal(host({dock:'d1'},[{id:'d1',name:'studio',online:false}]).text,'dock studio · offline');
+  assert.equal(host({device:{name:'Mac'}}).text,'device ?');
+});
+test('an exhausted limit says when it resets without echoing private server text',async()=>{
+  const client=api('fixture',async()=>Response.json({_tag:'ModelSelection.Rejected',message:'private diagnostic',health:{state:'usage_exhausted',resetsAt:'2027-01-01T00:00:00Z'}},{status:400}));
+  await assert.rejects(client.send('t1','hello','same-key',{modelId:'m1'}),error=>/^Usage limit reached for this model\. Resets /.test(error.message)&&!/private/.test(error.message));
+});
