@@ -107,7 +107,7 @@ button { background: transparent; }
 #threads button[aria-current="true"] .thread-name::before { content: "● "; color: var(--hl-select); }
 #conversation { grid-template-rows: auto minmax(40px,1fr) auto; }
 #tree-winbar { margin: 0 -12px 14px; position: sticky; top: 0; z-index: 3; }
-#conversation .thread-head { padding: 4px var(--content-gutter,14px); max-height: none; overflow: visible; flex-wrap: nowrap; }
+#conversation .thread-head { display: flex; padding: 4px var(--content-gutter,14px); max-height: none; overflow: visible; flex-wrap: nowrap; }
 #conversation .thread-head>div { display: flex; align-items: center; gap: 10px; min-width: 0; }
 #conversation .thread-head>div:first-child { flex: 1; }
 #conversation .thread-head>div:last-child { flex: 0 0 auto; }
@@ -161,9 +161,6 @@ article header { margin-bottom: 0; color: var(--hl-comment); }
   .top { flex-wrap: wrap; gap: 4px 8px; padding: 3px 8px; }
   .brand { display: none; }
   #workspace-actions { margin-left: auto; }
-  #conversation .thread-head { display: flex; }
-  #conversation .thread-head>div:first-child { display: flex; flex-wrap: wrap; gap: 0 7px; }
-  #conversation .thread-head>div:last-child { display: block; }
   #conversation-runtime { grid-area: auto; }
   #status-position { display: none; }
   #statusline>span { padding: 2px 7px; }
@@ -174,8 +171,5 @@ article header { margin-bottom: 0; color: var(--hl-comment); }
   body[data-layout] #sidebar-resize { display: none; }
   body[data-layout] #navigator { position: absolute; inset: 0 auto 0 0; width: min(300px,85vw); z-index: 15; transform: translateX(-105%); border-right: 1px solid var(--hl-border); }
   body[data-layout] #navigator:focus-within { transform: none; }
-  #conversation .thread-head { position: relative; display: block; }
-  #conversation .thread-head>div:first-child { display: block; padding-right: 30px; }
-  #conversation .thread-head>div:last-child { position: absolute; right: 4px; top: 4px; }
   #chat-actions>div { position: fixed; top: 100px; right: 8px; max-height: calc(100vh - 130px); width: calc(100vw - 16px); }
 }
