@@ -1,0 +1,100 @@
+'use strict';
+if (process.argv[2] === '--host') {
+  const encoder = new TextEncoder(), streams = new Map();
+  process.on('message', ({id, event, data, cursor}) => {
+    streams.get(id)?.enqueue(encoder.encode((cursor ? 'id: ' + cursor + '\n' : '') + 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'));
+  });
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input), id = url.pathname.split('/').at(-2);
+    if (url.origin !== 'https://api.capy.ai') throw Error('Wrong origin');
+    if (url.pathname.endsWith('/stream')) {
+      const body = new ReadableStream({start(controller) {
+        streams.set(id, controller);
+        init.signal.addEventListener('abort', () => { if (streams.get(id) === controller) streams.delete(id); try { controller.close(); } catch {} }, {once:true});
+      }});
+      process.send({stream:id});
+      return new Response(body, {headers:{'Content-Type':'text/event-stream'}});
+    }
+    if (url.pathname.endsWith('/projects')) return Response.json({items:[{id:'p', name:'Fixture'}]});
+    if (url.pathname.endsWith('/threads')) return Response.json({items:['a', 'b'].map(name => ({id:name, projectId:'p', title:'Conversation ' + name, status:'working'})), cursor:null});
+    if (url.pathname.endsWith('/messages')) return Response.json({items:[{id:'history-' + id, source:'user', text:'Please run the tests and fix what fails.', createdAt:'2026-12-24T09:00:00Z'}], cursor:null, beforeCursor:null});
+    if (url.pathname.endsWith('/captains') || url.pathname.endsWith('/models')) return Response.json({items:[], cursor:null});
+    return Response.json({id:url.pathname.split('/').at(-1), hasUnreads:false});
+  };
+  process.argv.splice(2, 1);
+  require('./server.cjs');
+} else (async () => {
+  const assert = require('node:assert/strict');
+  const {fork} = require('node:child_process');
+  const fs = require('node:fs');
+  const http = require('node:http');
+  const os = require('node:os');
+  const path = require('node:path');
+  const {chromium} = require('playwright-core');
+  const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(file => fs.existsSync(file));
+  assert(executablePath, 'Set CHROMIUM_PATH to a Chromium binary.');
+  const shots = process.argv[2], data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-phase-'));
+  const port = 4800 + Math.floor(Math.random() * 400);
+  const host = fork(__filename, ['--host', '--port=' + port, '--data=' + data], {env:{...process.env, CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
+  let opened = 0; host.on('message', message => { if (message.stream === 'a') opened++; });
+  const eventSockets = new Set(); let refuseEvents = false;
+  const proxy = http.createServer((request, response) => {
+    const events = request.url === '/desk/events';
+    if (events && refuseEvents) { response.writeHead(502); return response.end(); }
+    if (events) { eventSockets.add(request.socket); request.socket.on('close', () => eventSockets.delete(request.socket)); }
+    const upstream = http.request({port, path:request.url, method:request.method, headers:request.headers}, result => { response.writeHead(result.statusCode, result.headers); result.pipe(response); });
+    upstream.on('error', () => response.destroy()); response.on('close', () => upstream.destroy());
+    request.pipe(upstream);
+  });
+  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + proxy.address().port + '/';
+  const browser = await chromium.launch({executablePath, args:['--no-sandbox']});
+  try {
+    for (let i = 0; i < 100; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} await new Promise(resolve => setTimeout(resolve, 100)); }
+    const page = await browser.newPage({viewport:{width:1180, height:820}}), errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.clock.install();
+    await page.goto(base);
+    await page.waitForFunction(() => typeof workTree !== 'undefined' && workTree.state.data.threads.length === 2 && keyReady);
+    await page.evaluate(() => openThread(workTree.state.data.threads.find(item => item.id === 'a'), {focus:'conversation'}));
+    const push = (event, data, cursor) => host.send({id:'a', event, data, cursor});
+    const strip = () => page.locator('#agent-phase').evaluate(node => ({tone:node.dataset.tone, text:['label', 'elapsed', 'detail', 'note'].map(part => document.getElementById('agent-phase-' + part).textContent).filter(Boolean).join(' ')}));
+    const until = async pattern => { for (let i = 0; i < 100; i++) { await page.clock.runFor(100); if (pattern.test((await strip()).text)) return strip(); await new Promise(resolve => setTimeout(resolve, 20)); } throw Error('Expected ' + pattern + ', saw ' + JSON.stringify(await strip())); };
+    const shot = async name => { if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, name + '.png')}); } };
+    await page.waitForFunction(() => liveStream.state === 'streaming');
+    push('status', {threadId:'a', status:'working'}); await until(/^Working/);
+    await page.clock.runFor(3000);
+    push('turn', {phase:'start'}); await until(/^Thinking/);
+    for (let i = 0; i < 5; i++) { await page.clock.runFor(14000); push('heartbeat', {}); await until(/signal 0s/); }
+    assert.match((await until(/^Thinking 1m 1\ds Live · last signal/)).tone, /active/); await shot('thinking');
+    await page.clock.runFor(30000);
+    assert.equal((await until(/^No signal/)).tone, 'stale');
+    assert.match((await strip()).text, /Last seen: thinking for 1m 1\ds No update for [2-4]\ds/); await shot('no-signal');
+    push('tool_call', {callId:'tool', name:'bash', text:'Running the test suite'}); await until(/^Running tool \d+s Running the test suite/); await shot('tool');
+    push('assistant', {callId:'reply', text:'Tests pass.'}); await until(/^Writing reply/);
+
+    const before = opened;
+    for (const socket of eventSockets) socket.destroy();
+    refuseEvents = true;
+    await page.waitForFunction(() => liveStream.state === 'reconnecting');
+    assert.equal((await strip()).tone, 'stale'); await shot('reconnecting');
+    push('assistant', {callId:'reply', text:' Lost batch.'});
+    await new Promise(resolve => setTimeout(resolve, 2500));
+    refuseEvents = false;
+    for (let i = 0; i < 100 && opened === before; i++) { await page.clock.runFor(500); await new Promise(resolve => setTimeout(resolve, 50)); }
+    assert.ok(opened > before, 'a dropped browser connection restarts the live stream');
+    await page.waitForFunction(() => liveStream.state === 'streaming');
+    push('status', {threadId:'a', status:'working'}); push('turn', {phase:'start'}); await until(/^Thinking/);
+    push('assistant', {callId:'reply', text:'Tests pass again.'}); await until(/^Writing reply/);
+    await page.locator('[data-preview="reply"]', {hasText:'Tests pass again.'}).waitFor();
+    push('run', {phase:'end'}); push('status', {threadId:'a', status:'idle'}); assert.equal((await until(/^Idle/)).tone, 'rest');
+    await page.setViewportSize({width:390, height:800});
+    push('turn', {phase:'start'}); push('tool_call', {callId:'long', name:'bash', text:'Running a very long command summary '.repeat(5)}); await until(/^Running tool/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); await shot('narrow');
+    assert.deepEqual(errors, []);
+    console.log('PASS: thinking timer, heartbeat liveness, stale signal, tool, writing, browser reconnect, idle and narrow layout');
+  } finally {
+    await browser.close(); proxy.closeAllConnections(); proxy.close(); host.kill();
+    fs.rmSync(data, {recursive:true, force:true});
+  }
+})().catch(error => { console.error(error); process.exit(1); });

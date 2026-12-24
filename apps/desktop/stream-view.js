@@ -1,11 +1,14 @@
 const liveStream = {
-  token:null, id:null, state:'mock', record:new StreamRecord(), timer:null, rendering:false, dirty:false, revision:0, statusTimer:null, observed:new Map(),
+  token:null, id:null, state:'mock', record:new StreamRecord(), timer:null, rendering:false, dirty:false, revision:0, statusTimer:null, observed:new Map(), phases:new Map(), phase:null,
   select(item) {
     this.presentationRestore = null;
     this.token = crypto.randomUUID(); this.id = item?.id; this.record = messageCache.get(item?.id)?.streamRecord ?? new StreamRecord(); this.record.live.clear();this.record.turn.clear();this.state = demoMode ? 'mock' : 'connecting';
     this.revision++; clearTimeout(this.timer); clearTimeout(this.statusTimer); this.dirty = false;this.needsCommit=true;
     this.timer=null;this.statusTimer=null;this.subagents=new Map();$('crew-health').textContent='';
     $('new-output').hidden = true;
+    this.phase = item ? this.phases.get(item.id) ?? new AgentPhase() : null;
+    if (item) {this.phases.delete(item.id);this.phases.set(item.id,this.phase);if(this.phases.size>30)this.phases.delete(this.phases.keys().next().value);}
+    this.paintPhase();
     window.ConversationBuffer?.status();
     if (!item || document.hidden) {client.stream(null).catch(()=>{});return;}
     if(this.record.historyLimited){this.state='limited';client.stream(null).catch(()=>{});this.health();return;}
@@ -15,7 +18,24 @@ const liveStream = {
     this.health();this.schedule();
   },
   suppressesPolling() {return ['access','unavailable'].includes(this.state)||this.record.partial.size===0&&!this.record.unplaced(messageState.items)&&this.state==='streaming';},
+  paintPhase() {
+    const strip=$('agent-phase'),view=this.phase?.view(this.state);
+    strip.hidden=!view;
+    if(!view)return;
+    const set=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
+    if(strip.dataset.tone!==view.tone) {
+      const indicator=strip.querySelector('.work-indicator');
+      if(strip.dataset.tone==='active')CubeIndicator.unmount(indicator);
+      if(view.tone==='active')CubeIndicator.mount(indicator);
+      else indicator.textContent=view.tone==='stale'?'◇':'·';
+      strip.dataset.tone=view.tone;
+    }
+    for(const part of ['label','elapsed','detail','note'])set($('agent-phase-'+part),view[part]);
+    $('agent-phase-detail').title=view.detail;
+    $('agent-phase-elapsed').title=view.elapsed.endsWith('+')?'Already in progress when this view connected':'';
+  },
   health() {
+    this.paintPhase();
     const labels = {streaming:'Live stream',connecting:'Connecting stream',reconnecting:'Reconnecting · polling fallback',polling:'Rate limited / unavailable · polling fallback',limited:'Stream resource limit · paginated history / polling fallback',offline:'Offline · polling fallback',complete:'Stream ended',access:'Access lost · reconnect account to recover',unavailable:'Stream unavailable · Refresh history',mock:'Mock · no API'};
     $('stream-health').textContent = (labels[this.state] || this.state) + (this.record.overflow ? ' · preview limited; awaiting committed reply' : '')+(this.record.partial.size?' · incomplete commit; fetching full history record':this.record.unplaced(messageState.items)?' · replay awaiting history boundary':'');
     const row=[...$('threads').querySelectorAll('button')].find(b=>b.dataset.id===this.id);
@@ -124,6 +144,7 @@ client.onStream(batch=>{
   let changed=false;
   for (const frame of batch.events) {
     workActivity.observed(batch.id,frame);
+    liveStream.phase?.accept(frame);
     if(frame.event==='transcript')liveStream.needsCommit=true;
     if(frame.event==='transcript' && typeof readState!=='undefined')readState.committed(batch.id,frame);
     if (frame.event==='connection') {
@@ -134,6 +155,7 @@ client.onStream(batch=>{
     changed=liveStream.record.accept(frame)||changed;
     liveStream.observe(frame);
   }
+  liveStream.paintPhase();
   if(changed) {
     messageState.streamRecord=liveStream.record;
     messageCache.set(batch.id,messageState);
@@ -155,5 +177,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('offline',()=>{client.stream(null).catch(()=>{});liveStream.state='offline';liveStream.health();});
 window.addEventListener('online',()=>{if(!document.hidden)liveStream.select(thread);});
+window.addEventListener('desk-events-lost',()=>{if(!liveStream.id||document.hidden||liveStream.state==='mock')return;liveStream.state='reconnecting';liveStream.health();});
+window.addEventListener('desk-events-open',()=>{if(liveStream.id&&!document.hidden&&navigator.onLine)liveStream.select(thread);});
+setInterval(()=>{if(!document.hidden)liveStream.paintPhase();},1000);
 window.addEventListener('beforeunload',()=>{liveStream.token=null;client.stream(null).catch(()=>{});});
 if (thread) liveStream.select(thread);

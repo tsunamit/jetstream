@@ -58,18 +58,25 @@
     return () => listeners[kind].delete(callback);
   };
   let loadedVersion = null;
-  const events = new EventSource('desk/events');
   const dispatch = (kind, value) => { for (const callback of listeners[kind]) { try { callback(value); } catch (error) { console.error(error); } } };
-  events.addEventListener('stream', event => dispatch('stream', JSON.parse(event.data)));
-  events.addEventListener('config', event => { dispatch('config', withPlatform(JSON.parse(event.data))); queueMicrotask(sendHint); });
-  events.addEventListener('version', event => {
-    const {version} = JSON.parse(event.data);
-    if (loadedVersion === null) loadedVersion = version;
-    else if (version !== loadedVersion) update({type:'renderer', version});
-  });
-  events.addEventListener('update', event => update(JSON.parse(event.data)));
-  events.onerror = () => web.state('reconnecting');
-  events.onopen = () => web.state('');
+  function connectEvents() {
+    const events = new EventSource('desk/events');
+    events.addEventListener('stream', event => dispatch('stream', JSON.parse(event.data)));
+    events.addEventListener('config', event => { dispatch('config', withPlatform(JSON.parse(event.data))); queueMicrotask(sendHint); });
+    events.addEventListener('version', event => {
+      const {version} = JSON.parse(event.data);
+      if (loadedVersion === null) loadedVersion = version;
+      else if (version !== loadedVersion) update({type:'renderer', version});
+    });
+    events.addEventListener('update', event => update(JSON.parse(event.data)));
+    events.onerror = () => {
+      web.state('reconnecting');
+      dispatchEvent(new Event('desk-events-lost'));
+      if (events.readyState === EventSource.CLOSED) setTimeout(connectEvents, 3000);
+    };
+    events.onopen = () => { web.state(''); dispatchEvent(new Event('desk-events-open')); };
+  }
+  connectEvents();
 
   function currentDrafts() {
     try {
