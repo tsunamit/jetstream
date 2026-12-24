@@ -15,6 +15,12 @@ async function pages(load) {
   }
   throw Error('Workspace exceeds 200 pages per collection. Refresh stopped; no partial data substituted.');
 }
+async function pinned(client, checked = load => load()) {
+  const folders = (await checked(() => client.folders())).items.filter(folder => folder.kind === 'pinned');
+  const ids = [];
+  for (const folder of folders) ids.push(...(await pages(cursor => checked(() => client.folderThreads(folder.id, cursor)))).map(item => item.id));
+  return [...new Set(ids)];
+}
 async function workspace(client) {
   const deadline=Date.now()+30000;
   const checked=load=>{if(Date.now()>deadline)throw Error('Workspace refresh exceeded 30s. Last-known complete snapshot retained; retry manually.');return load();};
@@ -23,7 +29,8 @@ async function workspace(client) {
   const threads = new Map();
   for (const project of projects) for (const item of await pages(cursor=>checked(()=>client.threads(project.id,cursor)))) threads.set(item.id,{...item,parentId:item.captain?.jamId});
   for (const item of captains) threads.delete(item.id);
-  return {projects,captains,threads:[...threads.values()],activity:[]};
+  const pins = client.folders ? await pinned(client,checked).catch(() => null) : null;
+  return {projects,captains,threads:[...threads.values()],activity:[],pinned:pins};
 }
 function modelSelection(input, models) {
   const model = models.find(m=>m.id===input.modelId);
@@ -58,4 +65,4 @@ function selection(input, projects, models, captains=[]) {
   if (input.model) body.model=modelSelection(input.model,models);
   return body;
 }
-module.exports={scope,pages,workspace,selection,captainSelection,sizes};
+module.exports={scope,pages,pinned,workspace,selection,captainSelection,sizes};

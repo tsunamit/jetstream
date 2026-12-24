@@ -119,9 +119,10 @@ const operations = {
     if (!input || Object.keys(input).some(k => !['id','token'].includes(k))) throw Error('Invalid stream request.');
     provider.stream(input);
   },
+  threadAction: input => provider.call('manage',input),
   workspaceConfig: async () => {
     try {
-      if ((await fs.stat(treePath())).size>64000) throw Error('Configuration is too large.');
+      if ((await fs.stat(treePath())).size>WorkTree.maxBytes) throw Error('Configuration is too large.');
       return {config:WorkTree.config(JSON.parse(await fs.readFile(treePath(),'utf8')))};
     } catch(error) {return {config:WorkTree.defaults(),error:error.code==='ENOENT'?'':'Saved work-tree settings were not changed: '+error.message};}
   },
@@ -285,7 +286,7 @@ app.whenReady().then(async () => {
           if(context.scope!==provider.scope || context.generation!==provider.generation)throw new ProviderError('stale','Provider or account changed. Reload this view.');
         }
         if (connection.busy && !['status','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'].includes(name)) throw Error('Connection change in progress.');
-        const write = ['send','createThread','createCaptain','threadReceipt'].includes(name) || name === 'media' && args[2] === 'save';
+        const write = ['send','createThread','createCaptain','threadReceipt','threadAction'].includes(name) || name === 'media' && args[2] === 'save';
         if (write) connection.activeWrites++;
         try {
           const value=await handler(...args);

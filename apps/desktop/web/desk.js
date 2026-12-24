@@ -43,7 +43,7 @@
     if (name === 'providerInfo' && !providerContext) providerContext = result.value;
     return withPlatform(result.value);
   };
-  const providerMethods = {info:'providerInfo', workspace:'workspace', workspaceSettings:'workspaceConfig', saveWorkspaceSettings:'saveWorkspaceConfig', projects:'projects', conversations:'threads', content:'messages', send:'send', models:'models', creationOptions:'creationOptions', createConversation:'createThread', createCaptain:'createCaptain', metadata:'conversationMetadata', readState:'threadReadState', markRead:'threadReceipt', reference:'referenceContext', activity:'activity', stream:'stream', ack:'streamAck', cancelContent:'cancelMessages'};
+  const providerMethods = {info:'providerInfo', workspace:'workspace', workspaceSettings:'workspaceConfig', saveWorkspaceSettings:'saveWorkspaceConfig', projects:'projects', conversations:'threads', content:'messages', send:'send', models:'models', creationOptions:'creationOptions', createConversation:'createThread', createCaptain:'createCaptain', metadata:'conversationMetadata', readState:'threadReadState', markRead:'threadReceipt', manage:'threadAction', reference:'referenceContext', activity:'activity', stream:'stream', ack:'streamAck', cancelContent:'cancelMessages'};
   const providerInvoke = operation => async (...args) => {
     try {
       if (operation === 'providerInfo') return {value:await invoke(operation)()};
@@ -187,7 +187,7 @@
     const link = document.createElement('a'); link.href = result.download; link.download = result.name; document.body.append(link); link.click(); link.remove();
     return {saved:true};
   };
-  const methods = ['workspaceConfig','saveWorkspaceConfig','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','dev','conversationMetadata','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','providerInfo','creationOptions','createCaptain'];
+  const methods = ['workspaceConfig','saveWorkspaceConfig','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','dev','conversationMetadata','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','providerInfo','creationOptions','createCaptain'];
   const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, media,
     provider:{...Object.fromEntries(Object.entries(providerMethods).map(([name, operation]) => [name, providerInvoke(operation)])), onStream:listen('stream')},
     onStream:listen('stream'), onConfig:listen('config'), onZoom:listen('zoom'), onDev:listen('dev'), web};
