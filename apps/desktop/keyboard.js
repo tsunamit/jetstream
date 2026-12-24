@@ -12,6 +12,7 @@ const keyHandlers = {
   chatReference:openCurrentReference,
   resetLayout:()=>layoutView.reset(),
   toggleSidebar:()=>toggleSidebar(),
+  reloadThread:()=>reloadThread(),
   toggleToolActivity:()=>toggleToolActivity(),
   markRead:()=>readState.explicit('read'),markUnread:()=>readState.explicit('unread'),
   newThread:()=>newThread.open('thread'),newCaptain:()=>newThread.open('captain'),
@@ -132,6 +133,7 @@ function renderKeyHints() {
   $('new-thread-top-button').title = 'New thread' + keyHint('newThread');
   $('new-captain-top-button').title = 'New Captain' + keyHint('newCaptain');
   newThread.hints();
+  $('refresh').title = 'Reload this thread from Capy and reconnect live updates' + keyHint('reloadThread');
   $('chat-select').title = 'Select text' + keyHint('chatVisual');
   $('chat-copy').title = 'Copy selection' + keyHint('chatYank');
   $('active-keys').textContent = ['switchPane','reply','help'].map(id => (mappingLabel(id) || 'unmapped') + ' ' + Keymaps.actions[id][0].toLowerCase()).join(' · ');

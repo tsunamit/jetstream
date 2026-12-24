@@ -41,12 +41,17 @@ let navigationRequest = 0;
 let navigationTouched = false;
 let pendingViewRestore = null;
 for (const event of ['keydown','pointerdown','wheel','input']) document.addEventListener(event, () => { navigationTouched = true; }, {capture:true,passive:true});
-let messageTimer, messageRetries = 0, autoPages = 0;
+let messageTimer, messageDue = 0, messageRetries = 0, autoPages = 0;
+function messagesDueWithin(delay) { return Boolean(messageTimer) && messageDue - Date.now() <= delay; }
 function scheduleMessages(delay = 100) {
   clearTimeout(messageTimer);messageTimer=null;
   if (!thread || document.hidden || changingConnection) return;
-  if (typeof liveStream !== 'undefined' && liveStream.suppressesPolling() && !messageState.next && messageState.started && messageState.caughtUp) return;
+  if (typeof liveStream !== 'undefined' && liveStream.suppressesPolling() && !messageState.next && messageState.started && messageState.caughtUp) {
+    if (liveStream.state !== 'streaming') return;
+    delay = 60000;
+  }
   const id = thread.id;
+  messageDue = Date.now() + delay;
   messageTimer = setTimeout(() => { messageTimer=null; if (thread?.id === id) loadMessages().catch(error => { if (thread?.id === id) fail(error); }); }, delay);
 }
 document.addEventListener('visibilitychange', () => {
@@ -404,7 +409,8 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     const entries = $('entries');
     const referenceControl=referenceFocus();
     const readingRestore=window.ConversationBuffer?.captureUpdate({initial,target:Boolean(updateTarget&&!navigationTouched&&!cached),pendingRestore:Boolean(pendingViewRestore&&!navigationTouched)});
-    entries.replaceChildren(...nodes);
+    const previews = [...entries.children].filter(node=>node.dataset.preview && liveStream.record.live.has(node.dataset.preview));
+    entries.replaceChildren(...nodes, ...previews);
     window.ConversationBuffer?.group();
     if(referenceControl&&document.activeElement===document.body)restoreReferenceFocus(referenceControl);
     messageState = state;
@@ -529,7 +535,7 @@ async function changeConnection(action) {
     if (result?.needsKey) { $('connection-mode').value = demoMode ? 'mock' : 'live'; connection.showModal(); $('key').focus(); return; }
     resetChatProjection();
     location.reload();
-  } catch (error) { $('connection-mode').value = demoMode ? 'mock' : 'live'; throw error; }
+  } catch (error) { $('connection-mode').value = demoMode ? 'mock' : 'live'; if (thread) liveStream.select(thread); throw error; }
   finally { document.body.inert = false; changingConnection = false; }
 }
 $('connection-mode').onchange = () => changeConnection(() => desk.setMode($('connection-mode').value)).catch(fail);
@@ -555,12 +561,20 @@ projectPicker.onchange = () => selectProject().catch(fail);
 $('more').onclick = () => loadThreads(true).catch(fail);
 $('earlier').onclick = () => loadMessages(true).catch(fail);
 $('newer').onclick = () => loadMessages().catch(fail);
-$('refresh').onclick = () => {
+async function reloadThread() {
+  if (!thread) { say('Open a thread to reload it.'); return; }
   ++messageRequest; messageBusy = false; client.cancelContent().catch(()=>{});
   autoPages = 0; messageRetries = 0; messageState.forwardSeen = []; clearTimeout(messageTimer);messageTimer=null;
-  const id = thread?.id;
-  loadMessages().catch(error => { if (thread?.id === id) fail(error); });
-};
+  const id = thread.id;
+  say('Reloading thread…');
+  liveStream.select(thread);
+  if (workTree.enabled) workTree.refresh(true).catch(()=>{});
+  try {
+    await loadMessages();
+    if (thread?.id === id && !messageBusy) say(messageState.caughtUp ? 'Thread reloaded.' : 'Thread reloaded. Still loading newer messages…', 4000);
+  } catch (error) { if (thread?.id === id) fail(error); }
+}
+$('refresh').onclick = reloadThread;
 draft.addEventListener('limit',()=>say('Reply limit is 30000 characters. Paste canceled.'));
 draft.oninput = () => { if (thread) drafts.set(thread.id, draft.value); updateSend(); };
 $('composer').onsubmit = async event => {
