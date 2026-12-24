@@ -86,7 +86,8 @@ if (process.argv[2] === '--host') {
     const menu = page.locator('#tree-menu'), choose = async text => { await menu.waitFor(); await page.keyboard.type(text); await page.keyboard.press('Enter'); };
     const chat = async text => { await page.evaluate(value => { $('conversation').focus(); chatPosition = chatText().text.indexOf(value); paintChat(); }, text); };
 
-    await load(); await calls();
+    await context.route('**/outbox.js', async route => { await new Promise(resolve => setTimeout(resolve, 600)); await route.continue(); });
+    await load(); await context.unroute('**/outbox.js'); await calls();
     host.send({hold:true}); await send('First follow-up');
     await state('First follow-up', 'Sending'); assert.equal(await reply(), '');
     await send('Second follow-up'); await state('Second follow-up', 'Waiting'); await shot('sending');

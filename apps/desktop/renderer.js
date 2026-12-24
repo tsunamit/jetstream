@@ -688,8 +688,9 @@ document.addEventListener('focusin', event => {
   keyboardMode();
 });
 
+const scriptsReady = new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
 desk.status().then(async status => {
-  if(document.readyState==='loading')await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  await scriptsReady;
   for (const [id, text] of status.drafts || []) drafts.set(id, text);
   outgoing.restore(status.drafts);replyEdit.restore(status.drafts);
   demoMode = status.demo;
