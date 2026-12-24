@@ -3,19 +3,19 @@ const projects = [
   { id: 'p2', name: 'Field Notes' },
   { id: 'p3', name: 'Observatory' }
 ];
-const captains = [
+const sampleCaptains = [
   {id:'c1',projectId:'p1',code:'JET-C1',title:'Release captain',status:'idle',isCaptain:true},
   {id:'c2',projectId:'p3',code:'OBS-C1',title:'Observatory captain',status:'working',isCaptain:true}
 ];
-const threads = [
+const sampleThreads = [
   { id: 't1', code: 'JET-104', title: 'Tighten the release checklist', status: 'working' },
   { id: 't2', code: 'JET-103', title: 'Review the command palette', status: 'idle' },
   { id: 't3', code: 'JET-102', title: 'Add an offline empty state', status: 'idle' },
   { id: 't4', code: 'JET-101', title: 'Clean up onboarding copy', status: 'idle' }
 ];
-for (const item of threads) item.projectId = 'p1';
-threads.push({id:'t6',projectId:'p3',parentId:'c2',code:'OBS-12',title:'Check the nightly signal',status:'idle',activityMinutes:18});
-threads.push({id:'t5',projectId:'p1',code:'JET-100',title:'Pick a versioning scheme',status:'idle',activityMinutes:50});
+for (const item of sampleThreads) item.projectId = 'p1';
+sampleThreads.push({id:'t6',projectId:'p3',parentId:'c2',code:'OBS-12',title:'Check the nightly signal',status:'idle',activityMinutes:18});
+sampleThreads.push({id:'t5',projectId:'p1',code:'JET-100',title:'Pick a versioning scheme',status:'idle',activityMinutes:50});
 const entries = [
   { source: 'user', text: 'Can we make the release checklist shorter? Keep the steps that catch real problems.', createdAt: '2026-11-20T17:12:00Z' },
   { source: 'assistant', text: 'I’d keep three checks: run the smoke tests, open the packaged app, and confirm the rollback steps. The build already checks formatting and types.', createdAt: '2026-11-20T17:13:00Z' },
@@ -39,7 +39,11 @@ const entries = [
 ];
 
 function demo() {
+  const threads = sampleThreads.map(item => ({...item})), captains = sampleCaptains.map(item => ({...item}));
+  const pinned = new Set();
   const replies = new Map();
+  const find = id => { const item = [...threads, ...captains].find(entry => entry.id === id); if (!item) throw Error('Sample thread unavailable.'); return item; };
+  const change = (id, patch) => ({...Object.assign(find(id), patch)});
   const activity = [
     { id:'run-1', threadId:'t1', kind:'running', title:threads[0].title, detail:'Checking the packaged app before updating the release steps.', minutes:2 },
     { id:'ask-1', threadId:'t2', kind:'needs', title:threads[1].title, detail:'Pick a default: search all projects or start in the current project?', minutes:8 },
@@ -49,7 +53,15 @@ function demo() {
     { id:'done-4', threadId:'t6', kind:'results', title:threads[4].title, detail:'Checked the nightly signal. No missing observations in the sample window.', minutes:18 }
   ];
   return {
-    activity: () => ({ threads, captains, projects, activity }),
+    activity: () => ({ threads, captains, projects, activity, pinned:[...pinned] }),
+    thread: id => ({...find(id)}),
+    archive: id => change(id, {archived:true, status:'archived'}),
+    unarchive: id => change(id, {archived:false, status:'idle'}),
+    interrupt: id => change(id, {status:'idle'}),
+    rename: (id, title) => change(id, {title}),
+    pin: (id, value) => { find(id); if (value) pinned.add(id); else pinned.delete(id); },
+    addCrew: (captainId, id) => { find(captainId); return change(id, {parentId:captainId}); },
+    removeCrew: (captainId, id) => change(id, {parentId:undefined}),
     projects: () => ({ items: projects }),
     threads: (id, cursor) => ({
       items: id === 'p1' && cursor ? threads.filter(item => item.id === 't5') : [...threads, ...captains].filter(item => item.projectId === id && item.id !== 't5'),

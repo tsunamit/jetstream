@@ -28,6 +28,11 @@ function api(key, fetcher = fetch, signal) {
         const reasons={'ModelSelection.Rejected':'Selected model is unavailable. Refresh models or choose the account default.','capy/ProjectNotFound':'Project is no longer available.','capy/PaidFeatureUnavailable':'This choice requires a paid feature.','capy/RateLimited':'Rate limited. Wait before retrying with the same request ID.','capy/InvalidRequest':'The server rejected these options. Review project, model and cloud size.','capy/Forbidden':'Your API principal cannot create this thread.','capy/CrewRefused':'Captain access refused.'};
         if(reasons[error._tag]) throw Error(reasons[error._tag]);
       }
+      if(response.status===409 && /^captains\/[^/]+\/crew/.test(path)) {
+        const error=await response.json().catch(()=>({}));
+        const reasons={archived:'The thread or Captain is archived.',cross_project:'The Captain is in another project.',narrowing:'This would change who can see the thread. Assign it in Capy to review that.',widening:'This would change who can see the thread. Assign it in Capy to review that.',owner_outside:'The thread owner cannot access this Captain.',moved:'The thread already moved to another Captain. Refresh and try again.',not_in_crew:'The thread is no longer in this crew. Refresh and try again.'};
+        throw Error(reasons[error.reason] || 'Capy refused this crew change.');
+      }
       throw Object.assign(new Error('Capy API returned HTTP ' + response.status + '.'),{code:response.status===401?'unauthorized':response.status===403?'forbidden':response.status===429?'rate-limited':'provider'});
     }
     return response.json();
@@ -48,6 +53,20 @@ function api(key, fetcher = fetch, signal) {
       if (!['read','unread'].includes(action) || action === 'read' && (typeof eventId !== 'string' || !/^[A-Za-z0-9]{26}$/.test(eventId))) throw Error('Invalid read receipt.');
       return request(messages(id) + '/' + action, {}, action === 'read' ? {eventId} : undefined, 'PUT');
     },
+    archive: id => request(messages(id) + '/archive', {}, undefined, 'POST'),
+    unarchive: id => request(messages(id) + '/unarchive', {}, undefined, 'POST'),
+    interrupt: id => request(messages(id) + '/interrupt', {}, undefined, 'POST'),
+    rename: (id, title) => request(messages(id), {}, {title}, 'PATCH'),
+    pin: async (id, pinned) => {
+      messages(id);
+      const {outcomes} = await request('threads/' + (pinned ? 'pin' : 'unpin'), {}, {threadIds:[id]});
+      const outcome = outcomes?.find(item => item.threadId === id)?.outcome;
+      if (outcome !== 'ok') throw Error(outcome === 'not_allowed' ? 'Capy did not allow this pin change.' : 'Capy could not find this thread to change its pin.');
+    },
+    addCrew: (captainId, id) => { messages(id); return request('captains/' + messages(captainId).slice(8) + '/crew', {}, {threadId:id}); },
+    removeCrew: (captainId, id) => request('captains/' + messages(captainId).slice(8) + '/crew/' + messages(id).slice(8), {}, undefined, 'DELETE'),
+    folders: () => request('folders'),
+    folderThreads: (id, after) => request('folders/' + messages(id).slice(8) + '/threads', {after, limit:100}),
     messages: (id, page) => {
       const query=typeof page==='string'?{before:page}:page??{};
       if(query.before&&query.after)throw Error('Choose one transcript direction.');
