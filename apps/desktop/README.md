@@ -88,6 +88,8 @@ The active account/mode renderer caches up to 30 transcripts in memory. Reopenin
 
 Live sessions use a dedicated work-tree sidebar. **Filters** expands its controls; the **Tree / Activity** selector and **Refresh / retry** stay visible. Sort by activity timestamp, name or status. Filter the current project, all accessible projects, one project, status or text. Archive visibility, counts, section visibility/order and expanded Captain IDs persist. Captains join crew through the API's `captain.jamId`, never title matching. `j/k` moves rows, `h/l` collapses/expands, and Enter or clicking toggles a Captain and opens its conversation. Crew Enter opens the actual thread. The old paged demo navigator stays available; **Work tree** enables the component on sample data.
 
+**Tree find:** `/` searches loaded rows, including their codes, type and status. Enter keeps the search, then `n` / `N` move to the next / previous matching row from the cursor and wrap. They repeat the last search after you open a result or press Esc.
+
 **Tree actions** work on the focused row, or on every selected row. Press **m** (or right-click) for a searchable menu that shows each shortcut. All keys can be changed in Keymaps.
 
 | Key | Action |

@@ -122,12 +122,29 @@ if (process.argv[2] === '--host') {
     await press('u'); await said(/^Undid archive/); assert.equal(await ids(), 'b d a c e cap');
 
     await page.evaluate(() => workTree.refresh(true)); assert.equal(await ids(), 'b d a c e cap', 'server state agrees after a refresh');
+
+    const find = async query => { await press('/'); await page.keyboard.type(query); await press('Enter'); };
+    const walk = async (...keys) => { const seen = []; for (const key of keys) { await press(key); seen.push(await focused()); } return seen.join(' '); };
+    await calls(); await focus('b'); await find('thread'); assert.equal(await focused(), 'b');
+    assert.equal(await walk('n', 'n', 'n', 'n', 'n', 'N', 'N'), 'd a c e b e c', 'each press lands on another row and wraps');
+    assert.match(await page.locator('.local-find-bar output').innerText(), /^4 \/ 5 · n next · N previous/); await shot('find');
+    await press('k', 'k'); assert.equal(await walk('n'), 'a', 'n continues from the cursor');
+    await page.evaluate(() => workTree.render()); assert.equal(await walk('n'), 'c', 'a refresh keeps the search');
+    await press('Escape'); assert.equal(await focused(), 'b'); assert.equal(await page.locator('.local-find-bar').count(), 0);
+    assert.equal(await walk('n', 'N', 'N'), 'd b e', 'n and N repeat the last search after it closes');
+    await press('Enter'); await page.waitForFunction(() => thread?.id === 'e' && !navigating); await page.evaluate(() => $('conversation').focus());
+    assert.equal(await page.locator('.local-find-bar').count(), 0); await focus('e'); assert.equal(await walk('N'), 'c', 'opening a result keeps the search');
+    await press('Escape'); await focus('b'); await press('/'); await page.keyboard.type('fix-3');
+    await page.evaluate(() => { workTree.render(); queueMicrotask(() => document.querySelector('.local-find-bar').requestSubmit()); });
+    assert.equal(await focused(), 'c', 'a refresh while typing keeps the search'); await press('n'); assert.equal(await focused(), 'c'); await press('Escape'); assert.equal(await focused(), 'b');
+    assert.deepEqual(await calls(), [], 'finding never writes to Capy');
+
     await page.setViewportSize({width:1000, height:300}); await focus('b'); await press('G');
     const clear = await page.evaluate(() => document.activeElement.getBoundingClientRect().bottom <= document.getElementById('tree-hints').getBoundingClientRect().top + 1);
     assert.equal(clear, true, 'key hints never cover the cursor');
     await press('m'); await menu.waitFor(); const box = await menu.boundingBox(); assert.ok(box.y >= 0 && box.y + box.height <= 300); await shot('short'); await press('Escape');
     assert.deepEqual(errors, []);
-    console.log('PASS: pins, order, menu, archive and undo, confirmations, failures, rename, captains, links, stop, selection, archived rows and short layout');
+    console.log('PASS: pins, order, menu, archive and undo, confirmations, failures, rename, captains, links, stop, selection, archived rows, find and short layout');
   } finally {
     await browser.close(); host.kill();
     fs.rmSync(data, {recursive:true, force:true});
