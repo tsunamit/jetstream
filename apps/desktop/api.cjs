@@ -23,7 +23,7 @@ function api(key, fetcher = fetch, signal) {
         const seconds = Number(response.headers.get('retry-after'));
         throw Object.assign(Error('Capy API rate limited. Retry after ' + (Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 3600) : 5) + ' seconds.'),{code:'rate-limited'});
       }
-      if(body && path==='threads') {
+      if(body && ['threads','captains'].includes(path)) {
         const error=await response.json().catch(()=>({}));
         const reasons={'ModelSelection.Rejected':'Selected model is unavailable. Refresh models or choose the account default.','capy/ProjectNotFound':'Project is no longer available.','capy/PaidFeatureUnavailable':'This choice requires a paid feature.','capy/RateLimited':'Rate limited. Wait before retrying with the same request ID.','capy/InvalidRequest':'The server rejected these options. Review project, model and cloud size.','capy/Forbidden':'Your API principal cannot create this thread.','capy/CrewRefused':'Captain access refused.'};
         if(reasons[error._tag]) throw Error(reasons[error._tag]);
@@ -47,6 +47,7 @@ function api(key, fetcher = fetch, signal) {
     captain: id => request('captains/' + messages(id).slice(8)),
     models: () => request('models'),
     create: body => request('threads', {}, body),
+    createCaptain: body => request('captains', {}, body),
     threads: (projectId, cursor) => request('threads', { projectId, cursor, limit: 30 }),
     thread: id => request(messages(id)),
     receipt: (id, action, eventId) => {

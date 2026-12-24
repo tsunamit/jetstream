@@ -65,7 +65,7 @@ const path=require('node:path');
     for(const size of [[1140,760],[640,600]]) {
       await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setSize(...size),size);
       await page.waitForTimeout(200);await root();
-      for(const dialog of ['shortcuts','keymaps-settings','connection','new-thread','picker']) {
+      for(const dialog of ['shortcuts','keymaps-settings','connection','create-picker','picker']) {
         await page.locator('#'+dialog).evaluate(n=>n.showModal());
         await input('-');assert.equal(await zoom(),1.9);await input('=');assert.equal(await zoom(),2);
         await page.locator('#'+dialog).evaluate(n=>{n.scrollTop=n.scrollHeight;});await root();

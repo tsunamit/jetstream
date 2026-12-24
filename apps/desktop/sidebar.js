@@ -109,19 +109,19 @@ const workTree = {
     if(!this.enabled)return;
     const active=document.activeElement,focused=active.closest('#threads button')?.dataset.id,parents=new Map([...$('threads').querySelectorAll('button')].map(b=>[b.dataset.id,b.dataset.parent])),scroll=$('navigator').scrollTop;
     const list=$('threads');list.replaceChildren();list.setAttribute('role',this.config.mode==='tree'?'tree':'list');
-    const rows=this.state.rows(this.config,project);
+    const rows=newThread.treeRows(this.state.rows(this.config,project));
     for(const row of rows){
       const li=document.createElement('li');li.setAttribute('role','none');
       if(row.section){li.className='tree-section';li.textContent=(row.section+(row.section==='pinned'?'':' · '+sortNames[this.config.sort])).toUpperCase();list.append(li);continue;}
       const item=row.item,b=document.createElement('button');b.dataset.id=item.id;b.dataset.parent=row.parent||'';b.className='tree-row';b.classList.toggle('tree-context',Boolean(row.context));b.style.paddingLeft=(8+row.depth*28)+'px';
       b.style.setProperty('--tree-depth',row.depth);
-      b.dataset.kind=item.isProject?'project':item.isCaptain?'captain':'thread';
+      b.dataset.kind=item.isDraft?'draft':item.isProject?'project':item.isCaptain?'captain':'thread';
       b.setAttribute('role',this.config.mode==='tree'?'treeitem':'listitem');b.setAttribute('aria-level',String(row.depth+1));
-      if(item.id===thread?.id)b.setAttribute('aria-current','true');
+      if(item.id===(newThread.active?newThread.draft.id:thread?.id))b.setAttribute('aria-current','true');
       if(row.children)b.setAttribute('aria-expanded',String(Boolean(row.expanded)));
-      const meta=document.createElement('span');meta.className='thread-meta';meta.textContent=[item.code,!item.isProject?WorkTree.status(item):'',WorkTree.status(item)==='needs-you'?item.status:'',row.finished?'just finished turn → '+WorkTree.status(item):'',this.state.stale?'stale':'',!this.config.projectRoots?this.state.data.projects.find(p=>p.id===item.projectId)?.name:''].filter(Boolean).join(' · ');
+      const meta=document.createElement('span');meta.className='thread-meta';meta.textContent=[item.isDraft?'unsent':item.code,!item.isProject&&!item.isDraft?WorkTree.status(item):'',WorkTree.status(item)==='needs-you'?item.status:'',row.finished?'just finished turn → '+WorkTree.status(item):'',this.state.stale?'stale':'',!this.config.projectRoots?this.state.data.projects.find(p=>p.id===item.projectId)?.name:''].filter(Boolean).join(' · ');
       const details=document.createElement('span');details.className='row-details';details.textContent=meta.textContent;meta.replaceChildren(details);
-      const type=document.createElement('span');type.className='tree-type row-details';type.textContent=item.isProject?'Project':item.isCaptain?'Captain':item.parentId?'Crew thread':'Thread';
+      const type=document.createElement('span');type.className='tree-type row-details';type.textContent=item.isDraft?'Draft':item.isProject?'Project':item.isCaptain?'Captain':item.parentId?'Crew thread':'Thread';
       if(item.parentId){const parent=this.state.data.captains.find(i=>i.id===item.parentId);type.textContent+=' · crew of '+(parent?.title||parent?.name||'Captain not loaded');}
       const name=document.createElement('span');name.className='thread-name';name.textContent=item.title||item.name||'Untitled thread';
       if(row.children){const disclosure=document.createElement('span');disclosure.className='tree-disclosure';disclosure.setAttribute('aria-hidden','true');disclosure.textContent=row.expanded?'▾':'▸';disclosure.onpointerdown=event=>event.preventDefault();disclosure.onclick=event=>{event.stopPropagation();this.focus(item.id);this.expand(item.id);};name.prepend(disclosure);}
@@ -130,7 +130,8 @@ const workTree = {
       b.title=[name.textContent,type.textContent,details.textContent].filter(Boolean).join(' · ');
       const subscribed=typeof liveStream!=='undefined'&&item.id===liveStream.id;
       const freshPoll=!this.state.stale&&Date.now()-this.state.updated<120000;
-      if(!item.isProject){
+      if(item.isDraft)meta.dataset.count='unsent';
+      else if(!item.isProject){
         workIndicator(b,item,subscribed&&liveStream.state==='streaming'||freshPoll);
         if(typeof readState!=='undefined')readState.decorate(b,item);
       }
@@ -141,7 +142,7 @@ const workTree = {
         const unread=item.isProject&&typeof readState!=='undefined'?children.filter(i=>readState.value(i)===true).length:0;
         const count=document.createElement('span');count.className='tree-type row-details';count.textContent=row.count+' matching loaded'+(unread?' · '+unread+' unread threads (loaded)':'')+(working?' · '+working+' working '+(item.isProject?'threads':'crew')+' (loaded)':'');b.append(count);
       }
-      b.onclick=()=>{if(!item.isProject)openThread(item,{projectId:item.projectId}).catch(fail);};
+      b.onclick=()=>{if(item.isDraft)newThread.show(newThread.drafts.find(d=>d.id===item.id));else if(!item.isProject)openThread(item,{projectId:item.projectId}).catch(fail);};
       li.append(b);list.append(li);
     }
     if(!rows.some(r=>r.item)){const li=document.createElement('li');li.textContent='No matching threads. Check filters or refresh.';list.append(li);}

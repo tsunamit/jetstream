@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="command-discovery.css">
   <link rel="stylesheet" href="tree-actions.css">
   <link rel="stylesheet" href="workspace-theme.css">
+  <link rel="stylesheet" href="new-thread.css">
   <link rel="stylesheet" href="appearance.css">
   <script src="appearance.js"></script>
   <script defer src="reference-targets.js"></script>
@@ -60,6 +61,7 @@
     <div class="brand"><span aria-hidden="true">▰</span> Jetstream</div>
     <button id="toggle-sidebar" type="button" aria-controls="navigator" aria-expanded="true">Hide sidebar</button>
     <button id="new-thread-top-button" type="button">New thread</button>
+    <button id="new-captain-top-button" type="button">New Captain</button>
     <button id="find">Find thread</button>
     <button id="open-settings" aria-haspopup="dialog">Settings</button>
     <details id="workspace-actions"><summary>Workspace actions</summary><div class="actions"><button id="back" disabled>← Back</button><button id="forward" disabled>Forward →</button><label>Mode <select id="connection-mode" aria-label="Connection mode"><option value="mock">Mock</option><option value="live">Live</option></select></label><span id="connection-state" class="badge">OFFLINE</span><button id="connect">Connect</button><button id="help">? Shortcuts</button></div></details>
@@ -102,6 +104,13 @@
         <div id="draft" aria-label="Reply editor"></div>
         <div class="composer-actions"><button id="edit-reply" type="button" aria-label="Edit reply">Edit</button><button id="send" type="submit" disabled>Queue reply</button></div>
       </form>
+    <section id="create-buffer" data-workspace-pane="create-buffer" aria-labelledby="create-title" tabindex="-1" hidden>
+      <header class="workspace-winbar"><span id="create-title"></span><span id="create-place"></span><button id="create-close" type="button">Close</button></header>
+      <div id="create-fields" role="group" aria-label="Options for this draft"></div>
+      <div id="create-editor"></div>
+      <div id="create-error" role="status" aria-live="polite"></div>
+      <div class="create-actions"><button id="create-submit" type="button"></button><button id="create-submit-back" type="button"></button></div>
+    </section>
   </main>
   <footer id="statusline" aria-label="Editor status"><span id="mode">NORMAL</span><span id="pane">navigator</span><span id="status-context"></span><span id="status-position"></span><span id="status-sequence" aria-live="polite"></span><span id="status-connection"></span><span class="keys" id="active-keys"></span></footer>
   <div id="workspace-message" aria-label="Workspace messages"><span id="notice" role="status" aria-live="polite"></span><button id="keymaps-button">Keymaps</button></div>
@@ -181,25 +190,11 @@
       <button id="model-reload" type="button">Reload models</button><button id="model-apply" type="submit">Use for next message</button>
     </form>
   </dialog>
-  <dialog id="new-thread" aria-labelledby="new-thread-title">
-    <header><h2 id="new-thread-title">New thread</h2><button id="new-close">Close</button></header>
-    <p id="new-note">Only Create thread starts an agent. The title is generated from your prompt.</p>
-    <form id="new-thread-form">
-      <label>Initial prompt<textarea id="new-prompt" required maxlength="30000" rows="3" placeholder="What should the agent work on?"></textarea></label>
-      <label>Project<select id="new-project" required></select></label>
-      <label id="new-captain-field">Captain<select id="new-captain"><option value="">None · standalone thread</option></select></label>
-      <label id="new-model-field">Model<select id="new-model"><option value="">Account default</option></select></label>
-      <label id="new-reasoning-field">Reasoning strength<select id="new-reasoning"><option value="">Model default</option></select></label>
-      <div id="new-modes"></div>
-      <details id="new-cloud"><summary>Cloud settings</summary>
-      <label>Machine<select id="new-machine"><option value="cloud">Cloud</option><option disabled>Paired device — discovery unavailable</option><option disabled>This Mac / current checkout — no public discovery API</option></select></label>
-      <label>Cloud size<select id="new-size"><option value="">Project default</option><option>small</option><option>medium</option><option>large</option><option>ultra</option><option>hyper</option><option>bigguy</option></select></label>
-      <p class="muted">Device discovery is unavailable. Creation uses the cloud, not this folder.</p>
-      </details>
-      <p class="muted">Model usage and cloud time may be billed. Captain assignment uses that Captain’s access rules.</p>
-      <p id="new-summary"></p><p id="new-error" role="status" aria-live="polite"></p>
-      <div class="new-thread-footer"><button id="new-reload" type="button">Refresh availability</button><button id="new-submit" type="submit" disabled>Create thread</button></div>
-    </form>
+  <dialog id="create-picker" aria-labelledby="create-picker-title">
+    <header class="workspace-winbar"><h2 id="create-picker-title"></h2><span id="create-picker-count" role="status"></span></header>
+    <input id="create-query" type="search" autocomplete="off" spellcheck="false" aria-label="Filter options" role="combobox" aria-controls="create-results" aria-expanded="true" aria-autocomplete="list">
+    <div class="create-picker-columns"><div id="create-results" role="listbox" aria-label="Options"></div><p id="create-preview"></p></div>
+    <p id="create-picker-hint" class="muted"></p>
   </dialog>
 </body>
 </html>

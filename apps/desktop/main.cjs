@@ -68,6 +68,16 @@ function changed() {
   return connection.status();
 }
 
+async function createOnce(method, capability, input) {
+  if (!provider.describe().capabilities[capability]?.supported) return provider.call(method, input);
+  if (!input || JSON.stringify(input).length > 34000) throw Error('Invalid creation request.');
+  const fingerprint = JSON.stringify([method, input]), prior = creates.get(input.requestId);
+  if (prior) { if (prior.fingerprint !== fingerprint) throw Error('Request ID already belongs to different options.'); return prior.promise; }
+  if (creates.size > 100) throw Error('Creation limit for this session reached. Reopen the app to continue.');
+  const promise = provider.call(method, input);
+  creates.set(input.requestId, {fingerprint, promise});
+  try { return await promise; } catch (error) { creates.delete(input.requestId); throw error; }
+}
 const operations = {
   providerInfo: () => provider.describe(),
   dev: (...args) => {if(!dev || !devAction)throw Error('Dev tools are unavailable in this build.');return devAction(...args);},
@@ -133,17 +143,8 @@ const operations = {
     return provider.call('models');
   },
   creationOptions: () => provider.call('creationOptions'),
-  createThread: async input => {
-    if(!provider.describe().capabilities.create.supported)return provider.call('create',input);
-    if(!input || JSON.stringify(input).length>34000) throw Error('Invalid creation request.');
-    const fingerprint=JSON.stringify(input);
-    const prior=creates.get(input.requestId);
-    if(prior){if(prior.fingerprint!==fingerprint) throw Error('Request ID already belongs to different options.');return prior.promise;}
-    if(creates.size>100) throw Error('Creation limit for this session reached. Reopen the app to continue.');
-    const promise=provider.call('create',input);
-    creates.set(input.requestId,{fingerprint,promise});
-    try{return await promise;}catch(error){creates.delete(input.requestId);throw error;}
-  },
+  createThread: input => createOnce('create','create',input),
+  createCaptain: input => createOnce('createCaptain','captainCreation',input),
   keymaps: () => ({config:userConfig.config.keymaps,error:userConfig.error,repairConfig:null,path:userConfig.file,mac:process.platform==='darwin'}),
   saveKeymaps: (config,revision) => userConfig.update('keymaps',config,revision),
   copyText: text => {
@@ -285,7 +286,7 @@ app.whenReady().then(async () => {
           if(context.scope!==provider.scope || context.generation!==provider.generation)throw new ProviderError('stale','Provider or account changed. Reload this view.');
         }
         if (connection.busy && !['status','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'].includes(name)) throw Error('Connection change in progress.');
-        const write = ['send','createThread','threadReceipt','threadAction'].includes(name) || name === 'media' && args[2] === 'save';
+        const write = ['send','createThread','createCaptain','threadReceipt','threadAction'].includes(name) || name === 'media' && args[2] === 'save';
         if (write) connection.activeWrites++;
         try {
           const value=await handler(...args);

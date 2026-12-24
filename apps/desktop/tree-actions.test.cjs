@@ -52,4 +52,5 @@ test('workspace reads only pinned folders, and a failure there never loses the t
 test('sample actions stay offline and isolated per session',async()=>{
   const one=demo(),two=demo();one.archive('t1');one.pin('t2',true);
   assert.equal(one.thread('t1').archived,true);assert.notEqual(two.thread('t1').archived,true);assert.deepEqual(two.activity().pinned,[]);
+  for(const item of [...two.activity().threads,...two.activity().captains])assert.ok(Array.isArray(two.messages(item.id).items));
 });

@@ -51,11 +51,11 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.evaluate(()=>{workTree.enabled=true;workTree.loaded=true;workTree.state.accept(catalog);workTree.config=WorkTree.defaults();workTree.controls();workTree.render();workTree.focus(thread.id);workTree.config.text='offline';workTree.controls();workTree.render();});
   await page.locator('#conversation').focus();assert.match(await page.locator('#filter-summary').innerText(),/offline/);assert.ok(await page.locator('#clear-filters').isVisible());
   const context=await page.evaluate(()=>thread.id);await page.locator('#clear-filters').click();assert.equal(await page.evaluate(()=>thread.id),context);assert.equal(await page.evaluate(()=>workTree.config.text),'');
-  await app.evaluate(({ipcMain})=>{globalThis.releaseModels=null;ipcMain.removeHandler('desk:models');ipcMain.handle('desk:models',()=>new Promise(resolve=>{releaseModels=()=>resolve({value:{items:[]}});}));});
-  await page.evaluate(()=>{newThread.open();});assert.equal(await page.evaluate(()=>document.activeElement.id),'new-prompt');
-  await page.keyboard.type('A prompt before options arrive');await shot('create-prompt');await page.locator('#new-close').focus();
-  await app.evaluate(()=>releaseModels());await page.waitForFunction(()=>!newThread.loading);assert.equal(await page.evaluate(()=>document.activeElement.id),'new-close');
-  assert.equal(await page.locator('#new-prompt').inputValue(),'A prompt before options arrive');await page.keyboard.press('Escape');
+  await app.evaluate(({ipcMain})=>{globalThis.releaseOptions=null;ipcMain.removeHandler('desk:creationOptions');ipcMain.handle('desk:creationOptions',()=>new Promise(resolve=>{releaseOptions=()=>resolve({value:{projects:[],models:[],captains:[]}});}));});
+  await page.evaluate(()=>{newThread.open('thread');});assert.equal(await page.evaluate(()=>document.activeElement.id),'create-input');
+  await page.keyboard.type('A prompt before options arrive');await shot('create-prompt');await page.locator('#create-close').focus();
+  await app.evaluate(()=>releaseOptions());await page.waitForFunction(()=>!newThread.loading);assert.equal(await page.evaluate(()=>document.activeElement.id),'create-close');
+  assert.equal(await page.evaluate(()=>newThread.draft.text),'A prompt before options arrive');await page.evaluate(()=>newThread.close(true));
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(640,600));
   await page.waitForFunction(()=>compactShell.matches&&!$('chat-actions').open);
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
