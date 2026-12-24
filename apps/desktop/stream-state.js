@@ -24,7 +24,7 @@
         if (this.live.size >= 8 && !prior) {this.overflow = true;return false;}
         const text = event === 'assistant' ? (prior?.text || '') + d.text : d.text;
         if (text.length > 200000) {this.live.delete(d.callId);this.settled.add(d.callId);this.overflow = true;return true;}
-        this.live.set(d.callId,{id:'preview-' + d.callId,callId:d.callId,source:event === 'assistant' ? 'assistant' : 'tool',text});
+        this.live.set(d.callId,{id:'preview-' + d.callId,callId:d.callId,source:event === 'assistant' ? 'assistant' : 'tool',text,...(event === 'tool_call' && typeof d.name === 'string' ? {tool:d.name} : {})});
         this.turn.add(d.callId);return true;
       }
       if (event === 'turn' && d.phase === 'start') this.turn.clear();
