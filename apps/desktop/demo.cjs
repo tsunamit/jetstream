@@ -1,3 +1,4 @@
+const {randomBytes} = require('node:crypto');
 const projects = [
   { id: 'p1', name: 'Jetstream' },
   { id: 'p2', name: 'Field Notes' },
@@ -39,7 +40,16 @@ const entries = [
 ];
 
 function demo() {
-  const replies = new Map();
+  const replies = new Map(), created = new Map();
+  const sessionThreads = [...threads], sessionCaptains = [...captains];
+  function add(body, list, item, prompt) {
+    if (created.has(body.requestId)) return created.get(body.requestId);
+    const id = 'demo-' + randomBytes(6).toString('hex'), createdAt = new Date().toISOString();
+    const value = {id, projectId:body.projectId, status:'working', activityMinutes:0, lastActivityAt:createdAt, ...item};
+    list.push(value); created.set(body.requestId, value);
+    replies.set(id, [...(prompt ? [{id:id + '-prompt', source:'user', text:prompt, createdAt}] : []), {id:id + '-sample', source:'assistant', text:(item.isCaptain && !prompt ? 'Hi, I’m ' + item.title + '. What should I take care of?' : 'Got it.') + '\n\nThis is a sample reply. Mock mode started no agent.', createdAt}]);
+    return value;
+  }
   const activity = [
     { id:'run-1', threadId:'t1', kind:'running', title:threads[0].title, detail:'Checking the packaged app before updating the release steps.', minutes:2 },
     { id:'ask-1', threadId:'t2', kind:'needs', title:threads[1].title, detail:'Pick a default: search all projects or start in the current project?', minutes:8 },
@@ -49,10 +59,21 @@ function demo() {
     { id:'done-4', threadId:'t6', kind:'results', title:threads[4].title, detail:'Checked the nightly signal. No missing observations in the sample window.', minutes:18 }
   ];
   return {
-    activity: () => ({ threads, captains, projects, activity }),
+    activity: () => ({ threads:[...sessionThreads], captains:[...sessionCaptains], projects, activity }),
+    captains: () => ({ items:sessionCaptains.map(item => ({...item, name:item.title})), cursor:null }),
+    models: () => ({ items:[
+      {id:'sample-sol', name:'Sol', billing:'Sample', reasoningModes:['low','medium','high'], fast:true},
+      {id:'sample-luna', name:'Luna', billing:'Sample', reasoningModes:['low','high']},
+      {id:'sample-terra', name:'Terra', billing:'Sample', reasoningModes:['medium','high'], fast:true, pro:true}
+    ], default:{modelId:'sample-sol'} }),
+    create: body => {
+      const line = body.message.split('\n')[0];
+      return add(body, sessionThreads, {title:line.length > 60 ? line.slice(0, 59) + '…' : line, ...(body.captainId ? {parentId:body.captainId} : {})}, body.message);
+    },
+    createCaptain: body => add(body, sessionCaptains, {title:body.name, name:body.name, isCaptain:true}, body.brief),
     projects: () => ({ items: projects }),
     threads: (id, cursor) => ({
-      items: id === 'p1' && cursor ? threads.filter(item => item.id === 't5') : [...threads, ...captains].filter(item => item.projectId === id && item.id !== 't5'),
+      items: id === 'p1' && cursor ? threads.filter(item => item.id === 't5') : [...sessionThreads, ...sessionCaptains].filter(item => item.projectId === id && item.id !== 't5'),
       cursor: id === 'p1' && !cursor ? 'older-threads' : null
     }),
     messages: (id, query) => { const before=typeof query==='string'?query:query?.before; return ({
@@ -65,7 +86,7 @@ function demo() {
     send: (id, text, clientKey) => {
       const prior=(replies.get(id)||[]).find(item=>item.clientKey===clientKey);
       if(prior)return {id:prior.id,deduped:true};
-      const messageId=require('node:crypto').randomBytes(13).toString('hex');
+      const messageId=randomBytes(13).toString('hex');
       replies.set(id, [...(replies.get(id) ?? []), {id:messageId,clientKey, source: 'user', text, createdAt: new Date().toISOString() }]);
       return {id:messageId,deduped:false};
     }
