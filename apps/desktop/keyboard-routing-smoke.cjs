@@ -39,18 +39,19 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
   await page.evaluate(async()=>{await saveKeymaps(Keymaps.defaults(keyMac));});
   await set('one two three');const index=await page.evaluate(()=>historyIndex);await keys('gd');assert.equal(await page.evaluate(()=>historyIndex),index,'Editor owns gd');await page.keyboard.press('Escape');
   const view=()=>page.evaluate(()=>({id:thread.id,index:historyIndex,focused:composer.focused(),mode:composer.mode(),value:draft.value}));
+  const reader=()=>page.evaluate(()=>pane==='conversation'&&document.activeElement===$('conversation'));
   const jump=async(chord,id)=>{await page.keyboard.press(chord);await page.waitForFunction(id=>thread.id===id&&!navigating,id);};
   await page.evaluate(()=>openThread({id:'t2',title:'Second view'}));await page.waitForFunction(()=>thread.id==='t2'&&!navigating);
   for(const mode of ['normal','insert']){
    await set('second draft');if(mode==='insert')await keys('i');
    const start=await view();assert.equal(start.mode,mode);
-   await jump('Control+o','t1');assert.equal((await view()).index,start.index-1);assert.equal((await view()).value,'one two three');assert.equal((await view()).focused,true);
-   await jump('Control+i','t2');assert.deepEqual(await view(),start,'Ctrl+O/I round-trips view, draft, focus and '+mode+' mode');
-   await page.keyboard.press('Control+i');assert.deepEqual(await view(),start,'Forward at the newest view does nothing');
+   await jump('Control+o','t1');assert.equal((await view()).index,start.index-1);assert.equal((await view()).value,'one two three');assert.equal(await reader(),true,'Back from the reply lands in the reader');
+   await jump('Control+i','t2');assert.deepEqual(await view(),{...start,focused:false},'Ctrl+O/I round-trips view, draft and '+mode+' mode');assert.equal(await reader(),true,'Forward stays in the reader');
+   await page.keyboard.press('Control+i');assert.deepEqual(await view(),{...start,focused:false},'Forward at the newest view does nothing');
   }
   await page.keyboard.press('Escape');
   for(const pending of ['v','d']){await set('second draft');const before=await view();await keys(pending);await page.keyboard.press('Control+o');assert.equal((await view()).index,before.index,'Vim keeps Ctrl+O after '+pending);await page.keyboard.press('Escape');}
-  await jump('Control+o','t1');
+  await page.evaluate(()=>focusWindow('navigator'));assert.equal((await state()).pane,'navigator');await jump('Control+o','t1');assert.equal(await reader(),true,'Back from the navigator lands in the reader');
   await set('one two three');await page.evaluate(()=>composer.view.contentDOM.dispatchEvent(new KeyboardEvent('keydown',{key:' ',isComposing:true,bubbles:true,cancelable:true})));assert.equal((await state()).sequence.length,0);
   await page.locator('#keymaps-button').click();await page.locator('#map-leader').fill(',');await page.locator('#map-leader').focus();await page.keyboard.type(' wk');assert.equal((await state()).pane,'composer');await page.keyboard.press('Escape');
   assert.deepEqual(errors,[]);
