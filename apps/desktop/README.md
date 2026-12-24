@@ -99,7 +99,8 @@ Live sessions use a dedicated work-tree sidebar. **Filters** expands its control
 | `d` / `u` | Archive or unarchive / undo |
 | `r` | Rename |
 | `v` | Select the row and move on; `Esc` clears |
-| `c` | Assign to a captain, or remove from one |
+| `c` / `C` | Assign to a captain / move out of its captain |
+| `gx` | Open the thread in Capy |
 | `s` | Stop the agent |
 | `y` | Copy the Capy link |
 | `S` | Change sort |

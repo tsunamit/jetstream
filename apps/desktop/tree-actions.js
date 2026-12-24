@@ -101,18 +101,20 @@ const treeActions = {
     if (!items.length) return 'choose a thread first';
     if (['treeMoveUp', 'treeMoveDown', 'treeCopyLink', 'treeSelect', 'open'].includes(id)) return '';
     if (id === 'markUnread') return capability('read').supported ? '' : capability('read').reason;
+    if (id === 'treeSource') return demoMode ? 'connect live first' : providerInfo?.id !== 'capy' ? 'this source has no link' : items.length > 1 ? 'one thread at a time' : '';
     if (!capability('manage').supported) return capability('manage').reason || 'not available from this provider';
     if (id === 'treePin' && !Array.isArray(workTree.state.data.pinned)) return 'pins have not loaded';
     if (id === 'treeRename') return items.length > 1 ? 'one thread at a time' : items[0].isCaptain ? 'not for captains' : '';
     if (id === 'treeStop') return items.some(item => item.status === 'working') ? '' : 'not working';
     if (id === 'treeAssign') return items.some(item => item.isCaptain) ? 'not for captains' : new Set(items.map(item => item.projectId)).size > 1 ? 'one project at a time' : '';
+    if (id === 'treeLeave') return items.some(item => item.parentId) ? '' : 'not under a captain';
     return '';
   },
   async run(id, items = this.targets()) {
     if (treeMenu.dialog.open) return;
     const reason = this.blocked(id, items);
     if (reason) { say(reason[0].toUpperCase() + reason.slice(1) + '.', 4000); return; }
-    const writes = ['treePin', 'treeArchive', 'treeRename', 'treeAssign', 'treeStop', 'treeUndo', 'treeMoveUp', 'treeMoveDown'].includes(id);
+    const writes = ['treePin', 'treeArchive', 'treeRename', 'treeAssign', 'treeLeave', 'treeStop', 'treeUndo', 'treeMoveUp', 'treeMoveDown'].includes(id);
     if (writes && this.busy) { say('Wait for the last tree change to finish.', 3000); return; }
     if (writes) this.busy = true;
     try { await this[id](items); }
@@ -167,6 +169,8 @@ const treeActions = {
       if (one) add(group, 'treeRename', 'Rename…');
       add(group, 'markUnread', 'Mark unread');
       add(group, 'treeAssign', 'Assign to captain…');
+      if (items.some(item => item.parentId)) add(group, 'treeLeave', 'Move out of ' + this.captainName(items));
+      if (one) add(group, 'treeSource', 'Open ' + (one.isCaptain ? 'captain' : 'thread') + ' in ' + (providerInfo?.name || 'source'));
       add(group, 'treeCopyLink', many ? 'Copy links' : 'Copy link');
       add(group, 'treeStop', 'Stop agent' + (many && working ? ' · ' + working + ' working' : ''));
       add(group, 'treeArchive', archived ? 'Unarchive' : 'Archive' + (working ? ' · stops ' + plural(working, 'working agent') : ''));
@@ -285,12 +289,24 @@ const treeActions = {
   async treeAssign(items) {
     const origin = this.rowId(), captains = workTree.state.data.captains.filter(captain => captain.projectId === items[0].projectId && !captain.archived);
     const rows = captains.map(captain => ({value:captain.id, label:captain.title || captain.name || 'Untitled captain', off:items.every(item => item.parentId === captain.id) ? 'already here' : ''}));
-    if (items.some(item => item.parentId)) rows.push({value:'none', label:'Remove from captain'});
+    if (items.some(item => item.parentId)) rows.push({value:'none', label:'Move out of captain'});
     if (!rows.length) { say('This project has no captains.', 4000); return; }
     const choice = await treeMenu.open({title:'Assign ' + this.label(items), rows, placeholder:'Find a captain', anchor:this.row(origin)});
     this.resume(origin);
     if (!choice) return;
-    const target = choice === 'none' ? undefined : choice;
+    if (choice === 'none') return this.treeLeave(items);
+    return this.reassign(items, choice, 'Assigned', 'to ' + rows.find(row => row.value === choice).label);
+  },
+  treeLeave(items) {
+    const crew = items.filter(item => item.parentId);
+    return this.reassign(crew, undefined, 'Moved out', 'from ' + this.captainName(crew));
+  },
+  captainName(items) {
+    const ids = new Set(items.map(item => item.parentId).filter(Boolean)), captain = ids.size === 1 && this.item([...ids][0]);
+    return captain ? captain.title || captain.name || 'captain' : ids.size > 1 ? 'captains' : 'captain';
+  },
+  async reassign(items, target, verb, detail) {
+    const origin = this.rowId();
     const move = async (id, from, to) => {
       if (from === to) return;
       await client.manage({id, action:to ? 'assign' : 'unassign', value:to || from});
@@ -300,7 +316,7 @@ const treeActions = {
     if (result.done.length) this.remember({label:'captain change', run:() => this.each(result.done, item => move(item.id, target, item.parentId))});
     if (target && !workTree.config.expanded.includes(target)) workTree.expand(target, true);
     this.selected.clear(); workTree.render(); this.refocus(origin);
-    this.report(target ? 'Assigned' : 'Removed from captain:', result, target ? 'to ' + rows.find(row => row.value === target).label : '');
+    this.report(verb, result, detail);
   },
   async treeStop(items) {
     const working = items.filter(item => item.status === 'working');
@@ -309,6 +325,10 @@ const treeActions = {
     if (result.failed.length) this.report('Stopped', result);
     else say('Stop sent to ' + this.label(result.done) + '.');
     setTimeout(() => workTree.refresh(true).catch(() => {}), 1500);
+  },
+  async treeSource([item]) {
+    await desk.openLink('https://capy.ai/thread/' + item.id);
+    say('Opened ' + this.name(item) + ' in ' + providerInfo.name + '.', 4000);
   },
   async treeCopyLink(items) {
     await desk.copyText(items.map(item => 'https://capy.ai/thread/' + item.id).join('\n'));
