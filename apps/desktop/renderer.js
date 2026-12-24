@@ -273,9 +273,7 @@ async function traverseHistory(delta) {
     updateTarget = view.target;
     const card = [...$('entries').children].find(node => node.dataset.messageId === view.target);
     card?.classList.add('jump-target');
-    pane = view.pane;
-    const focus = view.focus.startsWith('thread:') ? [...$('threads').querySelectorAll('button')].find(node => node.dataset.id === view.focus.slice(7)) : $(view.focus);
-    (focus ?? $(view.pane)).focus({ preventScroll: true });
+    $('conversation').focus({ preventScroll: true });
     draft.setSelectionRange(...view.selection);
     restorePaneState(view.item?.id, view.modal);
     restoreReferenceFocus(view.referenceFocus);
