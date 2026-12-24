@@ -46,18 +46,19 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await push('assistant',{callId:'first',text:' and another fragment'});
   await push('transcript',{id:'first-reply',callId:'first',source:'assistant',text:'Delivered exact **reply**',createdAt:'2026-11-24T12:02:00Z'},'01J00000000000000000000012');
   await page.waitForFunction(()=>document.querySelector('[data-message-id="first-reply"] strong')?.textContent==='reply'&&!document.querySelector('[data-preview="first"]'));
-  assert.equal(await page.locator('[data-role="user"]').count(),1,'clientKey dedupe while POST unresolved');
+  await checkWaiting('Deferred message');assert.equal(await page.locator('.outbox-row').count(),1,'clientKey dedupe while POST unresolved');
   await page.evaluate(()=>{draft.value='Newer typing survives';});
-  await page.evaluate(()=>{$('conversation').focus();const p=chatText().text.indexOf('Deferred message');chatPosition=p+2;chatAnchor=p+6;paintChat(false);globalThis.selectedBeforeReceipt=chatText().text.slice(selectedChat(chatText()).from,selectedChat(chatText()).to);});
+  await page.evaluate(()=>{$('conversation').focus();const p=chatText().text.indexOf('Stable history');chatPosition=p+2;chatAnchor=p+6;paintChat(false);globalThis.selectedBeforeReceipt=chatText().text.slice(selectedChat(chatText()).from,selectedChat(chatText()).to);});
   await app.evaluate((_,id)=>posts[0].resolve(Response.json({id,deduped:false})),receiptId);
   await page.waitForFunction(()=>!pending);assert.equal(await page.evaluate(()=>draft.value),'Newer typing survives');
   assert.equal((await page.evaluate(()=>duplicate)).id,receiptId);
-  await page.waitForFunction(()=>!document.querySelector('.outbox-row'));
+  await page.locator('.outbox-state',{hasText:'Picked up'}).waitFor();
   assert.equal(await page.evaluate(()=>chatText().text.slice(selectedChat(chatText()).from,selectedChat(chatText()).to)),await page.evaluate(()=>selectedBeforeReceipt));
-  await checkRows(); await shot('accepted.png');
+  await shot('picked-up.png');
   assert.equal(await streams(),firstStreams,'Healthy stream stays open across send');
   await app.evaluate((_,{key,id})=>{rows=[{id,source:'user',clientKey:key,text:'Deferred message',createdAt:'2026-11-24T12:01:00Z'},{id:'first-reply',callId:'first',source:'assistant',text:'Delivered exact **reply**',createdAt:'2026-11-24T12:02:00Z'}];holdHistory=false;releaseHistory();},{key,id:receiptId});
   await page.waitForFunction(()=>!messageBusy&&!liveStream.rendering&&!liveStream.dirty);
+  await page.waitForFunction(()=>!document.querySelector('.outbox-row'));await checkRows();await shot('delivered.png');
   assert.equal(await page.locator('[data-role="user"]').count(),1);assert.equal(await page.locator('[data-message-id="first-reply"]').count(),1);
   await push('run',{phase:'end'});await push('status',{threadId:'a',status:'idle'});await page.waitForFunction(()=>thread.status==='idle');
   await page.waitForFunction(()=>!document.querySelector('[data-id="a"] .working'));
@@ -87,7 +88,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await app.evaluate(()=>posts[5].resolve(Response.json({id:'01J00000000000000000000014',deduped:false})));await page.waitForFunction(()=>!pending);assert.equal(await page.evaluate(()=>draft.value),'');
   await push('turn',{phase:'start'});await push('assistant',{callId:'dropped',text:'Discard me'});await page.waitForFunction(()=>document.querySelector('[data-preview="dropped"]'));
   await push('turn',{phase:'end',outcome:'dropped'});await push('run',{phase:'end'});await page.waitForFunction(()=>!document.querySelector('[data-preview="dropped"]'));
-  await page.locator('#connection-mode').selectOption('mock');await page.waitForFunction(()=>demoMode&&!messageBusy);
+  await page.evaluate(()=>{$('workspace-actions').open=true;});await page.locator('#connection-mode').selectOption('mock');await page.waitForFunction(()=>typeof liveStream!=='undefined'&&demoMode&&!messageBusy);
   assert.equal(await page.evaluate(()=>outgoing.items.size),0,'Account/mode reload isolates pending and accepted sends');
   console.log('PASS deferred POST/history, immediate pending, live delivery/commit before HTTP, dedupe, queue/run/idle, drafts, rejection/uncertainty/same-key retry, malformed receipt, navigation, ended SSE and Mock isolation');
   async function checkWaiting(text) {

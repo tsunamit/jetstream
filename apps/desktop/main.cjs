@@ -87,6 +87,10 @@ const operations = {
     if(!opaque(id))throw Error('Invalid conversation ID.');
     return provider.call('metadata',id);
   },
+  capacity: () => provider.call('capacity'),
+  usage: () => provider.call('usage'),
+  hostStats: () => require('./host-stats.cjs').read(),
+  providerLimits: service => require('./provider-limits.cjs').limits(service),
   referenceContext: (kind,id) => provider.call('context',kind,id),
   threadReadState: async id => {
     if(!opaque(id))throw Error('Invalid conversation ID.');
@@ -289,7 +293,7 @@ app.whenReady().then(async () => {
           args.pop();
           if(context.scope!==provider.scope || context.generation!==provider.generation)throw new ProviderError('stale','Provider or account changed. Reload this view.');
         }
-        if (connection.busy && !['status','changelog','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'].includes(name)) throw Error('Connection change in progress.');
+        if (connection.busy && !['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'].includes(name)) throw Error('Connection change in progress.');
         const write = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'].includes(name) || name === 'media' && args[2] === 'save';
         if (write) connection.activeWrites++;
         try {

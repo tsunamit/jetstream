@@ -116,6 +116,7 @@ const workTree = {
       if(row.section){li.className='tree-section';li.textContent=(row.section+(row.section==='pinned'?'':' · '+sortNames[this.config.sort])).toUpperCase();list.append(li);continue;}
       const item=row.item,b=document.createElement('button');b.dataset.id=item.id;b.dataset.parent=row.parent||'';b.className='tree-row';b.classList.toggle('tree-context',Boolean(row.context));b.style.paddingLeft=(8+row.depth*28)+'px';
       b.style.setProperty('--tree-depth',row.depth);
+      if(row.parent&&row.parent===item.parentId)b.classList.add('tree-crew');
       b.dataset.kind=item.isDraft?'draft':item.isProject?'project':item.isCaptain?'captain':'thread';
       b.setAttribute('role',this.config.mode==='tree'?'treeitem':'listitem');b.setAttribute('aria-level',String(row.depth+1));
       if(item.id===(newThread.active?newThread.draft.id:thread?.id))b.setAttribute('aria-current','true');

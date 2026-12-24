@@ -17,6 +17,10 @@ function api(key, fetcher = fetch, signal) {
     if (!response.ok) {
       if(body && path.endsWith('/message') && response.status===400){
         const error=await response.json().catch(()=>({}));
+        if(error._tag==='ModelSelection.Rejected'&&error.health?.state==='usage_exhausted'){
+          const resets=new Date(error.health.resetsAt);
+          throw Error('Usage limit reached for this model.'+(error.health.resetsAt&&!Number.isNaN(resets.getTime())?' Resets '+resets.toLocaleString()+'.':'')+' Choose another model or wait. Your draft and next-message choice are preserved.');
+        }
         if(error._tag==='ModelSelection.Rejected')throw Error('Selected model was rejected. Reload models and choose again. Your draft and next-message choice are preserved.');
       }
       if(body && path.endsWith('/message') && response.status===409){
@@ -51,6 +55,9 @@ function api(key, fetcher = fetch, signal) {
     captains: cursor => request('captains', {limit:30, cursor}),
     captain: id => request('captains/' + messages(id).slice(8)),
     models: () => request('models'),
+    balance: () => request('usage/balance'),
+    docks: () => request('docks'),
+    usage: () => request('usage'),
     create: body => request('threads', {}, body),
     createCaptain: body => request('captains', {}, body),
     threads: (projectId, cursor) => request('threads', { projectId, cursor, limit: 30 }),

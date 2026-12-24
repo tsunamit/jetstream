@@ -36,6 +36,7 @@ html[data-web-events=reconnecting] #status-connection::after{content:" · host r
   gap:3px; border:0;
 }
 #threads .thread-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#threads .tree-crew .thread-name { margin-left:9px; }
 #threads [data-kind=project] { color:var(--hl-select); }
 #threads [data-kind=captain] { color:var(--hl-info); }
 #threads [aria-expanded] .thread-name { line-height:24px!important; }

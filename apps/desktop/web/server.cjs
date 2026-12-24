@@ -84,6 +84,10 @@ const operations = {
   changelog: () => changelog.read(),
   dev: () => { throw Error('Dev reload is a desktop feature. The web client reloads from the server.'); },
   conversationMetadata: id => { if (!opaque(id)) throw Error('Invalid conversation ID.'); return provider.call('metadata', id); },
+  capacity: () => provider.call('capacity'),
+  usage: () => provider.call('usage'),
+  hostStats: () => require('../host-stats.cjs').read(),
+  providerLimits: service => require('../provider-limits.cjs').limits(service),
   referenceContext: (kind, id) => provider.call('context', kind, id),
   threadReadState: async id => {
     if (!opaque(id)) throw Error('Invalid conversation ID.');
@@ -212,7 +216,7 @@ function media(id, fileId) {
 }
 
 const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
-const connectionSafe = ['status','changelog','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
+const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
 const pageId = value => /^[a-f0-9-]{36}$/.test(value) ? value : '';
 async function invoke(name, args, page) {
   try {
