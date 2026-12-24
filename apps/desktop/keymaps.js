@@ -113,6 +113,8 @@
     treeRename:['Tree: rename','navigator',['r']],
     treeSelect:['Tree: select row and move on','navigator',['v']],
     treeAssign:['Tree: assign to captain','navigator',['c']],
+    treeLeave:['Tree: move out of captain','navigator',['C']],
+    treeSource:['Tree: open in source app','navigator',['gx']],
     treeStop:['Tree: stop agent','navigator',['s']],
     treeCopyLink:['Tree: copy link','navigator',['y']],
     treeSort:['Tree: change sort','navigator',['S']],

@@ -145,13 +145,25 @@ if (process.argv[2] === '--host') {
     await focus('d'); await press('v', 'v'); await drag('a', 'e', 'after'); await said(/^Moved 2 threads · /); assert.equal(await ids(), 'b c e d a cap');
     await press('u'); await said(/^Undid move/); assert.equal(await ids(), 'b d a c e cap'); await calls();
 
+    await calls();
+    await focus('a'); await press('C'); await said(/^Not under a captain/);
+    await press('E'); await focus('crew'); await press('m'); await menu.waitFor();
+    assert.match(await menu.innerText(), /Move out of Captain/); assert.match(await menu.innerText(), /Open thread in Capy/); await shot('crew-menu'); await press('Escape');
+    await press('C'); await said(/^Moved out FIX-9 · from Captain · u undo$/); assert.equal(await focused(), 'crew'); await shot('moved-out');
+    await page.evaluate(() => workTree.refresh(true)); assert.equal(await page.evaluate(() => treeActions.item('crew').parentId ?? null), null, 'the server moved it too');
+    await press('u'); await said(/^Undid captain change/); assert.equal(await page.evaluate(() => treeActions.item('crew').parentId), 'cap');
+    assert.deepEqual((await calls()).map(call => call.slice(0, 2)), [['DELETE', 'captains/cap/crew/crew'], ['POST', 'captains/cap/crew']]);
+    await press('W'); await context.route('https://capy.ai/**', route => route.fulfill({contentType:'text/html', body:'Capy'}));
+    await focus('d'); const opened = context.waitForEvent('page'); await press('g', 'x'); const capy = await opened; await capy.waitForURL('https://capy.ai/thread/d');
+    await said(/^Opened FIX-4 in Capy/); await capy.close(); assert.deepEqual(await calls(), [], 'opening the source writes nothing');
+    await page.bringToFront(); await focus('d'); await press('g', 'g'); assert.equal(await focused(), 'b', 'gg still jumps to the top');
     await page.evaluate(() => workTree.refresh(true)); assert.equal(await ids(), 'b d a c e cap', 'server state agrees after a refresh');
     await page.setViewportSize({width:1000, height:300}); await focus('b'); await press('G');
     const clear = await page.evaluate(() => document.activeElement.getBoundingClientRect().bottom <= document.getElementById('tree-hints').getBoundingClientRect().top + 1);
     assert.equal(clear, true, 'key hints never cover the cursor');
     await press('m'); await menu.waitFor(); const box = await menu.boundingBox(); assert.ok(box.y >= 0 && box.y + box.height <= 300); await shot('short'); await press('Escape');
     assert.deepEqual(errors, []);
-    console.log('PASS: pins, static order, drag, menu, archive and undo, confirmations, failures, rename, captains, links, stop, selection, archived rows and short layout');
+    console.log('PASS: pins, static order, drag, menu, archive and undo, confirmations, failures, rename, captains, moving out, source and copied links, stop, selection, archived rows and short layout');
   } finally {
     await browser.close(); host.kill();
     fs.rmSync(data, {recursive:true, force:true});
