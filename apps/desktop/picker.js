@@ -89,13 +89,13 @@ function renderPicker(preserve = true, reveal = !preserve) {
     kind:collection, minutes:item.activityMinutes ?? data.activity.find(activity => activity.threadId === item.id)?.minutes ?? (!demoMode&&item.lastActivityAt?Math.max(0,(Date.now()-Date.parse(item.lastActivityAt))/60000):undefined)
   })).sort((a, b) => collection === 'pins' ? pins.indexOf(a.id) - pins.indexOf(b.id) : (visits.get(b.id) ?? 0) - (visits.get(a.id) ?? 0) || (a.minutes ?? Infinity) - (b.minutes ?? Infinity)) :
     data.activity.filter(item => item.kind === collection).slice().sort((a, b) => a.minutes - b.minutes);
-  matches = items.filter(item => fuzzy(search.value, item.title + ' ' + item.detail + ' ' +
-    contexts.find(t => t.id === item.threadId)?.code + ' ' + data.projects.find(p => p.id === contexts.find(t => t.id === item.threadId)?.projectId)?.name));
+  matches = CentralSearch.search(items, search.value, item => item.title || '', item => item.title + ' ' + item.detail + ' ' +
+    contexts.find(t => t.id === item.threadId)?.code + ' ' + data.projects.find(p => p.id === contexts.find(t => t.id === item.threadId)?.projectId)?.name);
   if(collection==='centralSearch')matches=CentralSearch.rows(data,search.value,visits,item=>typeof readState!=='undefined'?readState.value(item):item.hasUnreads).map(item=>{
     const known=messageCache.get(item.id)?.items.findLast(entry=>['user','assistant'].includes(entry.source)&&typeof entry.text==='string'&&entry.text.trim());
     return known&&!item.ask?.text?{...item,detail:'Loaded message · '+known.text.trim().slice(0,600)}:item;
   });
-  if(collection==='commands')matches=commandDescriptors(commandContext).filter(item=>item.available && fuzzy(search.value,item.label+' '+item.id+' '+item.scope)).map(item=>({
+  if(collection==='commands')matches=CentralSearch.search(commandDescriptors(commandContext).filter(item=>item.available),search.value,item=>item.label,item=>item.label+' '+item.id+' '+item.scope).map(item=>({
     ...item,title:item.label,detail:item.scope+' · '+(mappingLabel(item.id)||'Unmapped · available here')
   }));
   if(identity){const index=matches.findIndex(item=>item.id===identity);if(index>=0)selected=index;}

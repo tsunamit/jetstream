@@ -19,3 +19,17 @@ test('central hierarchy uses IDs, explicit asks and authoritative unread, not wa
  assert.equal(rows(data,'release',new Map())[0].id,'c');
  assert.equal(rows(data,'',new Map(),i=>i.id==='wait')[2].id,'wait');
 });
+test('typed words in a title outrank scattered letters, even on threads that need input',()=>{
+ const thread=(id,title,extra)=>({id,title,projectId:'p',...extra});
+ const data={projects:[{id:'p',name:'Jetstream'},{id:'t',name:'Theme lab'}],captains:[],threads:[
+  thread('scattered','Tighten the message list',{needsYou:true,hasUnreads:true}),
+  thread('project','Inspect colors',{projectId:'t',hasUnreads:true}),
+  thread('inside','Rethemed sidebar',{hasUnreads:true}),
+  thread('word','Add a dark theme'),thread('word-unread','Fix Theme picker',{hasUnreads:true}),
+  thread('exact','Theme'),thread('none','Zoom')],activity:[]};
+ const ids=query=>rows(data,query,new Map([['scattered',9]])).map(item=>item.id);
+ assert.deepEqual(ids('theme'),['exact','word-unread','word','inside','project','scattered']);
+ assert.deepEqual(ids(' THEME '),ids('theme'));
+ assert.equal(ids('dark theme')[0],'word');
+ assert.equal(ids('')[0],'scattered');
+});
