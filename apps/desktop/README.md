@@ -35,7 +35,7 @@ Mock mode uses sample data and makes no API calls, even with a saved credential.
 
 ## Web client (desktop browsers and iPad)
 
-The compact explorer uses 24px rows. Switch projects in the header and open **⋯** for filters, refresh, quick jumps and activity. In the sample workspace, choose **⋯ → Work tree** to try the hierarchy. Use `j`/`k` or Ctrl-N/P to move, `h`/`l` to fold or expand, and Enter to open a conversation.
+The compact explorer uses 24px rows. Switch projects in the header and open **⋯** for filters, refresh, marks and activity. In the sample workspace, choose **⋯ → Work tree** to try the hierarchy. Use `j`/`k` or Ctrl-N/P to move, `h`/`l` to fold or expand, and Enter to open a conversation.
 
 The same renderer runs in a browser. `web/server.cjs` is a small Node host that replaces Electron's preload/IPC bridge: `web/desk.js` exposes the same `window.desk` surface over same-origin HTTP POST, and provider streams, config changes and source updates arrive over one Server-Sent Events connection. Provider, API, dedupe, validation and keymap code are the existing modules; nothing in the Mac app changes.
 
@@ -164,21 +164,32 @@ The preview uses an actual active ask, a known loaded user/assistant message (la
 
 Run `node central-search-smoke.cjs /path/to/screenshots` for the isolated fake-API hidden interaction suite; `npm test` includes hierarchy/ranking and custom-map coverage.
 
-## Telescope + quick-jump prototype
+## Picker views and marks
 
-In demo mode, Command+K on Mac or Ctrl+Shift+K on Linux opens Recent results; Ctrl+K is reserved for window-up navigation. The collections share fuzzy search, keyboard selection, and a preview. Enter opens a result; Esc cancels without changing your thread or draft. Recent results represent individual turns, not completed tasks, and jump to the exact update.
+Every collection shares fuzzy search, keyboard selection and a preview. Enter opens a result; Esc cancels without changing your thread or draft. An icon tells Captains (wheel) from threads (speech bubble).
 
-Normal-mode shortcuts:
+| Keys | View |
+| --- | --- |
+| `Space r t` | Everything, ordered by your last message |
+| `Space r c` | Captains only, ordered by your last message |
+| `Space r v` | View stack: the Ctrl+O / Ctrl+I history and where you are in it |
+| `Space h` | Marks list |
+| `Space a` | Mark the open thread |
+| `Space 1`–`4` | Jump to a mark |
+| `Space r r` / `Space n` | Running / Needs me |
+| `Space r d` | Recent results (demo only) |
 
-- Space, r, d: recently done turns (Recent results, not completed tasks).
-- Space, r, t: recent threads across all demo projects.
-- Space, r, c: recently visited captain contexts.
-- Space, r, r / Space, n: Running / Needs me.
-- Space, a: pin or unpin the current thread (up to four).
-- Space, 1–4: jump to a pinned thread.
-- Space, h: open the pinned picker.
+**Recent.** The Capy API reports a thread's last activity, not when you last wrote. Jetstream records the time when you send or create here, and when an opened thread's loaded history contains a message from a person. Agent messages do not count. The API does not say which person is you, so a teammate's message in a shared thread counts too. Threads with no known message follow, by last activity; rows say `you` or `active` to show which time they use. Archived threads are left out.
 
-Pins survive restarts in the local demo profile; viewed-result markers and visit history last for the session. Sample pickers cover Jetstream and Observatory (Field Notes remains an empty-project fixture). Opening a result, thread, captain or pin retains its actual project and context identity, including crew parent identity, and history restores drafts across projects and focuses chat. Recent threads prioritize contexts actually visited in this session, then activity age. Recent captains includes only captain contexts actually opened in this session, not captains inferred from ordinary crew threads or names. Open a captain from its project navigator to start its visit history. Previews and picker cancellation do not count as visits. Visits are not API activity timestamps. Live threads, running, needs-you and Captain visits are API-backed; historical results and persistent pins remain sample-only. No transcript full-text search is implemented.
+**View stack.** Newest is on top, with the current view selected. `+1` is one Ctrl+I away and `−1` one Ctrl+O away. Enter moves there and keeps the whole stack.
+
+**Marks.** The list opens in Browse: `dd` cuts, `p` / `P` pastes below / above, `J` / `K` moves, `u` undoes. `/` or `i` filters; reordering waits until the filter is clear. The preview has buttons for the same moves. All keys are remappable. Marks are separate from Capy pins in the tree.
+
+Marks and sent times live in this browser or desktop profile, per connected account. They do not sync between devices.
+
+`npm run picker-views-smoke -- /path/to/screenshots` drives these views against a fake live API.
+
+In demo mode, Command+K on Mac or Ctrl+Shift+K on Linux opens Recent results; Ctrl+K is reserved for window-up navigation. Recent results represent individual turns, not completed tasks, and jump to the exact update. No transcript full-text search is implemented.
 
 Run `node picker-smoke.cjs /path/to/screenshots` in a graphical session to verify the pickers.
 Run `node history-smoke.cjs /path/to/screenshots` to verify the view-history return path, branching, boundaries, restoration, and input safety.

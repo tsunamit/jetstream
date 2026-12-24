@@ -42,17 +42,18 @@
     markUnread: ['Mark thread unread', 'navigation', ['<leader>mu']],
     settings: ['Keymaps settings', 'navigation', ['<leader>,']],
     resultsGlobal: ['Quick opener (including from reply)', 'global', ['<D-S-k>']],
-    threads: ['Recent threads · all projects', 'navigation', ['<leader>rt']],
-    captains: ['Recent captain visits', 'navigation', ['<leader>rc']],
+    threads: ['Recent by your last message · all', 'navigation', ['<leader>rt']],
+    captains: ['Recent by your last message · captains', 'navigation', ['<leader>rc']],
+    views: ['View stack', 'navigation', ['<leader>rv']],
     running: ['Running picker', 'navigation', ['<leader>rr']],
     needs: ['Needs me picker', 'navigation', ['<leader>n']],
     results: ['Recently done turns · results (demo)', 'navigation', ['<leader>rd']],
-    pins: ['Pinned picker', 'navigation', ['<leader>h']],
-    pin: ['Pin / unpin thread', 'navigation', ['<leader>a']],
-    pin1: ['Quick jump 1', 'navigation', ['<leader>1']],
-    pin2: ['Quick jump 2', 'navigation', ['<leader>2']],
-    pin3: ['Quick jump 3', 'navigation', ['<leader>3']],
-    pin4: ['Quick jump 4', 'navigation', ['<leader>4']],
+    pins: ['Marks: open list', 'navigation', ['<leader>h']],
+    pin: ['Marks: add thread', 'navigation', ['<leader>a']],
+    pin1: ['Marks: jump to 1', 'navigation', ['<leader>1']],
+    pin2: ['Marks: jump to 2', 'navigation', ['<leader>2']],
+    pin3: ['Marks: jump to 3', 'navigation', ['<leader>3']],
+    pin4: ['Marks: jump to 4', 'navigation', ['<leader>4']],
     normal: ['Reply: enter composer normal', 'composer', ['<Esc>', 'jk']],
     send: ['Queue reply', 'composer', ['<C-Enter>']],
     pickerNext: ['Next picker result', 'picker', ['<Down>', '<C-n>']],
@@ -127,6 +128,12 @@
     pickerBrowsePrevious:['Picker browse: previous row','pickerBrowse',['k']],
     pickerBrowseMode:['Picker: browse results','picker',['<C-g>']],
     pickerBrowseQuery:['Picker browse: edit query','pickerBrowse',['i']],
+    markCut:['Marks list: cut','pickerBrowse',['dd']],
+    markPaste:['Marks list: paste below','pickerBrowse',['p']],
+    markPasteAbove:['Marks list: paste above','pickerBrowse',['P']],
+    markMoveDown:['Marks list: move down','pickerBrowse',['J']],
+    markMoveUp:['Marks list: move up','pickerBrowse',['K']],
+    markUndo:['Marks list: undo','pickerBrowse',['u']],
     chatLoadOlder:['Chat: load earlier page','chat',['[m']],
     chatLoadNewer:['Chat: load newer page','chat',[']m']]
   });
@@ -247,7 +254,7 @@
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',toggleToolActivity:'View',changelog:'View',usage:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',toggleToolActivity:'View',changelog:'View',usage:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];

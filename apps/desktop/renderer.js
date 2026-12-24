@@ -96,6 +96,7 @@ const outgoing = {
     try {
       const receipt=await client.send(entry.threadId,entry.text,entry.clientKey,entry.model);
       if(!receipt||typeof receipt.id!=='string'||!receipt.id.length||receipt.id.length>256||typeof receipt.deduped!=='boolean')throw Error('Invalid send receipt. Delivery is uncertain; retry uses the same message ID.');
+      noteSent(entry.threadId,entry.createdAt);
       entry.receiptId=receipt.id;entry.delivery=receipt.delivery;entry.state='accepted';
       workActivity.accepted(entry.threadId);
       conversationControls.sent(entry);
@@ -469,6 +470,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
 
 async function messageNodes(items, id) {
     const visibility = showToolActivity;
+    noteSent(id,RecentViews.mine(items)?.createdAt);
     items=[...outgoing.project(items.filter(item=>!item.liveDelivery),id),...items.filter(item=>item.liveDelivery)];
     const existing = new Map([...$('entries').children].map(node=>[node.dataset.entryKey,node]));
     const nodes = await Promise.all(items.filter(item => visibleMessage(item) && (typeof item.text === 'string' && item.text.trim() || item.attachments?.length)).map(async item => {

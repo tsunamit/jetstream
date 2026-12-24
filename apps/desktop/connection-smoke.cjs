@@ -48,7 +48,7 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
     assert.equal(await page.evaluate(() => draft.value), '');
     assert.match(await page.locator('#saved-key-status').innerText(), /session only/);
     assert.equal(await page.evaluate(() => pins.length), 0); assert.equal(await page.evaluate(() => visits.has('c1')), false);
-    await page.evaluate(() => showPicker('pins')); assert.equal(await page.evaluate(() => collection), 'threads'); assert.equal(await page.locator('#picker [data-picker="pins"]').isDisabled(), true); await page.locator('#close-picker').click();
+    await page.evaluate(() => showPicker('pins')); assert.equal(await page.evaluate(() => collection), 'pins'); assert.equal(await page.locator('#picker-list [role=option]').count(), 0); await page.locator('#close-picker').click();
     await text('Live draft, shared thread ID');
     const liveCount = (await app.evaluate(() => fixtureCalls)).length;
     await mode('mock');
