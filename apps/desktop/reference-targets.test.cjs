@@ -46,3 +46,19 @@ test('public live commits preserve bounded sender and Drive identities without p
   payload.references=[{location:'ok',path:'x'.repeat(1025),version:'v1'}];
   assert.equal(sanitize({event:'transcript',data:JSON.stringify(payload)}).data.references.length,0);
 });
+test('capy.ai thread links resolve in the app and other capy.ai pages stay external',()=>{
+  const id='jam_01MAKSQ97BT5DXV2A49JRW980H';
+  for(const url of ['https://capy.ai/thread/'+id,'https://www.capy.ai/captain/'+id+'?from=slack'])assert.equal(R.resolve(url).id,id);
+  assert.deepEqual(R.resolve('https://capy.ai/thread/JETS-79'),{kind:'code',id:'JETS-79',label:'JETS-79'});
+  assert.equal(R.entity(R.resolve('https://capy.ai/thread/'+id),[{id,isCaptain:true}]).item.id,id);
+  for(const url of ['https://capy.ai/settings/api','https://capy.ai/thread/'+id+'/x','https://capy.ai.evil.example/thread/'+id])assert.equal(R.resolve(url).kind,'external',url);
+  assert.equal(R.resolve('http://capy.ai/thread/'+id),null);
+});
+test('code lookup accepts only a thread identity from the provider',async()=>{
+  const {capyProvider}=require('./provider-capy.cjs'),signal=()=>new AbortController().signal,urls=[];
+  const provider=id=>capyProvider({key:'k',mock:false,signal,transcriptSignal:signal,emit(){},fetcher:async url=>{urls.push(String(url));return Response.json({id,projectId:'p',title:'Found',status:'idle'});}});
+  assert.equal((await provider('jam_01MAKSQ97BT5DXV2A49JRW980H').context('code','JETS-79')).title,'Found');
+  assert.match(urls[0],/\/threads\/JETS-79$/);
+  await assert.rejects(provider('JETS-79').context('code','JETS-79'),/destination changed/);
+  await assert.rejects(provider('x').context('code','../JETS-79'),/Unsupported/);
+});

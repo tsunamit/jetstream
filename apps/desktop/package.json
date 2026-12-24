@@ -53,6 +53,7 @@
     "web": "node web/server.cjs --watch",
     "web-smoke": "node web/web-smoke.cjs",
     "create-smoke": "node web/create-smoke.cjs",
+    "links-smoke": "node web/links-smoke.cjs",
     "agent-phase-smoke": "node web/agent-phase-smoke.cjs",
     "changelog-smoke": "node web/changelog-smoke.cjs",
     "tree-actions-smoke": "node web/tree-actions-smoke.cjs",

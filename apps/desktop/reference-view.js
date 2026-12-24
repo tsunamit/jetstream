@@ -18,7 +18,7 @@ function referenceRows() {
 }
 function referenceCodeContext() {
   const data=workTree.enabled ? workTree.state.data : catalog;
-  return {rows:referenceRows(),prefixes:(data?.projects??[]).map(item=>item.code).filter(Boolean)};
+  return {rows:referenceRows(),prefixes:(data?.projects??[]).map(item=>item.code).filter(Boolean),lookup:!demoMode};
 }
 function currentReference() {
   const focused=document.activeElement.closest('[data-reference],.image-button');
@@ -26,6 +26,35 @@ function currentReference() {
   const piece = chatText().pieces.find(p=>chatPosition >= p.start && chatPosition < p.end);
   const node = piece && (piece.node.nodeType === Node.TEXT_NODE ? piece.node.parentElement : piece.node);
   return node?.closest('[data-reference]') ?? (piece?.object ? node : null);
+}
+function lineReference() {
+  const {text,pieces}=chatText(),newline=text.indexOf('\n',chatPosition),end=newline<0?text.length:newline;
+  const piece=pieces.find(p=>p.node.nodeType===Node.TEXT_NODE&&p.start>=chatPosition&&p.start<end&&p.node.parentElement.closest('[data-reference]'));
+  return piece?.node.parentElement.closest('[data-reference]') ?? null;
+}
+function leaveReferenceControl(node,opening) {
+  const article=node.closest('article'),pieces=chatText().pieces;
+  const piece=pieces.find(p=>node.contains(p.node)) ?? (opening?null:pieces.find(p=>article.contains(p.node)));
+  if(!piece)return false;
+  $('conversation').focus({preventScroll:true});
+  chatPosition=piece.start;paintChat();keyboardMode();
+  return true;
+}
+async function openCodeReference(code) {
+  const request=navigationRequest,source=thread?.id;
+  say('Looking up '+code+'…');
+  let found;
+  try {found=await client.reference('code',code);}
+  catch(error) {
+    if(request!==navigationRequest||changingConnection||thread?.id!==source)return;
+    if(!/HTTP 4(00|04|22)\b/.test(error.message))throw error;
+    say('The Capy API could not find '+code+'. Opening it on capy.ai instead.');
+    return desk.openLink('https://capy.ai/thread/'+code);
+  }
+  if(request!==navigationRequest||changingConnection||thread?.id!==source)return;
+  say('');
+  const item=referenceRows().find(row=>row.id===found.id) ?? found;
+  return openThread(item,{projectId:item.projectId,focus:'conversation'});
 }
 function referenceLabel(node) {
   const target=referenceNodes.get(node);
@@ -119,6 +148,7 @@ async function openReference(target) {
     const rows=referenceRows();
     const {item,error}=ReferenceTargets.entity(target,rows);
     if(item){const hydration=openThread(item,{projectId:item.projectId,focus:'conversation'});if(item.referencePending)await hydrateReferenceContext(item.referencePending,navigationRequest);return hydration;}
+    if(target.kind==='code'&&!demoMode&&!error.includes('ambiguous'))return openCodeReference(target.id);
     if(target.kind==='code'){say(error.includes('ambiguous') ? error : 'Cannot resolve '+target.id+': no exact thread mapping or supported code lookup. This may also be an issue code.');return;}
     if(rows.some(row=>row.id===target.id)||!/^jam_[A-Za-z0-9]{26}$/.test(target.id)){say(error);return;}
     const hydration=openThread({id:target.id,title:'Loading reference…',isCaptain:target.kind==='captain',referencePending:target},{focus:'conversation'});
@@ -139,8 +169,8 @@ async function openReference(target) {
   return showReferenceView(target);
 }
 function openCurrentReference() {
-  const node=currentReference();
-  if(!node){say('No reference under the chat cursor.');return;}
+  const node=currentReference() ?? lineReference();
+  if(!node){say('No reference under or after the chat cursor on this line.');return;}
   const target=referenceNodes.get(node);
   if(target)return openReference(target);
   if(node.matches('.image-button')){node.click();return;}

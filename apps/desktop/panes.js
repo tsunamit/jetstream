@@ -233,7 +233,7 @@ $('close-chat-search').onclick = () => $('chat-search').close();
 function activateChatObject() {
   const line=chatText().pieces.find(p=>p.start<=chatPosition&&p.end>chatPosition);
   if(line&&!line.object&&line.node.parentElement.closest('.tool-run,.conversation-fold > summary'))return ConversationBuffer.toggleFold();
-  const reference=currentReference();
+  const reference=currentReference() ?? lineReference();
   if(reference?.matches('[data-reference]'))return openCurrentReference();
   const piece = chatText().pieces.find(p => p.object && chatPosition >= p.start && chatPosition < p.end);
   if (!piece) return;

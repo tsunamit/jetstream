@@ -265,7 +265,7 @@ document.addEventListener('keydown', event => {
   if (['Control','Shift','Alt','Meta'].includes(event.key)) return;
   if(localFind.key(event))return;
   const target = event.target;
-  const {dialog,inComposer,scope} = effectiveScope(target);
+  let {dialog,inComposer,scope} = effectiveScope(target);
   if(dialog===referenceDialog && dialog) {
     const token=Keymaps.eventKey(event);
     const binding=keyBindings.find(b=>['back','forward'].includes(b.id)&&b.keys.length===1&&b.keys[0]===token);
@@ -277,6 +277,11 @@ document.addEventListener('keydown', event => {
   if (dialog && (dialog !== picker || ![search,$('picker-list')].includes(target))) { clearKeySequence(); return; }
   if (scope === 'editorPrompt') { clearKeySequence(); return; }
   if (scope === 'chatControl' && event.key === 'Escape') { event.preventDefault(); returnChatControl(); clearKeySequence(); return; }
+  if (scope === 'chatControl' && target.matches('#entries [data-reference]') && !keySequence.length) {
+    const token=Keymaps.eventKey(event),starts=keyBindings.filter(b=>b.keys[0]===token);
+    if(!['Enter',' '].includes(token)&&starts.some(b=>b.scope==='chat')&&!starts.some(b=>b.id!=='chatReference'&&bindingInContext(b,{scope,inComposer,target}))&&
+      leaveReferenceControl(target,starts.some(b=>b.id==='chatReference')))scope='chat';
+  }
   if (inComposer && !event.repeat) {
     const token=Keymaps.eventKey(event);
     const allowed=keyBindings.filter(b=>composerBindingActive(b,scope));

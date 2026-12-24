@@ -87,11 +87,12 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       return {id,item:result && result.id===id && result.status ? Shape.conversation(result) : null};
     },
     context:async (kind,id) => {
-      if(!['thread','captain'].includes(kind)||typeof id!=='string'||!/^jam_[A-Za-z0-9]{26}$/.test(id))throw Error('Unsupported reference identity.');
+      const code=kind==='code'&&typeof id==='string'&&/^[A-Z][A-Z0-9]{0,31}-[0-9]{1,12}$/.test(id);
+      if(!code&&(!['thread','captain'].includes(kind)||typeof id!=='string'||!/^jam_[A-Za-z0-9]{26}$/.test(id)))throw Error('Unsupported reference identity.');
       if(mock)throw Error('Reference is not in the demo workspace.');
       const current=api(key,fetcher,AbortSignal.any([signal(),transcriptSignal()]));
       const item=await (kind==='captain'?current.captain(id):current.thread(id));
-      if(item.id!==id)throw Error('Reference destination changed.');
+      if(code?!/^jam_[A-Za-z0-9]{26}$/.test(item.id):item.id!==id)throw Error('Reference destination changed.');
       return Shape.conversation({...item,isCaptain:kind==='captain'});
     },
     attachment:(id,fileId,loadSignal) => api(key,fetcher,AbortSignal.any([signal(),loadSignal])).attachment(id,fileId),
