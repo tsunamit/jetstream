@@ -82,7 +82,7 @@ treeMenu.build();
 
 const plural = (count, word = 'thread') => count + ' ' + word + (count === 1 ? '' : 's');
 const treeActions = {
-  selected:new Set(), undos:[], changes:new Map(), busy:false, moved:null,
+  selected:new Set(), undos:[], changes:new Map(), busy:false, moved:null, drag:null,
   name(item) { return item.code || '“' + (item.title || item.name || 'Untitled thread') + '”'; },
   label(items) { return items.length === 1 ? this.name(items[0]) : plural(items.length); },
   item(id) { return [...workTree.state.data.threads, ...workTree.state.data.captains].find(item => item.id === id); },
@@ -327,12 +327,16 @@ const treeActions = {
     }
     return groups;
   },
+  siblings(ids) { return [...this.groups()].find(([, group]) => ids.every(id => group.includes(id))) || []; },
   move(items, delta) {
-    const ids = items.map(item => item.id), focus = this.rowId(), config = workTree.config;
-    const [key, siblings] = [...this.groups()].find(([, group]) => ids.every(id => group.includes(id))) || [];
+    const ids = items.map(item => item.id), [key, siblings] = this.siblings(ids);
     if (!siblings) { say('Select threads from one list to move them together.', 4000); return; }
     const next = WorkTree.shift(siblings, ids, delta);
     if (next.every((id, index) => id === siblings[index])) { say(delta < 0 ? 'Already at the top.' : 'Already at the bottom.', 3000); return; }
+    this.reorder(items, key, next, delta < 0 ? ' up' : ' down');
+  },
+  reorder(items, key, next, direction = '') {
+    const focus = this.rowId(), config = workTree.config;
     const before = {sort:config.sort, order:config.order, pinOrder:config.pinOrder}, switched = key !== 'pinned' && config.sort !== 'manual';
     if (key === 'pinned') config.pinOrder = WorkTree.place(workTree.state.pins(config), next).slice(0, 5000);
     else { config.order = WorkTree.place(workTree.state.ordered(config), next).slice(0, 5000); config.sort = 'manual'; }
@@ -343,12 +347,46 @@ const treeActions = {
     if (switched) workTree.controls();
     workTree.render(); this.refocus(focus); this.saveSoon();
     const sort = primaryMappingLabel('treeSort');
-    say('Moved ' + this.label(items) + (delta < 0 ? ' up' : ' down') + (switched ? ' · sort is now My order' : '') + this.undoHint() + (switched && sort ? ' · ' + sort + ' change sort' : ''));
+    say('Moved ' + this.label(items) + direction + (switched ? ' · sort is now My order' : '') + this.undoHint() + (switched && sort ? ' · ' + sort + ' change sort' : ''));
+  },
+  dragStart(event) {
+    const id = event.target.closest?.('button[data-id]')?.dataset.id, item = this.item(id);
+    if (!item || this.busy) { event.preventDefault(); return; }
+    const items = this.selected.has(id) ? this.targets() : [item], [, siblings] = this.siblings(items.map(item => item.id));
+    if (!siblings) { event.preventDefault(); say('Select threads from one list to move them together.', 4000); return; }
+    this.row(id).focus({preventScroll:true});
+    this.drag = {items, siblings, target:null, after:false, stale:false};
+    event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', this.label(items));
+    for (const item of items) this.row(item.id)?.classList.add('tree-dragging');
+  },
+  dragOver(event) {
+    if (!this.drag) return;
+    const row = event.target.closest?.('button[data-id]'), id = row?.dataset.id, {items, siblings} = this.drag;
+    this.dropMark();
+    this.drag.target = null;
+    if (!row || !siblings.includes(id) || items.some(item => item.id === id)) return;
+    event.preventDefault(); event.dataTransfer.dropEffect = 'move';
+    const box = row.getBoundingClientRect();
+    this.drag.target = id; this.drag.after = event.clientY > box.top + box.height / 2;
+    row.classList.add(this.drag.after ? 'tree-drop-after' : 'tree-drop-before');
+  },
+  dropMark() { for (const row of navigatorRows()) row.classList.remove('tree-drop-before', 'tree-drop-after'); },
+  dragEnd(drop = false) {
+    const drag = this.drag;
+    if (!drag) return;
+    this.drag = null; this.dropMark();
+    for (const row of navigatorRows()) row.classList.remove('tree-dragging');
+    if (drag.stale) workTree.render();
+    if (!drop || !drag.target) return;
+    const ids = drag.items.map(item => item.id), [key, siblings] = this.siblings([...ids, drag.target]);
+    if (!siblings) { say('The list changed. Try the move again.', 4000); return; }
+    const next = WorkTree.insert(siblings, ids, drag.target, drag.after);
+    if (next.some((id, index) => id !== siblings[index])) this.reorder(drag.items, key, next);
   },
   saveSoon() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => workTree.save(), 250); },
   async treeSort() {
     const origin = this.rowId(), current = workTree.config.sort;
-    const sort = await treeMenu.open({title:'Sort threads', placeholder:'Find a sort', rows:[['recent', 'Recent activity'], ['name', 'Name'], ['status', 'Status'], ['manual', 'My order']].map(([value, label]) => ({value, label:label + (value === current ? ' · current' : ''), start:value === current})), anchor:this.row(origin)});
+    const sort = await treeMenu.open({title:'Sort threads', placeholder:'Find a sort', rows:[['manual', 'My order'], ['recent', 'Recent activity'], ['name', 'Name'], ['status', 'Status']].map(([value, label]) => ({value, label:label + (value === current ? ' · current' : ''), start:value === current})), anchor:this.row(origin)});
     this.resume(origin);
     if (!sort) return;
     workTree.setSort(sort); workTree.controls(); workTree.render(); this.refocus(origin); workTree.save();
@@ -415,6 +453,11 @@ $('navigator').addEventListener('keydown', event => {
   if (event.key !== 'Escape' || event.defaultPrevented || !treeActions.selected.size) return;
   event.preventDefault(); treeActions.clear();
 });
+$('threads').addEventListener('dragstart', event => treeActions.dragStart(event));
+$('threads').addEventListener('dragover', event => treeActions.dragOver(event));
+$('threads').addEventListener('dragleave', event => { if (treeActions.drag && !$('threads').contains(event.relatedTarget)) { treeActions.drag.target = null; treeActions.dropMark(); } });
+$('threads').addEventListener('drop', event => { if (treeActions.drag) { event.preventDefault(); treeActions.dragEnd(true); } });
+$('threads').addEventListener('dragend', () => treeActions.dragEnd());
 $('threads').addEventListener('contextmenu', event => {
   const row = event.target.closest('button[data-id]');
   if (!row || !workTree.enabled) return;

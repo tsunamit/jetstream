@@ -9,6 +9,7 @@ if (process.argv[2] === '--host') {
   let failNext = '';
   process.on('message', message => {
     if (message.calls) process.send({calls:calls.splice(0)});
+    if (message.active) rows.get(message.id).lastActivityAt = message.active;
     if (message.status) Object.assign(rows.get(message.id), {status:message.status});
     if (message.fail) failNext = message.fail;
   });
@@ -64,7 +65,10 @@ if (process.argv[2] === '--host') {
 
     await load();
     assert.equal(await ids(), 'b a c d e cap', 'Capy pins lead the tree');
-    assert.deepEqual(await page.locator('.tree-section').allTextContents(), ['PINNED', 'THREADS · RECENT', 'CAPTAINS · RECENT']);
+    assert.deepEqual(await page.locator('.tree-section').allTextContents(), ['PINNED', 'THREADS · MY ORDER', 'CAPTAINS · MY ORDER']);
+    host.send({id:'e', active:'2026-12-24T09:30:00Z'}); await page.evaluate(() => workTree.refresh(true));
+    assert.equal(await ids(), 'b a c d e cap', 'activity never moves a row by default');
+    host.send({id:'e', active:'2026-12-24T09:05:00Z'}); await page.evaluate(() => workTree.refresh(true));
     await focus('c'); await shot('tree');
 
     await press('p'); await said(/^Pinned FIX-3 · u undo$/);
@@ -79,7 +83,7 @@ if (process.argv[2] === '--host') {
     await press('J'); await said(/^Already at the bottom/);
     await page.waitForTimeout(400); await load(); assert.equal(await ids(), 'b a d e c cap', 'My order survives a reload');
     assert.deepEqual(await calls(), [], 'ordering never writes to Capy');
-    await focus('a'); await press('S', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'Enter');
+    await focus('a'); await press('S', 'ArrowDown', 'Enter');
     await page.waitForFunction(() => workTree.config.sort === 'recent'); assert.equal(await ids(), 'b a c d e cap');
 
     await focus('c'); await press('m'); await menu.waitFor(); await shot('menu');
@@ -121,13 +125,33 @@ if (process.argv[2] === '--host') {
     await press('H'); assert.equal(await ids(), 'b d a c e cap', 'archived rows return in place'); await press('H');
     await press('u'); await said(/^Undid archive/); assert.equal(await ids(), 'b d a c e cap');
 
+    const drag = async (from, to, edge, during) => {
+      const start = await page.locator('#threads [data-id="' + from + '"]').boundingBox();
+      await page.mouse.move(start.x + 60, start.y + start.height / 2); await page.mouse.down();
+      await page.mouse.move(start.x + 60, start.y + start.height / 2 + 8, {steps:3});
+      const end = await page.locator('#threads [data-id="' + to + '"]').boundingBox();
+      const x = end.x + 60, y = end.y + (edge === 'after' ? end.height - 3 : 3);
+      await page.mouse.move(x, y, {steps:6}); await page.waitForTimeout(100); await page.mouse.move(x + 1, y);
+      await during?.(); await page.mouse.up();
+    };
+    await drag('d', 'e', 'after', async () => {
+      assert.equal(await page.locator('.tree-drop-after').getAttribute('data-id'), 'e'); await shot('drag');
+      await page.evaluate(() => workTree.refresh(true)); assert.equal(await page.locator('.tree-drop-after').count(), 1, 'a refresh waits for the drop');
+    });
+    await said(/^Moved FIX-4 · /); assert.equal(await ids(), 'b a c e d cap'); assert.equal(await page.evaluate(() => treeActions.drag), null);
+    await focus('d'); await press('u'); await said(/^Undid move/); assert.equal(await ids(), 'b d a c e cap');
+    await drag('d', 'cap', 'before'); assert.equal(await ids(), 'b d a c e cap', 'a row only drops inside its own list');
+    assert.equal(await page.evaluate(() => treeActions.drag), null);
+    await focus('d'); await press('v', 'v'); await drag('a', 'e', 'after'); await said(/^Moved 2 threads · /); assert.equal(await ids(), 'b c e d a cap');
+    await press('u'); await said(/^Undid move/); assert.equal(await ids(), 'b d a c e cap'); await calls();
+
     await page.evaluate(() => workTree.refresh(true)); assert.equal(await ids(), 'b d a c e cap', 'server state agrees after a refresh');
     await page.setViewportSize({width:1000, height:300}); await focus('b'); await press('G');
     const clear = await page.evaluate(() => document.activeElement.getBoundingClientRect().bottom <= document.getElementById('tree-hints').getBoundingClientRect().top + 1);
     assert.equal(clear, true, 'key hints never cover the cursor');
     await press('m'); await menu.waitFor(); const box = await menu.boundingBox(); assert.ok(box.y >= 0 && box.y + box.height <= 300); await shot('short'); await press('Escape');
     assert.deepEqual(errors, []);
-    console.log('PASS: pins, order, menu, archive and undo, confirmations, failures, rename, captains, links, stop, selection, archived rows and short layout');
+    console.log('PASS: pins, static order, drag, menu, archive and undo, confirmations, failures, rename, captains, links, stop, selection, archived rows and short layout');
   } finally {
     await browser.close(); host.kill();
     fs.rmSync(data, {recursive:true, force:true});

@@ -38,8 +38,8 @@ test('safe known creation errors never echo server payload text',async()=>{
 });
 test('sidebar config is declarative, bounded and preserves safe defaults independently',()=>{
   const c=Tree.config({sections:['captains','threads'],expanded:['c'],createDefaults:{p:{modelId:'m1',reasoningMode:'high',modes:{fast:true}}}});
-  assert.deepEqual(c.sections,['captains','threads']);assert.equal(c.sort,'recent');
-  for(const invalid of [{version:2},{sort:'script'},{expanded:['x'.repeat(200)]},{sections:['threads','threads']},{createDefaults:{p:{prompt:'private'}}},{createDefaults:{p:{modes:{daybreak:true}}}},{secret:'no'}])assert.throws(()=>Tree.config(invalid));
+  assert.deepEqual(c.sections,['captains','threads']);assert.equal(c.sort,'manual');
+  for(const invalid of [{version:3},{sort:'script'},{expanded:['x'.repeat(200)]},{sections:['threads','threads']},{createDefaults:{p:{prompt:'private'}}},{createDefaults:{p:{modes:{daybreak:true}}}},{secret:'no'}])assert.throws(()=>Tree.config(invalid));
 });
 test('new-thread mapping inherits leader, unmaps and rejects existing prefix conflicts without mutation',()=>{
   const custom={...Keymaps.defaults(true),leader:',',mappings:{newThread:['<leader>zn']}};
