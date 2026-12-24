@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="activity.css">
   <link rel="stylesheet" href="attention-list.css">
   <link rel="stylesheet" href="conversation-buffer.css">
+  <link rel="stylesheet" href="agent-phase.css">
   <link rel="stylesheet" href="command-discovery.css">
   <link rel="stylesheet" href="workspace-theme.css">
   <script defer src="reference-targets.js"></script>
@@ -24,6 +25,7 @@
   <script defer src="layout-state.js"></script>
   <script defer src="transcript.js"></script>
   <script defer src="stream-state.js"></script>
+  <script defer src="agent-phase.js"></script>
   <script defer src="unread-state.js"></script>
   <script defer src="activity-state.js"></script>
   <script defer src="attention-list.js"></script>
@@ -84,6 +86,7 @@
         <button id="newer" hidden>Newer messages</button>
         <span id="message-health" role="status"></span>
       </div>
+      <div id="agent-phase" aria-label="Agent activity" hidden><span class="work-indicator" aria-hidden="true"></span><span id="agent-phase-label" role="status"></span><span id="agent-phase-elapsed"></span><span id="agent-phase-detail"></span><span id="agent-phase-note"></span></div>
     </section>
       <div id="attention-host"></div>
       <div id="reply-resize" class="split-handle" role="separator" tabindex="0" aria-label="Reply height" aria-orientation="horizontal" aria-controls="composer" title="Drag to resize reply · Up/Down · Home/End · double-click to reset"></div>
