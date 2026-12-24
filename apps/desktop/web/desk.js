@@ -28,6 +28,7 @@
     if (result.repairKeymaps?.mappings) result.repairKeymaps = appleKeymaps(result.repairKeymaps);
     return result;
   }
+  const pageId = crypto.randomUUID();
   let control = null;
   async function request(name, args, keepalive = false) {
     const ordered = ['cancelMessages', 'stream'].includes(name);
@@ -41,7 +42,7 @@
     return sending;
   }
   async function post(name, args, keepalive) {
-    const response = await fetch('desk/' + name, {method:'POST', keepalive, credentials:'same-origin', headers:{'Content-Type':'application/json', 'X-Jetstream-Desk':'1'}, body:JSON.stringify({args})});
+    const response = await fetch('desk/' + name, {method:'POST', keepalive, credentials:'same-origin', headers:{'Content-Type':'application/json', 'X-Jetstream-Desk':'1', 'X-Jetstream-Page':pageId}, body:JSON.stringify({args})});
     if (!response.ok) return {error:response.status === 401 || response.status === 403 ? 'Web host refused the request (' + response.status + '). Reload the page.' : 'Web host returned HTTP ' + response.status + '.', code:'provider'};
     return response.json();
   }
@@ -70,26 +71,27 @@
     return () => listeners[kind].delete(callback);
   };
   let loadedVersion = null;
-  const events = new EventSource('desk/events');
   const dispatch = (kind, value) => { for (const callback of listeners[kind]) { try { callback(value); } catch (error) { console.error(error); } } };
-  events.addEventListener('stream', event => dispatch('stream', JSON.parse(event.data)));
-  events.addEventListener('config', event => { dispatch('config', withPlatform(JSON.parse(event.data))); queueMicrotask(sendHint); });
-  events.addEventListener('version', event => {
-    const {version} = JSON.parse(event.data);
-    if (loadedVersion === null) loadedVersion = version;
-    else if (version !== loadedVersion) update({type:'renderer', version});
-  });
-  events.addEventListener('update', event => update(JSON.parse(event.data)));
-  let dropped = false;
-  events.onerror = () => { dropped = true; web.state('reconnecting'); };
-  events.onopen = () => {
-    web.state('');
-    if (!dropped) return;
-    dropped = false;
-    if (typeof liveStream === 'undefined' || !thread || document.hidden) return;
-    liveStream.select(thread);
-    scheduleMessages();
-  };
+  let events, lastEvent = 0;
+  function connectEvents() {
+    events?.close();
+    lastEvent = Date.now();
+    events = new EventSource('desk/events?page=' + pageId);
+    const on = (name, handle) => events.addEventListener(name, event => { lastEvent = Date.now(); handle(JSON.parse(event.data)); });
+    on('ping', () => {});
+    on('stream', value => dispatch('stream', value));
+    on('config', value => { dispatch('config', withPlatform(value)); queueMicrotask(sendHint); });
+    on('version', ({version}) => {
+      if (loadedVersion === null) loadedVersion = version;
+      else if (version !== loadedVersion) update({type:'renderer', version});
+    });
+    on('update', update);
+    events.onerror = () => { web.state('reconnecting'); dispatchEvent(new Event('desk-events-lost')); };
+    events.onopen = () => { lastEvent = Date.now(); web.state(''); dispatchEvent(new Event('desk-events-open')); };
+  }
+  const checkEvents = () => { if (events.readyState === EventSource.CLOSED || Date.now() - lastEvent > 45000) connectEvents(); };
+  setInterval(checkEvents, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkEvents(); });
 
   function currentDrafts() {
     try {
@@ -144,6 +146,7 @@
       location.reload();
     }
   };
+  connectEvents();
 
   const physical = {Enter:'Enter', NumpadEnter:'Enter', BracketLeft:'[', BracketRight:']', Comma:',', Period:'.', Slash:'/', Semicolon:';', Quote:"'", Minus:'-', Equal:'=', Backquote:'`', Backslash:'\\', Space:' '};
   function physicalKey(event) {

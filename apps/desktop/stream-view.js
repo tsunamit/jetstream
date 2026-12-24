@@ -139,6 +139,9 @@ output.onclick=()=>{if(window.ConversationBuffer)window.ConversationBuffer.follo
 $('thread-code').after(health,crew);
 $('conversation').append(output);
 transcript.addEventListener('scroll',()=>{if(!window.ConversationBuffer&&transcript.scrollHeight-transcript.scrollTop-transcript.clientHeight<40)output.hidden=true;},{passive:true});
+function acknowledge(token,sequence) {
+  client.ack(token,sequence).catch(error=>{if(error.code!=='stale')setTimeout(()=>{if(liveStream.token===token)acknowledge(token,sequence);},2000);});
+}
 client.onStream(batch=>{
   if (batch.context && batch.context!==providerInfo?.scope || batch.token!==liveStream.token || batch.id!==liveStream.id || document.hidden || changingConnection) return;
   let changed=false;
@@ -149,8 +152,8 @@ client.onStream(batch=>{
     if(frame.event==='transcript' && typeof readState!=='undefined')readState.committed(batch.id,frame);
     if (frame.event==='connection') {
       liveStream.state=frame.data.state;liveStream.health();
-      if(liveStream.suppressesPolling() && !messageState.next && messageState.started && messageState.caughtUp){clearTimeout(messageTimer);messageTimer=null;}
-      else if(['polling','offline','reconnecting','limited','complete'].includes(liveStream.state) && messageState.started && !messageState.next && !messageBusy && !messageTimer)scheduleMessages(15000);
+      if(liveStream.suppressesPolling() && !messageState.next && messageState.started && messageState.caughtUp)scheduleMessages();
+      else if(['polling','offline','reconnecting','limited','complete'].includes(liveStream.state) && messageState.started && !messageState.next && !messageBusy && !messagesDueWithin(15000))scheduleMessages(15000);
     }
     changed=liveStream.record.accept(frame)||changed;
     liveStream.observe(frame);
@@ -161,15 +164,15 @@ client.onStream(batch=>{
     messageCache.set(batch.id,messageState);
     if(messageCache.size>30){const oldest=messageCache.keys().next().value;messageCache.delete(oldest);messageViews.delete(oldest);}
   }
-  if(liveStream.record.partial.size && !messageBusy && !messageTimer)scheduleMessages(100);
-  if(changed&&liveStream.record.unplaced(messageState.items)&&!messageBusy&&!messageTimer)scheduleMessages(100);
+  if(liveStream.record.partial.size && !messageBusy && !messagesDueWithin(15000))scheduleMessages(100);
+  if(changed&&liveStream.record.unplaced(messageState.items)&&!messageBusy&&!messagesDueWithin(15000))scheduleMessages(100);
   if(liveStream.record.historyLimited) {
     client.stream(null).catch(()=>{});liveStream.state='limited';liveStream.record.live.clear();liveStream.health();
     if(!messageBusy&&!messageState.next)scheduleMessages(15000);
     liveStream.revision++;liveStream.schedule();return;
   }
   if (changed) {liveStream.revision++;liveStream.schedule();}
-  if (batch.sequence) client.ack(batch.token,batch.sequence).catch(()=>{});
+  if (batch.sequence) acknowledge(batch.token,batch.sequence);
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden) {liveStream.token=null;liveStream.revision++;clearTimeout(liveStream.timer);liveStream.timer=null;client.stream(null).catch(()=>{});}
@@ -178,5 +181,10 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('offline',()=>{client.stream(null).catch(()=>{});liveStream.state='offline';liveStream.health();});
 window.addEventListener('online',()=>{if(!document.hidden)liveStream.select(thread);});
 setInterval(()=>{if(!document.hidden)liveStream.paintPhase();},1000);
+window.addEventListener('desk-events-open',()=>{if(thread&&liveStream.token&&!document.hidden){liveStream.select(thread);scheduleMessages();}});
+window.addEventListener('desk-events-lost',()=>{
+  if(!thread||demoMode||document.hidden||!['connecting','streaming'].includes(liveStream.state))return;
+  liveStream.state='reconnecting';liveStream.health();if(!messageBusy)scheduleMessages(15000);
+});
 window.addEventListener('beforeunload',()=>{liveStream.token=null;client.stream(null).catch(()=>{});});
 if (thread) liveStream.select(thread);

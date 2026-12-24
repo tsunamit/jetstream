@@ -35,13 +35,13 @@ class ProviderSession {
       throw error;
     }
   }
-  stream(input) {
-    if (!input) { this.stop(); return; }
+  stream(input, page) {
+    if (!input) { this.stop(page); return; }
     if (!this.adapter.capabilities.stream.supported) throw new ProviderError('unsupported',this.adapter.capabilities.stream.reason);
     if(!opaque(input.id) || !opaque(input.token))throw new ProviderError('invalid','Invalid stream subscription.');
-    this.adapter.stream(input);
+    this.adapter.stream(input,page);
   }
-  ack(token, sequence) { this.adapter.ack(token,sequence); }
-  stop() { this.adapter?.stop(); }
+  ack(token, sequence, page) { this.adapter.ack(token,sequence,page); }
+  stop(page) { this.adapter?.stop(page); }
 }
 module.exports = {ProviderSession,ProviderError,opaque};
