@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Jetstream</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="activity.css">
@@ -122,6 +122,13 @@
         <legend>Theme</legend>
         <div id="theme-options"></div>
       </fieldset>
+      <label class="font-choice" for="ui-font">Font
+        <select id="ui-font" aria-describedby="font-status">
+          <option value="default">System monospace</option>
+          <option value="iosevka">Iosevka Term</option>
+        </select>
+      </label>
+      <div id="font-status" class="muted" role="status"></div>
       <p id="theme-storage" class="muted" role="status">Saved on this device only.</p>
     </section>
     <nav aria-label="Other settings">

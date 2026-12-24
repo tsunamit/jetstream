@@ -1,3 +1,33 @@
+@font-face {
+  font-family: "Iosevka Term";
+  src: url("web/fonts/iosevka-term-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Iosevka Term";
+  src: url("web/fonts/iosevka-term-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Iosevka Term";
+  src: url("web/fonts/iosevka-term-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+:root[data-font="iosevka"] {
+  --ui-font: "Iosevka Term", ui-monospace, monospace;
+  --ui-size: 16px;
+  --ui-line: 23px;
+  font-feature-settings: "cv36" 11, "cv42" 3;
+  #navigator { --ui-size: 15px; }
+  #navigator :is(button,select,.thread-name,.tree-section) { font-weight: 500; }
+  #threads button[aria-current=true] .thread-name, #entries article[data-role=user] p:first-child,
+  :is(strong,h1,h2,h3,.message-role,#title,#mode,.brand) { font-weight: 600; }
+}
+#app-settings .font-choice { display: flex; align-items: center; gap: 16px; margin: 16px 0 6px; }
+#ui-font { flex: 1; min-width: 0; margin: 0; }
 [data-theme="orbit"] {
   --primary: #033dfc;
   --hl-normal: #000000;
