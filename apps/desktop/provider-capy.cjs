@@ -66,6 +66,13 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       const current=client(), [balance,docks]=await Promise.allSettled([current.balance(),current.docks()]);
       return {credits:balance.status==='fulfilled'?Shape.credits(balance.value):null,creditsError:balance.reason?.code??null,docks:docks.status==='fulfilled'&&Array.isArray(docks.value.docks)?docks.value.docks.map(Shape.dock):[]};
     },
+    usage:async () => {
+      const current=client(), [balance,report,docks]=await Promise.allSettled([current.balance(),current.usage(),current.docks()]);
+      return {
+        credits:balance.status==='fulfilled'?Shape.credits(balance.value):null,included:balance.status==='fulfilled'?Shape.included(balance.value):null,error:balance.reason?.code??null,
+        spend:report.status==='fulfilled'?Shape.spend(report.value):null,docks:docks.status==='fulfilled'&&Array.isArray(docks.value.docks)?docks.value.docks.map(Shape.dock):[]
+      };
+    },
     readState:async id => {
       if(!identifier(id))throw Error('Invalid conversation ID.');
       const item=mock?{id,hasUnreads:false}:await client().thread(id);

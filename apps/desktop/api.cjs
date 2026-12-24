@@ -52,6 +52,7 @@ function api(key, fetcher = fetch, signal) {
     models: () => request('models'),
     balance: () => request('usage/balance'),
     docks: () => request('docks'),
+    usage: () => request('usage'),
     create: body => request('threads', {}, body),
     createCaptain: body => request('captains', {}, body),
     threads: (projectId, cursor) => request('threads', { projectId, cursor, limit: 30 }),

@@ -19,4 +19,7 @@ const model = value => ({...pick(value,['id','name','billing','route','fast','pr
 const amount = value => Number.isFinite(value) ? value : null;
 const credits = value => ({remaining:amount(value.remainingDollars),granted:amount(value.grantedDollars),unlimited:value.unlimited===true,resetsAt:typeof value.resetsAt==='string'?value.resetsAt:null});
 const dock = value => pick(value,['id','name','online']);
-module.exports={conversation,message,page,project,model,credits,dock};
+const included = value => (Array.isArray(value.included)?value.included:[]).map(item=>({feature:item.feature,granted:amount(item.granted),remaining:amount(item.remaining),resetsAt:typeof item.resetsAt==='string'?item.resetsAt:null}));
+const spend = value => ({from:value.from,to:value.to,total:amount(value.totals?.billedDollars),models:amount(value.totals?.llmDollars),machines:amount(value.totals?.vmDollars),images:amount(value.totals?.imageDollars),
+  items:(Array.isArray(value.models)?value.models:[]).map(item=>({label:item.label||item.model,tokens:Object.values(item.tokens||{}).reduce((sum,tokens)=>sum+(amount(tokens)??0),0)}))});
+module.exports={included,spend,conversation,message,page,project,model,credits,dock};
