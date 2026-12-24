@@ -17,6 +17,8 @@
     }
     try {
       const url = new URL(value);
+      const context = /^(?:www\.)?capy\.ai$/.test(url.host) && /^\/(?:thread|captain)\/(?:(jam_[A-Za-z0-9]{26})|([A-Z][A-Z0-9]{0,31}-[0-9]+))\/?$/.exec(url.pathname);
+      if (context && url.protocol === 'https:' && !url.username && !url.password) return context[1] ? {kind:'thread',id:context[1],label:'thread ' + context[1],anyContext:true} : {kind:'code',id:context[2],label:context[2]};
       if (url.protocol === 'https:' && !url.username && !url.password && (!url.port || url.port === '443')) return {kind:'external',url:url.href,label:'External website'};
     } catch {}
     return null;
@@ -26,7 +28,7 @@
     const unique = [...new Map(matches.map(row=>[row.id,row])).values()];
     if (unique.length !== 1) return {error:unique.length ? 'Reference is ambiguous.' : 'Reference is not in the available workspace.'};
     const item = unique[0];
-    if (target.kind === 'captain' && !item.isCaptain || target.kind === 'thread' && item.isCaptain) return {error:'Reference type does not match this context.'};
+    if (target.kind === 'captain' && !item.isCaptain || target.kind === 'thread' && item.isCaptain && !target.anyContext) return {error:'Reference type does not match this context.'};
     return {item};
   }
   function tokens(text, {rows = [], prefixes = []} = {}) {
@@ -90,7 +92,7 @@
           fragment.append(node.data.slice(position,from));
           const link=root.ownerDocument.createElement('a');link.textContent=node.data.slice(from,to);
           bind(link,{kind:'code',id:match.code,label:match.code});
-          if(!match.confirmed){link.classList.add('reference-candidate');link.setAttribute('aria-label',match.code+' · unresolved reference');}
+          if(!match.confirmed&&!context.lookup){link.classList.add('reference-candidate');link.setAttribute('aria-label',match.code+' · unresolved reference');}
           fragment.append(link);position=to;
         }
         fragment.append(node.data.slice(position));node.replaceWith(fragment);
