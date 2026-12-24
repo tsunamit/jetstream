@@ -42,7 +42,8 @@ for (const motion of ['Left','Right','Down','Up','Word','BackWord','Start','End'
 Object.assign(keyHandlers, {
   chatPreviousMessage:() => globalThis.ConversationBuffer ? ConversationBuffer.moveMessage(-1) : chatMessage(-1),
   chatNextMessage:() => globalThis.ConversationBuffer ? ConversationBuffer.moveMessage(1) : chatMessage(1),
-  chatFold:()=>globalThis.ConversationBuffer?.toggleFold(),
+  chatFold:()=>globalThis.ConversationBuffer?.toggleFold(),chatFoldOpen:()=>ConversationBuffer.openFold(),chatFoldClose:()=>ConversationBuffer.closeFold(),
+  chatFoldOpenAll:()=>ConversationBuffer.setAll(true),chatFoldCloseAll:()=>ConversationBuffer.setAll(false),
   chatFollow:()=>globalThis.ConversationBuffer?.follow(),
   chatVisual:() => chatVisual(), chatVisualLine:() => chatVisual(true), chatYank:yankChat, chatCancel:cancelChatVisual,
   chatSearch:openChatSearch, chatNextMatch:() => findChat(1), chatPreviousMatch:() => findChat(-1), chatActivate:activateChatObject,
@@ -225,8 +226,8 @@ function actionAvailable(id) {
   if (id.startsWith('tree') && !globalThis.TreeActions?.available(id)) return false;
   if (typeof keyHandlers[id] !== 'function') return false;
   if (id === 'attentionList' && typeof workActivity.openSplit !== 'function') return false;
-  if (['chatFold','chatFollow'].includes(id) && (!globalThis.ConversationBuffer || !thread || referenceTarget)) return false;
-  if (id === 'chatFold' && !ConversationBuffer.canFold()) return false;
+  if (['chatFold','chatFoldOpen','chatFoldClose','chatFoldOpenAll','chatFoldCloseAll','chatFollow'].includes(id) && (!globalThis.ConversationBuffer || !thread || referenceTarget)) return false;
+  if (['chatFold','chatFoldOpen','chatFoldClose'].includes(id) && !ConversationBuffer.canFold()) return false;
   if (['captains'].includes(id) && !capability('hierarchy').supported) return false;
   if (['results','pins','pin','pin1','pin2','pin3','pin4'].includes(id) && !demoMode) return false;
   if (['newThread','newThreadHere'].includes(id) && !capability('create').supported) return false;

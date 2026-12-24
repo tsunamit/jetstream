@@ -68,12 +68,14 @@
     chatStart:['Chat: line start','chat',['0']], chatEnd:['Chat: line end','chat',['$']],
     chatFirst:['Chat: first character','chat',['gg']], chatLast:['Chat: last character','chat',['G']],
     chatPreviousMessage:['Chat: previous message','chat',['{','[n']], chatNextMessage:['Chat: next message','chat',['}',']n']],
-    chatFold:['Chat: toggle public tool output','chat',['<leader>cz']],
+    chatFold:['Chat: toggle tool output','chat',['<leader>cz','za']],
+    chatFoldOpen:['Chat: expand tool output','chat',['zo']], chatFoldClose:['Chat: collapse tool output','chat',['zc']],
+    chatFoldOpenAll:['Chat: expand all tool output','chat',['zR']], chatFoldCloseAll:['Chat: collapse all tool output','chat',['zM']],
     chatFollow:['Chat: follow latest output','chat',['<leader>cf']],
     chatVisual:['Chat: character visual selection','chat',['v']], chatVisualLine:['Chat: line visual selection','chat',['V']],
     chatYank:['Chat: yank visual selection','chat',['y']], chatCancel:['Chat: cancel visual selection','chat',['<Esc>']],
     chatSearch:['Chat: search text','chat',['/']], chatNextMatch:['Chat: next match','chat',['n']], chatPreviousMatch:['Chat: previous match','chat',['N']],
-    chatActivate:['Chat: open current image / diagram source','chat',['<Enter>']],
+    chatActivate:['Chat: open current tool output / image / diagram source','chat',['<Enter>']],
     draftLeft:['Draft: previous character','composerNormal',['h']], draftRight:['Draft: next character','composerNormal',['l']],
     draftDown:['Draft: next line','composerNormal',['j']], draftUp:['Draft: previous line','composerNormal',['k']],
     draftWord:['Draft: next word','composerNormal',['w']], draftBackWord:['Draft: previous word','composerNormal',['b']],
@@ -188,6 +190,7 @@
     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
     const bindings = [];
+    const soft = id => id.startsWith('chatFold') && !Object.hasOwn(config.mappings, id);
     for (const [id, [label, scope]] of Object.entries(actions)) {
       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');
@@ -198,11 +201,16 @@
         if (['composer','picker'].includes(scope) && keys.some(k => k.length === 1) && !(id === 'normal' && keys.every(k => k.length === 1))) throw Error(label + ': text scopes require named or modified keys.');
         if (keys.includes('Escape') && !(['normal','chatCancel','draftExit'].includes(id) && keys.length === 1)) throw Error('Escape is reserved for cancellation.');
         if (scope === 'composer' && id === 'send' && !keys.every(k => /[CM]:/.test(k))) throw Error('Queue reply requires a Ctrl/Meta chord.');
-        for (const other of bindings) {
+        let yields = false;
+        for (const other of [...bindings]) {
           if (!overlaps(other.scope, scope) || shadows(other.id, id)) continue;
-          if (keys.slice(0, other.keys.length).join('\0') === other.keys.join('\0') || other.keys.slice(0, keys.length).join('\0') === keys.join('\0')) throw Error(label + ' conflicts with ' + actions[other.id][0] + ' (duplicate or prefix).');
+          if (keys.slice(0, other.keys.length).join('\0') === other.keys.join('\0') || other.keys.slice(0, keys.length).join('\0') === keys.join('\0')) {
+            if (soft(id)) { yields = true; break; }
+            if (soft(other.id)) { bindings.splice(bindings.indexOf(other), 1); continue; }
+            throw Error(label + ' conflicts with ' + actions[other.id][0] + ' (duplicate or prefix).');
+          }
         }
-        bindings.push({id, scope, keys, notation:value});
+        if (!yields) bindings.push({id, scope, keys, notation:value});
       }
     }
     return bindings;
@@ -234,7 +242,7 @@
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFollow:'Conversation',toggleToolActivity:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',toggleToolActivity:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];

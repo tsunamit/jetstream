@@ -82,14 +82,14 @@ const liveStream = {
         let node = [...entries.children].find(n=>n.dataset.preview === call);
         if (!node) {
           node = document.createElement('article'); node.dataset.preview=call; node.dataset.messageId=item.id; node.dataset.role='assistant';node.dataset.source=item.source;
-          const header=document.createElement('header'); header.textContent=item.source==='tool'?'TOOL · live summary':'CAPY · writing · source preview';
+          const header=document.createElement('header'); const role=document.createElement('span'),status=document.createElement('span');role.className='message-role';role.textContent=item.source==='tool'?'TOOL':'AI';status.className='send-status';status.textContent=item.source==='tool'?'live summary':'writing · source preview';header.append(role,status);
           const body=document.createElement('div');body.className='markdown stream-source';const pre=document.createElement('pre');body.append(pre);node.append(header,window.ConversationBuffer?.wrapTool(body,item,id) ?? body);entries.append(node);
         }
         const pre=node.querySelector('pre');
         if (pre.textContent !== item.text) pre.textContent=item.text;
-        const summary=node.querySelector('.conversation-fold > summary');
-        if(summary)summary.textContent='Public tool output · '+item.text.split('\n').length+' lines · live source preview';
+        window.ConversationBuffer?.updateTool(node,item);
       }
+      window.ConversationBuffer?.group();
       if (messageState.started) messageCache.set(id,messageState);
       if(committing) {
         chatPosition=restoreChatLocation(position) ?? chatPosition;
