@@ -48,7 +48,7 @@ Object.assign(keyHandlers, {
   chatFold:()=>globalThis.ConversationBuffer?.toggleFold(),chatFoldOpen:()=>ConversationBuffer.openFold(),chatFoldClose:()=>ConversationBuffer.closeFold(),
   chatFoldOpenAll:()=>ConversationBuffer.setAll(true),chatFoldCloseAll:()=>ConversationBuffer.setAll(false),
   chatFollow:()=>globalThis.ConversationBuffer?.follow(),
-  chatVisual:() => chatVisual(), chatVisualLine:() => chatVisual(true), chatYank:yankChat, chatCancel:cancelChatVisual,
+  chatVisual:() => chatVisual(), chatVisualLine:() => chatVisual(true), chatYank:()=>yank(), yankSystem:()=>yank(true), chatPaste:pasteIntoReply, chatCancel:cancelChatVisual,
   chatSearch:openChatSearch, chatNextMatch:() => findChat(1), chatPreviousMatch:() => findChat(-1), chatActivate:activateChatObject,
   draftAppend:() => insertDraft(true), draftDelete:() => editDraft('Delete'), draftDeleteLine:() => editDraft('DeleteLine'),
   draftDeleteWord:() => editDraft('DeleteWord'), draftYankLine:() => editDraft('YankLine'), draftPaste:() => editDraft('Paste'),
@@ -96,11 +96,11 @@ function clearKeySequence() {
 }
 function replayEditorPrefix() {
   const editor=activeEditor();
-  if(!['composerNormal','createNormal'].includes(keyScope)||!editor.focused()||editor.mode()!=='normal')return;
+  if(!['composerNormal','createNormal'].includes(keyScope)||!editor.focused()||editor.mode()==='insert')return;
   const leader=Keymaps.parse(keyConfig.leader,'',keyMac)[0];
-  if(keySequence[0]===leader||!keySequence.every(key=>key.length===1))return;
+  if(keySequence[0]===leader&&editor.mode()==='normal'||!keySequence.every(key=>key.length===1))return;
   const keys=[...keySequence];clearKeySequence();
-  for(const key of keys)editor.key(key);
+  for(const key of keys)editor.key(key===' '?'<Space>':key);
 }
 function expireKeySequence() {replayEditorPrefix();clearKeySequence();}
 function mappingLabel(id) {
@@ -137,7 +137,7 @@ function renderKeyHints() {
   newThread.hints();
   $('refresh').title = 'Reload this thread from Capy and reconnect live updates' + keyHint('reloadThread');
   $('chat-select').title = 'Select text' + keyHint('chatVisual');
-  $('chat-copy').title = 'Copy selection' + keyHint('chatYank');
+  $('chat-copy').title = 'Copy selection' + keyHint('yankSystem');
   $('active-keys').textContent = ['switchPane','reply','help'].map(id => (mappingLabel(id) || 'unmapped') + ' ' + Keymaps.actions[id][0].toLowerCase()).join(' · ');
   pickerHints();
   globalThis.CommandDiscovery?.refresh();
@@ -203,7 +203,7 @@ draft.addEventListener('editor-mode-change', clearKeySequence);
 draft.addEventListener('editor-context-change', clearKeySequence);
 function composerAppBinding(binding) {
   const editor=activeEditor();
-  return Keymaps.composerBinding(binding,editor.mode(),editor.idle());
+  return Keymaps.composerBinding(binding,editor.mode(),editor.idle(),editor.idle(true));
 }
 function composerBindingActive(binding,scope) {
   return (Keymaps.activeScopes(scope).includes(binding.scope) || binding.id==='send' || Keymaps.historyChord(binding)) && composerAppBinding(binding);
@@ -275,7 +275,9 @@ document.addEventListener('keydown', event => {
   if(event.key==='Escape'&&layoutView.drag){event.preventDefault();layoutView.finish(true);clearKeySequence();return;}
   if(scope==='separator'){layoutView.key(event);if(event.defaultPrevented){clearKeySequence();return;}}
   if (dialog && event.key === 'Escape' && !event.repeat) { event.preventDefault(); clearKeySequence(); if(dialog===picker&&cancelPickerQuery())return;dialog.requestClose(); return; }
-  if (dialog && (dialog !== picker || ![search,$('picker-list')].includes(target))) { clearKeySequence(); return; }
+  const passive = dialog && (dialog !== picker || ![search,$('picker-list')].includes(target));
+  const selecting = (passive || !dialog && !inComposer && !['navigator','chat'].includes(scope)) && yankable(target);
+  if (passive && !selecting) { clearKeySequence(); return; }
   if (scope === 'editorPrompt') { clearKeySequence(); return; }
   if (scope === 'chatControl' && event.key === 'Escape') { event.preventDefault(); returnChatControl(); clearKeySequence(); return; }
   if (scope === 'chatControl' && target.matches('#entries [data-reference]') && !keySequence.length) {
@@ -294,6 +296,7 @@ document.addEventListener('keydown', event => {
     const token=Keymaps.eventKey(event);
     const windowBinding=keyBindings.find(binding=>binding.scope==='windows' && binding.keys.length===1 && binding.keys[0]===token && composerAppBinding(binding));
     if (windowBinding) {event.preventDefault();event.stopPropagation();clearKeySequence();runKeyAction(windowBinding.id);return;}
+    if(activeEditor().mode().startsWith('visual')&&token===Keymaps.parse(keyConfig.leader,'',keyMac)[0]){replayEditorPrefix();clearKeySequence();return;}
     const appAction=keyBindings.some(b=>composerBindingActive(b,scope)&&b.keys[0]===token);
     if(appAction || keySequence.length) {event.preventDefault();event.stopPropagation();clearKeySequence();}
     return;
@@ -314,7 +317,7 @@ document.addEventListener('keydown', event => {
     event.preventDefault();keyCount=(keyCount+token).slice(0,3);clearTimeout(keyTimer);keyTimer=setTimeout(clearKeySequence,keyConfig.timeout);return;
   }
   const sequence = [...keySequence, token];
-  const candidates = keyBindings.filter(b => actionAvailable(b.id) && bindingInContext(b,{scope,inComposer,target}) && sequence.every((key, index) => b.keys[index] === key));
+  const candidates = keyBindings.filter(b => actionAvailable(b.id) && (selecting && ['chatYank','yankSystem'].includes(b.id) || !passive && bindingInContext(b,{scope,inComposer,target})) && sequence.every((key, index) => b.keys[index] === key));
   if (!candidates.length) { if(inComposer)replayEditorPrefix();clearKeySequence(); return; }
   event.preventDefault();
   if(inComposer) event.stopPropagation();

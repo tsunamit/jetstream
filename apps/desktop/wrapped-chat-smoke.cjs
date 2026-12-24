@@ -41,7 +41,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     const start=await cursor();await keys('j');const second=await cursor();assert.ok(second.position>start.position&&second.position<150,JSON.stringify(second));assert.ok(second.top>start.top&&second.top-start.top<start.height*2);
     await keys('j');const third=await cursor();assert.ok(third.top>second.top&&third.top-second.top<start.height*2);await keys('kk');const back=await cursor();assert.equal(back.position,start.position,'Vertical roundtrip maintains desired x');
     await keys('3j');const counted=await cursor();assert.ok(Math.abs(counted.top-start.top-(second.top-start.top)*3)<5,JSON.stringify({start,counted}));
-    await keys('vjj');const selected=await cursor();assert.equal(selected.anchor,counted.position);await keys('y');assert.equal(await page.evaluate(()=>localYank),selected.text.slice(counted.position,MotionsRight(selected.text,selected.position)));
+    await keys('vjj');const selected=await cursor();assert.equal(selected.anchor,counted.position);await keys('y');assert.equal(await page.evaluate(()=>ComposerEngine.yankedText()),selected.text.slice(counted.position,MotionsRight(selected.text,selected.position)));
     assert.equal((await cursor()).text,start.text,'Visual rows do not add semantic newlines');
     await page.evaluate(()=>{chatPosition=chatText().pieces.filter(p=>p.node.parentElement.closest('article').dataset.messageId==='wrapped').at(-1).end-1;chatGeometry.reset();paintChat();});
     await keys('j');assert.equal((await cursor()).message,'next');

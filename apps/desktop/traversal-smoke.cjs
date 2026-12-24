@@ -71,7 +71,7 @@ const path = require('node:path');
       const png = await app.evaluate(async ({BrowserWindow}) => (await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString('base64'));
       await fs.writeFile(path.join(process.argv[2],'mixed-markdown-visual.png'),Buffer.from(png,'base64'));
     }
-    await page.keyboard.type('y');
+    await page.keyboard.type(' y');
     assert.equal((await app.evaluate(({clipboard}) => clipboard.readText())).trimEnd(),selection.expected);
     await page.evaluate(() => {const p = chatText(); chatPosition = p.text.indexOf('Omega'); paintChat();});
     const before = await page.evaluate(() => chatPosition);

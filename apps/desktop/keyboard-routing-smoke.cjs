@@ -19,7 +19,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
   await keys('2w');assert.equal((await state()).position,8);await keys('0dw');assert.equal((await state()).value,'two three\nlast line');await keys('u');assert.equal((await state()).value,'one two three\nlast line');
   await keys('r ');assert.equal((await state()).value,' ne two three\nlast line','Literal space after r is owned by Vim');
   await set('one two three');await keys('2 ');assert.equal((await state()).position,2);assert.equal((await state()).sequence.length,0);
-  await set('one two three');await keys('v ');assert.equal((await state()).mode,'visual');assert.equal((await state()).position,2);assert.equal((await state()).sequence.length,0);await page.keyboard.press('Escape');
+  await set('one two three');await keys('v ');await page.waitForFunction(()=>!keySequence.length);assert.equal((await state()).mode,'visual');assert.equal((await state()).position,2);assert.equal((await state()).sequence.length,0);await page.keyboard.press('Escape');
   await keys('ihello world');assert.equal((await state()).mode,'insert');assert.ok((await state()).value.includes('hello world'));
   const insert=await state();await page.keyboard.press('Control+k');assert.equal((await state()).mode,'insert');await page.keyboard.press('Control+j');assert.deepEqual((await state()).selection,insert.selection);assert.equal((await state()).mode,'insert');
   await keys('jk');assert.equal((await state()).mode,'normal');

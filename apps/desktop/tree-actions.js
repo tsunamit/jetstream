@@ -99,7 +99,7 @@ const treeActions = {
   blocked(id, items = this.targets()) {
     if (['treeSort', 'treeArchived', 'treeExpandAll', 'treeCollapseAll', 'treeHints', 'treeUndo', 'treeMenu'].includes(id)) return '';
     if (!items.length) return 'choose a thread first';
-    if (['treeMoveUp', 'treeMoveDown', 'treeCopyLink', 'treeSelect', 'open'].includes(id)) return '';
+    if (['treeMoveUp', 'treeMoveDown', 'treeCopyLink', 'treeYankLink', 'treeSelect', 'open'].includes(id)) return '';
     if (id === 'markUnread') return capability('read').supported ? '' : capability('read').reason;
     if (id === 'treeSource') return demoMode ? 'connect live first' : providerInfo?.id !== 'capy' ? 'this source has no link' : items.length > 1 ? 'one thread at a time' : '';
     if (!capability('manage').supported) return capability('manage').reason || 'not available from this provider';
@@ -171,7 +171,7 @@ const treeActions = {
       add(group, 'treeAssign', 'Assign to captain…');
       if (items.some(item => item.parentId)) add(group, 'treeLeave', 'Move out of ' + this.captainName(items));
       if (one) add(group, 'treeSource', 'Open ' + (one.isCaptain ? 'captain' : 'thread') + ' in ' + (providerInfo?.name || 'source'));
-      add(group, 'treeCopyLink', many ? 'Copy links' : 'Copy link');
+      add(group, 'treeCopyLink', many ? 'Copy links' : 'Copy link', primaryMappingLabel('yankSystem'));
       add(group, 'treeStop', 'Stop agent' + (many && working ? ' · ' + working + ' working' : ''));
       add(group, 'treeArchive', archived ? 'Unarchive' : 'Archive' + (working ? ' · stops ' + plural(working, 'working agent') : ''));
       add('ORDER', 'treeMoveUp', many ? 'Move up together' : 'Move up');
@@ -330,10 +330,13 @@ const treeActions = {
     await desk.openLink('https://capy.ai/thread/' + item.id);
     say('Opened ' + this.name(item) + ' in ' + providerInfo.name + '.', 4000);
   },
-  async treeCopyLink(items) {
-    await desk.copyText(items.map(item => 'https://capy.ai/thread/' + item.id).join('\n'));
-    say(items.length > 1 ? 'Copied ' + items.length + ' links.' : 'Copied link to ' + this.name(items[0]) + '.', 4000);
+  async copyLinks(items, system) {
+    await storeYank(items.map(item => 'https://capy.ai/thread/' + item.id).join('\n'), system, items.length > 1);
+    const verb = system ? 'Copied ' : 'Yanked ';
+    say(verb + (items.length > 1 ? items.length + ' links.' : 'link to ' + this.name(items[0]) + '.'), 4000);
   },
+  treeCopyLink(items) { return this.copyLinks(items, true); },
+  treeYankLink(items) { return this.copyLinks(items, false); },
   treeMoveUp(items) { this.move(items, -1); },
   treeMoveDown(items) { this.move(items, 1); },
   groups() {
@@ -464,6 +467,7 @@ const treeActions = {
 };
 globalThis.TreeActions = {available:id => treeActions.available(id), hints:() => treeActions.hints()};
 for (const id of Object.keys(Keymaps.actions).filter(id => id.startsWith('tree'))) keyHandlers[id] = () => treeActions.run(id);
+keyHandlers.treeCopyLink = () => yank();
 keyHandlers.markUnread = () => treeActions.selected.size ? treeActions.markUnread(treeActions.targets()) : readState.explicit('unread');
 {
   const bar = document.createElement('div'); bar.id = 'tree-hints'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Tree actions');

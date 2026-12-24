@@ -14,6 +14,7 @@
     toggleToolActivity: ['Show / hide public tool activity', 'navigation', ['<leader>vt']],
     changelog: ['Changelog', 'navigation', ['<leader>vc']],
     usage: ['Usage: subscriptions, cloud and devices', 'navigation', ['<leader>vu']],
+    yankSystem: ['Yank to system clipboard', 'navigation', ['<leader>y']],
     reloadThread: ['Reload thread', 'navigation', ['<leader>tr']],
     newThread: ['New thread', 'navigation', ['<leader>tn']],
     newCaptain: ['New Captain', 'navigation', ['<leader>tc']],
@@ -76,7 +77,7 @@
     chatFoldOpenAll:['Chat: expand all tool output','chat',['zR']], chatFoldCloseAll:['Chat: collapse all tool output','chat',['zM']],
     chatFollow:['Chat: follow latest output','chat',['<leader>cf']],
     chatVisual:['Chat: character visual selection','chat',['v']], chatVisualLine:['Chat: line visual selection','chat',['V']],
-    chatYank:['Chat: yank visual selection','chat',['y']], chatCancel:['Chat: cancel visual selection','chat',['<Esc>']],
+    chatYank:['Chat: yank selection','chat',['y']], chatPaste:['Chat: paste yank into reply','chat',['p']], chatCancel:['Chat: cancel visual selection','chat',['<Esc>']],
     chatSearch:['Chat: search text','chat',['/']], chatNextMatch:['Chat: next match','chat',['n']], chatPreviousMatch:['Chat: previous match','chat',['N']],
     chatActivate:['Chat: open current tool output / image / diagram source','chat',['<Enter>']],
     draftLeft:['Draft: previous character','composerNormal',['h']], draftRight:['Draft: next character','composerNormal',['l']],
@@ -117,7 +118,7 @@
     treeLeave:['Tree: move out of captain','navigator',['C']],
     treeSource:['Tree: open in source app','navigator',['gx']],
     treeStop:['Tree: stop agent','navigator',['s']],
-    treeCopyLink:['Tree: copy link','navigator',['y']],
+    treeCopyLink:['Tree: yank link','navigator',['y']],
     treeSort:['Tree: change sort','navigator',['S']],
     treeArchived:['Tree: show / hide archived','navigator',['H']],
     treeExpandAll:['Tree: expand all','navigator',['E']],
@@ -195,7 +196,7 @@
     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
     const bindings = [];
-    const soft = id => id.startsWith('chatFold') && !Object.hasOwn(config.mappings, id);
+    const soft = id => (id.startsWith('chatFold') || ['yankSystem','chatPaste'].includes(id)) && !Object.hasOwn(config.mappings, id);
     for (const [id, [label, scope]] of Object.entries(actions)) {
       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');
@@ -233,12 +234,13 @@
   function historyChord(binding) {
     return ['back','forward'].includes(binding.id) && binding.keys.length === 1 && /^C:.$/.test(binding.keys[0]);
   }
-  function composerBinding(binding, mode, idle) {
+  function composerBinding(binding, mode, idle, visualIdle = false) {
     if (historyChord(binding)) return mode === 'insert' || mode === 'normal' && idle;
     if (binding.id === 'normal' && binding.keys.every(key=>key.length===1)) return false;
     const chord = /^(?:[ACMS]:)+/.test(binding.keys[0]);
     if (binding.scope === 'global' || binding.id === 'send' || binding.id === 'normal') return true;
     if (binding.scope === 'windows' && chord) return true;
+    if (binding.id === 'yankSystem' && mode.startsWith('visual')) return visualIdle;
     if (mode !== 'normal' || !idle) return false;
     if (binding.id === 'reply' && binding.keys.length===1 && ['i','o','a'].includes(binding.keys[0])) return false;
     return ['windows','navigation','composerNormal','createNormal'].includes(binding.scope);
