@@ -82,7 +82,7 @@ const messageMenu = {
     const box = node.getBoundingClientRect(), view = $('conversation').getBoundingClientRect();
     return {right:Math.min(box.right, view.right - 8), top:Math.max(view.top, Math.min(box.top, view.bottom))};
   },
-  async copy(text) { await desk.copyText(text); say('Copied message.', 4000); },
+  async copy(text) { await storeYank(text, true); say('Copied message.', 4000); },
   async choose(title, detail, rows, node, note = '') {
     clearKeySequence();
     const origin = document.activeElement;

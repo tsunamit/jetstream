@@ -28,9 +28,9 @@ const path = require('node:path');
   };
   try {
     await launch();
-    for (const [suffix,title] of [['rd','Recent results'],['rt','Recent threads · all projects'],['rc','Recent captain visits'],['rr','What’s running']]) {
+    for (const [suffix,title] of [['rd','Recent results'],['rt','Recent by your last message · all'],['rc','Recent by your last message · captains'],['rr','What’s running']]) {
       await open(suffix); assert.equal(await page.locator('#picker-title').innerText(),title);
-      if (suffix === 'rc') assert.equal(await page.locator('#picker-list [role=option]').count(),0);
+      if (suffix === 'rc') assert.equal(await page.locator('#picker-list [role=option]').count(),2);
       await page.keyboard.press('Escape');
     }
     await open('rt'); await page.locator('#picker-search').fill('versioning');
@@ -44,11 +44,10 @@ const path = require('node:path');
     await page.keyboard.press('Enter'); await settled();
     assert.deepEqual(await page.evaluate(() => [project,thread.id,updateTarget]),['p3','t6','done-4']);
     assert.equal(await page.locator('.jump-target').getAttribute('data-message-id'),'done-4');
-    await open('rc'); assert.equal(await page.locator('#picker-list [role=option]').count(),0); await page.keyboard.press('Escape');
     await page.getByRole('button',{name:/OBS-C1/}).click(); await settled();
     await page.locator('#draft .cm-content').fill('Captain draft');
-    await open('rc'); assert.match(await page.locator('#picker-list [role="option"]').first().getAttribute('title'),/Observatory captain.*Observatory/s);
-    assert.match(await page.locator('#preview-note').innerText(),/not API activity/); await page.keyboard.press('Escape');
+    await open('rc'); await page.locator('#picker-search').fill('Observatory'); assert.match(await page.locator('#picker-list [role="option"]').first().getAttribute('title'),/Observatory captain.*Observatory/s);
+    await page.keyboard.press('Escape');
     await page.locator('#projects').selectOption('p1'); await settled();
     await page.getByRole('button',{name:/JET-C1/}).click(); await settled();
     await open('rc');
@@ -88,8 +87,8 @@ const path = require('node:path');
     await repeat({key:'p',ctrlKey:true}); assert.equal(await page.evaluate(() => document.activeElement.dataset.id),'t1');
     await open('rt');
     for (let i = 0; i < 20; i++) await repeat({key:'n',ctrlKey:true});
-    assert.equal(await page.evaluate(() => selected),5);
-    await repeat({key:'p',ctrlKey:true}); assert.equal(await page.evaluate(() => selected),4);
+    assert.equal(await page.evaluate(() => selected),7);
+    await repeat({key:'p',ctrlKey:true}); assert.equal(await page.evaluate(() => selected),6);
     await page.keyboard.press('Escape');
     await page.locator('#edit-reply').click();
     await page.locator('#draft .cm-content').fill('one\ntwo\nthree'); await page.keyboard.press('Escape');

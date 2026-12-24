@@ -232,7 +232,7 @@
     const options = document.createElement('button');
     options.type = 'button';
     options.textContent = '⋯';
-    options.title = 'Tree options, filters and quick jumps';
+    options.title = 'Tree options, filters and marks';
     options.setAttribute('aria-label', options.title);
     options.setAttribute('aria-expanded', 'false');
     options.setAttribute('aria-controls', 'tree-controls pins activity-links work-tree-button');

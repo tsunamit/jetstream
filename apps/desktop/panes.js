@@ -1,4 +1,4 @@
-let chatPosition = 0, chatAnchor = null, chatLineVisual = false, chatQuery = '', localYank = '';
+let chatPosition = 0, chatAnchor = null, chatLineVisual = false, chatQuery = '';
 
 let chatProjection = null;
 let chatTextCache = null;
@@ -204,11 +204,43 @@ function chatVisual(line = false) {
   keyboardMode();
 }
 function cancelChatVisual() { chatAnchor = null; chatLineVisual = false; window.getSelection()?.removeAllRanges(); paintChat(false); keyboardMode(); }
-async function yankChat() {
-  if (chatAnchor === null) { say('Use visual selection first, or select text with the mouse.'); return; }
-  const projection = chatText(), {from,to} = selectedChat(projection);
-  localYank = projection.text.slice(from,to).replace(/\uFFFC/g,'');
-  await desk.copyText(localYank); cancelChatVisual(); say('Copied plain text.');
+function nativeSelection() {
+  const selection = window.getSelection(), node = selection?.anchorNode;
+  if (!node || selection.isCollapsed || (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest('.cm-editor')) return '';
+  return selection.toString();
+}
+function yankable(target) {
+  if (target.matches('input,textarea,select,button,summary,a') || target.isContentEditable) return false;
+  return target === changelogView.board || Boolean(nativeSelection());
+}
+async function yank(system = false) {
+  const {scope,inComposer} = effectiveScope(), editor = activeEditor();
+  if (inComposer) { for (const key of ['"','+','y']) editor.key(key); return; }
+  if (scope === 'navigator' && $('navigator').contains(document.activeElement)) {
+    if (treeActions.available('treeCopyLink')) await treeActions.run(system ? 'treeCopyLink' : 'treeYankLink');
+    else say('Nothing selected to yank.');
+    return;
+  }
+  const native = nativeSelection();
+  if (!native && document.activeElement === changelogView.board) return changelogView.yank(system);
+  let text = native, linewise = false;
+  if (!native && chatAnchor !== null) {
+    const projection = chatText(), {from,to} = selectedChat(projection);
+    text = projection.text.slice(from,to).replace(/\uFFFC/g,''); linewise = chatLineVisual;
+  }
+  if (!text) { say('Use visual selection first, or select text with the mouse.'); return; }
+  await storeYank(text,system,linewise);
+  cancelChatVisual(); say(system ? 'Copied to the system clipboard.' : 'Yanked.' + (primaryMappingLabel('yankSystem') ? ' ' + primaryMappingLabel('yankSystem') + ' copies to the system clipboard.' : ''));
+}
+async function storeYank(text, system = false, linewise = false) {
+  ComposerEngine.yankText(text,linewise);
+  if (system) await desk.copyText(text);
+}
+function pasteIntoReply() {
+  if (draft.disabled) { say('Open a thread to paste into its reply.'); return; }
+  if (!ComposerEngine.yankedText()) { say('Nothing yanked yet.'); return; }
+  if (composer.mode() === 'insert') composer.normal();
+  composer.key('p'); composer.view.focus(); keyboardMode();
 }
 function chatMessage(delta) {
   window.ConversationBuffer?.pause();
@@ -352,10 +384,7 @@ function editDraft(operation) {const keys={Delete:'x',DeleteLine:'dd',DeleteWord
 $('chat-cursor').onclick = () => { $('conversation').focus(); paintChat(); };
 $('edit-reply').onclick = () => { if (!draft.disabled) insertDraft(); };
 $('chat-select').onclick = () => { $('conversation').focus(); chatVisual(); };
-$('chat-copy').onclick = () => {
-  if (chatAnchor !== null) yankChat().catch(fail);
-  else { const selection = window.getSelection(); if (selection?.anchorNode && $('entries').contains(selection.anchorNode)) desk.copyText(selection.toString()).catch(fail); }
-};
+$('chat-copy').onclick = () => yank(true).catch(fail);
 draft.addEventListener('input',keyboardMode);
 draft.addEventListener('select',keyboardMode);
 document.addEventListener('focusin', event => { if(['conversation','transcript'].includes(event.target.id))reconcileChatCursor();paintChat(false); keyboardMode(); });

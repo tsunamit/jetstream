@@ -94,7 +94,7 @@ const workTree = {
         const selected=data.threads.concat(data.captains).find(i=>i.id===thread?.id);
         if(selected){thread.status=selected.status;thread.archived=selected.archived;}
         this.state.accept(data);catalog=this.state.data;
-        if(changed)this.controls();this.render();return data;
+        if(changed)this.controls();this.render();if(!demoMode)renderPins().catch(fail);return data;
       }catch(error){this.state.fail(error);this.render();throw error;}
       finally{this.busy=null;this.schedule();}
     })();

@@ -44,7 +44,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.keyboard.press('Escape');
   await page.evaluate(()=>showPicker('results'));await page.locator('#picker-search').fill('off');await page.keyboard.press('Control+g');
   const pickerState=await page.evaluate(()=>({id:matches[selected]?.id,query:search.value,history:history.length,thread:thread.id}));
-  await page.keyboard.press('Control+PageDown');assert.equal(await page.evaluate(()=>collection),'pins');
+  await page.keyboard.press('Control+PageDown');assert.equal(await page.evaluate(()=>collection),'commands');
   await page.keyboard.press('Control+PageUp');assert.equal(await page.evaluate(()=>collection),'results');assert.deepEqual(await page.evaluate(()=>({id:matches[selected]?.id,query:search.value,history:history.length,thread:thread.id})),pickerState);
   assert.match(await page.locator('#active-keys').innerText(),/collection/);assert.doesNotMatch(await page.locator('#active-keys').innerText(),/Chat:/);
   await page.keyboard.press('Escape');
@@ -81,7 +81,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.evaluate(()=>{demoMode=false;showPicker('results');});
   assert.equal(await page.evaluate(()=>collection),'threads');
   await page.keyboard.press('Control+PageUp');assert.equal(await page.evaluate(()=>collection),'centralSearch');
-  await page.keyboard.press('Control+PageUp');assert.equal(await page.evaluate(()=>collection),'captains');
+  await page.keyboard.press('Control+PageUp');assert.equal(await page.evaluate(()=>collection),'commands');
   await page.keyboard.press('Control+PageUp');assert.equal(await page.evaluate(()=>collection),'needs');
   await page.keyboard.press('Escape');
   assert.deepEqual(errors,[]);console.log('PASS keyboard UX: visible chat target without scroll jump, rich-control Esc/window return, effective hints/native forms/editor prompts, per-collection query/ID and live skip, persistent filters/clear, prompt-first async safety, >=200px minimum transcript, simultaneous picker query/row/preview/footer, selected contrast',contrast);

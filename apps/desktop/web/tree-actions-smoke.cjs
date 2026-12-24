@@ -115,7 +115,7 @@ if (process.argv[2] === '--host') {
     assert.deepEqual((await calls()).map(call => call.slice(0, 2)), [['POST', 'captains/cap/crew'], ['DELETE', 'captains/cap/crew/a']]);
 
     await press('W'); assert.equal(await ids(), 'b a c d e cap'); await press('E'); assert.equal(await ids(), 'b a c d e cap crew'); await press('W');
-    await focus('a'); await press('y'); await said(/^Copied link/); assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://capy.ai/thread/a');
+    await focus('a'); await press('y'); await said(/^Yanked link/); await press('Space', 'y'); await said(/^Copied link/); assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://capy.ai/thread/a');
     await focus('e'); await press('s'); await menu.waitFor(); await press('Enter'); await said(/^Stop sent/); assert.deepEqual((await calls()).map(call => call[1]), ['threads/e/interrupt']);
 
     await focus('a'); await press('v', 'v'); assert.equal(await page.locator('.tree-selected').count(), 2); await press('J'); await said(/^Moved 2 threads down/); assert.equal(await ids(), 'b d a c e cap');

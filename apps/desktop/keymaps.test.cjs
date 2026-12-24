@@ -87,3 +87,13 @@ test('default fold keys give way to custom mappings that already use z', () => {
   assert.ok(!K.compile({...K.defaults(),mappings:{chatVisual:['zR']}}).some(b=>b.id==='chatFoldOpenAll'));
   assert.deepEqual(K.compile(K.defaults()).filter(b=>b.id.startsWith('chatFold')).map(b=>b.notation),['<leader>cz','za','zo','zc','zR','zM']);
 });
+
+test('system yank and chat paste yield to custom mappings and reach composer Visual only when it is idle', () => {
+  const bindings = K.compile(K.defaults()), system = bindings.find(b=>b.id==='yankSystem');
+  assert.deepEqual(system.keys,[' ','y']);
+  assert.ok(!K.compile({...K.defaults(),mappings:{chatVisual:['p'],pin:['<leader>y']}}).some(b=>['yankSystem','chatPaste'].includes(b.id)));
+  assert.equal(K.composerBinding(system,'visual line',false,true),true);
+  assert.equal(K.composerBinding(system,'visual',false,false),false);
+  assert.equal(K.composerBinding(system,'insert',false,true),false);
+  assert.equal(K.composerBinding(bindings.find(b=>b.id==='pin'),'visual',false,true),false);
+});

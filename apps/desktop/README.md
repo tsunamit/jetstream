@@ -13,7 +13,7 @@ The work tree, conversation, and reply are windows with active/inactive winbars.
 - **Reply:** the reply remains a CodeMirror Vim buffer. Window movement preserves editing mode and draft. Enter is a newline; sending still requires the explicit queue action or configured send chord.
 - **Attention:** `Space q` opens a quickfix-like split with Needs me / Running / Recent / All contexts lenses and a preview. Enter/click opens context only, never approves, retries, sends, or creates. Escape restores origin; window chords leave the list. Very short screens maximize attention temporarily and restore the other windows when it closes.
 - **Usage:** `Space v u` opens gauges for connected subscriptions, Capy credits and machine minutes, device RAM and disk, and top models. `r` refreshes. RAM and disk are measured only on the computer running Jetstream; the Capy API does not report them for docks, paired devices or cloud machines, so those say unknown.
-- **Changelog:** `Space v c` opens a pane at the bottom with one short statement per change, newest first, and the commit it came from. `j/k` move, Enter opens the commit on GitHub, `y` copies its hash, Escape returns you to where you were. Notes are files in `../../changelog/`; `../../AGENTS.md` says how to add one. A source checkout reads notes and git history each time the pane opens. `npm run build` saves a copy for the packaged app.
+- **Changelog:** `Space v c` opens a pane at the bottom with one short statement per change, newest first, and the commit it came from. `j/k` move, Enter opens the commit on GitHub, `y` yanks its hash, Escape returns you to where you were. Notes are files in `../../changelog/`; `../../AGENTS.md` says how to add one. A source checkout reads notes and git history each time the pane opens. `npm run build` saves a copy for the packaged app.
 
 Recent attention entries are observed turns/local replies from this app session, not a server completion feed. Unknown, failed, and stale states remain explicit. Secondary connection and conversation controls are under their action menus; Keymaps stays in the bottom message strip. Mouse controls remain available.
 
@@ -35,7 +35,7 @@ Mock mode uses sample data and makes no API calls, even with a saved credential.
 
 ## Web client (desktop browsers and iPad)
 
-The compact explorer uses 24px rows. Switch projects in the header and open **⋯** for filters, refresh, quick jumps and activity. In the sample workspace, choose **⋯ → Work tree** to try the hierarchy. Use `j`/`k` or Ctrl-N/P to move, `h`/`l` to fold or expand, and Enter to open a conversation.
+The compact explorer uses 24px rows. Switch projects in the header and open **⋯** for filters, refresh, marks and activity. In the sample workspace, choose **⋯ → Work tree** to try the hierarchy. Use `j`/`k` or Ctrl-N/P to move, `h`/`l` to fold or expand, and Enter to open a conversation.
 
 The same renderer runs in a browser. `web/server.cjs` is a small Node host that replaces Electron's preload/IPC bridge: `web/desk.js` exposes the same `window.desk` surface over same-origin HTTP POST, and provider streams, config changes and source updates arrive over one Server-Sent Events connection. Provider, API, dedupe, validation and keymap code are the existing modules; nothing in the Mac app changes.
 
@@ -103,7 +103,7 @@ Live sessions use a dedicated work-tree sidebar. **Filters** expands its control
 | `c` / `C` | Assign to a captain / move out of its captain |
 | `gx` | Open the thread in Capy |
 | `s` | Stop the agent |
-| `y` | Copy the Capy link |
+| `y` | Yank the Capy link; `Space y` copies it to the system clipboard |
 | `S` | Change sort |
 | `H` | Show / hide archived |
 | `E` / `W` | Expand / collapse all |
@@ -164,21 +164,32 @@ The preview uses an actual active ask, a known loaded user/assistant message (la
 
 Run `node central-search-smoke.cjs /path/to/screenshots` for the isolated fake-API hidden interaction suite; `npm test` includes hierarchy/ranking and custom-map coverage.
 
-## Telescope + quick-jump prototype
+## Picker views and marks
 
-In demo mode, Command+K on Mac or Ctrl+Shift+K on Linux opens Recent results; Ctrl+K is reserved for window-up navigation. The collections share fuzzy search, keyboard selection, and a preview. Enter opens a result; Esc cancels without changing your thread or draft. Recent results represent individual turns, not completed tasks, and jump to the exact update.
+Every collection shares fuzzy search, keyboard selection and a preview. Enter opens a result; Esc cancels without changing your thread or draft. An icon tells Captains (wheel) from threads (speech bubble).
 
-Normal-mode shortcuts:
+| Keys | View |
+| --- | --- |
+| `Space r t` | Everything, ordered by your last message |
+| `Space r c` | Captains only, ordered by your last message |
+| `Space r v` | View stack: the Ctrl+O / Ctrl+I history and where you are in it |
+| `Space h` | Marks list |
+| `Space a` | Mark the open thread |
+| `Space 1`–`4` | Jump to a mark |
+| `Space r r` / `Space n` | Running / Needs me |
+| `Space r d` | Recent results (demo only) |
 
-- Space, r, d: recently done turns (Recent results, not completed tasks).
-- Space, r, t: recent threads across all demo projects.
-- Space, r, c: recently visited captain contexts.
-- Space, r, r / Space, n: Running / Needs me.
-- Space, a: pin or unpin the current thread (up to four).
-- Space, 1–4: jump to a pinned thread.
-- Space, h: open the pinned picker.
+**Recent.** The Capy API reports a thread's last activity, not when you last wrote. Jetstream records the time when you send or create here, and when an opened thread's loaded history contains a message from a person. Agent messages do not count. The API does not say which person is you, so a teammate's message in a shared thread counts too. Threads with no known message follow, by last activity; rows say `you` or `active` to show which time they use. Archived threads are left out.
 
-Pins survive restarts in the local demo profile; viewed-result markers and visit history last for the session. Sample pickers cover Jetstream and Observatory (Field Notes remains an empty-project fixture). Opening a result, thread, captain or pin retains its actual project and context identity, including crew parent identity, and history restores drafts across projects and focuses chat. Recent threads prioritize contexts actually visited in this session, then activity age. Recent captains includes only captain contexts actually opened in this session, not captains inferred from ordinary crew threads or names. Open a captain from its project navigator to start its visit history. Previews and picker cancellation do not count as visits. Visits are not API activity timestamps. Live threads, running, needs-you and Captain visits are API-backed; historical results and persistent pins remain sample-only. No transcript full-text search is implemented.
+**View stack.** Newest is on top, with the current view selected. `+1` is one Ctrl+I away and `−1` one Ctrl+O away. Enter moves there and keeps the whole stack.
+
+**Marks.** The list opens in Browse: `dd` cuts, `p` / `P` pastes below / above, `J` / `K` moves, `u` undoes. `/` or `i` filters; reordering waits until the filter is clear. The preview has buttons for the same moves. All keys are remappable. Marks are separate from Capy pins in the tree.
+
+Marks and sent times live in this browser or desktop profile, per connected account. They do not sync between devices.
+
+`npm run picker-views-smoke -- /path/to/screenshots` drives these views against a fake live API.
+
+In demo mode, Command+K on Mac or Ctrl+Shift+K on Linux opens Recent results; Ctrl+K is reserved for window-up navigation. Recent results represent individual turns, not completed tasks, and jump to the exact update. No transcript full-text search is implemented.
 
 Run `node picker-smoke.cjs /path/to/screenshots` in a graphical session to verify the pickers.
 Run `node history-smoke.cjs /path/to/screenshots` to verify the view-history return path, branching, boundaries, restoration, and input safety.
@@ -199,7 +210,7 @@ Supported notation:
 
 Duplicate bindings and exact-prefix ambiguities are rejected in overlapping scopes, including leader-expanded conflicts. The last valid config remains active when validation or saving fails. Native editing/window shortcuts, Tab, known OS/application chords (including F5/F11/F12), and Linux Meta/Super mappings are rejected with feedback rather than claimed to work. Other system-wide shortcuts can still be intercepted by the user's desktop environment; these are not OS-global registrations.
 
-Navigation mappings apply in navigator/chat and idle composer Normal. Recognized app mappings take precedence there, including configured leader actions, window cycling, pickers and help. Default `i/o/a` remain Vim Insert-entry commands inside the editor; an explicit custom reply mapping is an app binding. Visual, counts, pending operators/registers/literal keys keep unmodified input engine-owned. Modified window shortcuts and explicit global/send chords remain available without changing editor mode. Back/forward mapped to a single Ctrl+character chord (default Ctrl+O/I) also work in Insert. Chat-only `gd` is never an app reference command in the editor. Window commands never capture unrelated input fields, editor search/Ex prompts, dialogs, IME or AltGraph. Picker mappings apply only inside the picker. Dialog Escape and standard button activation remain safety affordances. Held editor keys stay with Vim unless an explicit app binding consumes them; app sends, toggles, leader/multikey commands and pin changes never auto-repeat. An unfinished sequence expires after 250–3000 ms (default 900), or cancels on Escape, mode/context/focus change, pointer interaction, composition, blur, or visibility change. Consumed app leader prefixes are discarded on mismatch/timeout; ambiguous printable non-leader prefixes return to Vim so unbound commands are not lost.
+Navigation mappings apply in navigator/chat and idle composer Normal. Recognized app mappings take precedence there, including configured leader actions, window cycling, pickers and help. Default `i/o/a` remain Vim Insert-entry commands inside the editor; an explicit custom reply mapping is an app binding. Apart from `Space y`, Visual, counts, pending operators/registers/literal keys keep unmodified input engine-owned. Modified window shortcuts and explicit global/send chords remain available without changing editor mode. Back/forward mapped to a single Ctrl+character chord (default Ctrl+O/I) also work in Insert. Chat-only `gd` is never an app reference command in the editor. Window commands never capture unrelated input fields, editor search/Ex prompts, dialogs, IME or AltGraph. Picker mappings apply only inside the picker. Dialog Escape and standard button activation remain safety affordances. Held editor keys stay with Vim unless an explicit app binding consumes them; app sends, toggles, leader/multikey commands and pin changes never auto-repeat. An unfinished sequence expires after 250–3000 ms (default 900), or cancels on Escape, mode/context/focus change, pointer interaction, composition, blur, or visibility change. Consumed app leader prefixes are discarded on mismatch/timeout, except in composer Visual, where they return to Vim; ambiguous printable non-leader prefixes return to Vim so unbound commands are not lost.
 
 ## Pane-local keyboard prototype
 
@@ -209,11 +220,13 @@ The highlighted bottom status line shows mode, focus, project/context, logical l
 
 Chat navigation projects only semantic Markdown body text. Headers, timestamps, role labels, code toolbars and media controls never become keyboard cursor targets. Synthetic separators connect paragraphs, list items, cells and messages; character motions skip separator-only gaps. Diagrams/images are atomic objects, not SVG labels. Explicitly opening diagram source adds that source text to navigation. Keyboard visual mode paints one CSS Highlight range per body text node, so metadata between messages is never highlighted or yanked; native mouse selection is unchanged. Live media insertion preserves the current body-node anchor, and session/history snapshots restore a matching body text/object anchor within the same message when possible, falling back to a clamped offset if content changed.
 
-- **Chat:** `h/l` move by Unicode grapheme; `j/k` move through wrapped screen rows using neighboring DOM Range geometry and the desired horizontal column. Geometry is fresh on every move; layout/text changes reset that column. No wrap characters are inserted into the projection or copied text. `w/b` move through whitespace-delimited words, `0/$` to logical line boundaries, `gg/G` to the beginning/end, and `{`/`}` to message boundaries. A mint cursor marks the current character. `v` selects characters; `V` selects logical lines; motions extend the selection. `y` copies plain text to the system clipboard, then leaves visual mode. Escape cancels visual selection. `/` opens a scoped text-search dialog; `n/N` repeat forward/backward with wraparound.
+- **Chat:** `h/l` move by Unicode grapheme; `j/k` move through wrapped screen rows using neighboring DOM Range geometry and the desired horizontal column. Geometry is fresh on every move; layout/text changes reset that column. No wrap characters are inserted into the projection or copied text. `w/b` move through whitespace-delimited words, `0/$` to logical line boundaries, `gg/G` to the beginning/end, and `{`/`}` to message boundaries. A mint cursor marks the current character. `v` selects characters; `V` selects logical lines; motions extend the selection. `y` yanks plain text to the default register, then leaves visual mode. `p` pastes that register into the reply after its cursor. Escape cancels visual selection. `/` opens a scoped text-search dialog; `n/N` repeat forward/backward with wraparound.
 - **Rich chat:** code and table cell text participate in cursor movement. Images and rendered diagrams are opaque, outlined objects, not fake editable text. Enter on an image opens its preview; Enter on a diagram opens and focuses its source disclosure. Copy skips object markers and toolbar labels. Native mouse selection, links, media buttons, and Copy code still work. **Copy selection** also supports mouse-selected transcript text.
 - **Composer:** CodeMirror 6 with locally bundled `@replit/codemirror-vim` 6.4.0 owns editing. It supports standard small/big-word and line/buffer motions, counts, character find/till/repeats, operator-motion combinations, text objects, character/line/block Visual modes, forward/backward search and n/N, named registers, linewise paste, macros, coherent undo/redo, dot repeat and Insert entry forms. Escape stays in composer Normal; Edit reply enters Insert. Ctrl+R/D/U belong to the engine here, not transcript paging; Ctrl+O/I move through app view history from Insert and idle Normal. Ctrl+Enter/Command+Enter explicitly send from any editor mode; Enter in an Ex/search prompt cannot implicitly send the form.
 
-Each thread retains one editor, including its buffer, undo/redo, marks, selection, mode and scroll. View history restores cursor/mode snapshots without rewinding the current draft. Sending clears the reply immediately, so text typed during an asynchronous send belongs to the next message. State is session-only, not restart persistence. The 30,000-character limit rejects oversized edits/pastes atomically. Native copy/paste events remain; Vim registers are engine-local and ordinary yanks do not automatically copy to the system clipboard. System clipboard registers depend on Chromium permissions.
+Each thread retains one editor, including its buffer, undo/redo, marks, selection, mode and scroll. View history restores cursor/mode snapshots without rewinding the current draft. Sending clears the reply immediately, so text typed during an asynchronous send belongs to the next message. State is session-only, not restart persistence. The 30,000-character limit rejects oversized edits/pastes atomically. Native copy/paste events remain; ordinary yanks do not copy to the system clipboard. Reading the system clipboard with `"+p` depends on Chromium permissions.
+
+Every pane shares Vim's default register. `y` in chat, the tree, the changelog, or on mouse-selected read-only text fills it, and `p` in any editor's Normal mode pastes it. `Space y` (`yankSystem`) does the same and also copies to the system clipboard. In composer Visual it yanks the selection; in composer Normal it waits for a motion, so `Space y y` copies the line. `p` in the tree still pins.
 
 The engine is Vim emulation, not a Vim/Neovim runtime: no Lua, plugins, executable configuration or filesystem/shell access. Local Ex substitution, options, mappings and macros are engine-owned; file/window/script commands report unavailable or unsupported. Ex commands cannot send messages. App keymaps remain declarative version 3. The **Reply: enter composer normal** action configures Escape and literal Insert escape mappings (default `jk`); remap to `jj`, or remove the literal mapping to disable it. Engine handling preserves normal typing when a prefix does not match or times out. Window actions use `<leader>w…`, so changing the leader changes window controls too. Retired custom textarea motion defaults no longer appear in settings; explicit legacy draft mappings remain aliases to engine commands. Custom maps, leaders, timeouts and unmaps are retained. Conflicts with new half-page defaults activate the non-destructive repair form without overwriting the saved file.
 

@@ -277,6 +277,7 @@ const newThread = {
       say('Not created. Your draft and options are still here.');
     }finally{this.busy=false;this.editor.host.disabled=false;}
     if(!created){if(this.draft===d){this.render();this.focus();}return;}
+    noteSent(created.id,created.createdAt||Date.now());
     const watching=this.draft===d,what=captain?'Captain':'Thread',title=created.title||this.title(d);
     if(d.model)conversationControls.createdModels.set(created.id,d.model);
     this.forget(d);

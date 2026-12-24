@@ -44,7 +44,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-changelog-'));
     await page.keyboard.press('k'); assert.equal(await selected(), 0);
     await page.keyboard.press('G'); assert.equal(await selected(), count - 1);
     const entry = await page.evaluate(() => changelogView.entries.at(-1));
-    await page.keyboard.press('y');
+    await page.keyboard.press('Space'); await page.keyboard.press('y');
     await page.waitForFunction(() => $('changelog-status').textContent.startsWith('Copied'));
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), entry.hash);
     await context.route('https://github.com/**', route => route.fulfill({body:'commit'}));

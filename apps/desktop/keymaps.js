@@ -14,6 +14,7 @@
     toggleToolActivity: ['Show / hide public tool activity', 'navigation', ['<leader>vt']],
     changelog: ['Changelog', 'navigation', ['<leader>vc']],
     usage: ['Usage: subscriptions, cloud and devices', 'navigation', ['<leader>vu']],
+    yankSystem: ['Yank to system clipboard', 'navigation', ['<leader>y']],
     reloadThread: ['Reload thread', 'navigation', ['<leader>tr']],
     outbox: ['Unsent messages: unsend, edit, retry', 'navigation', ['<leader>u']],
     newThread: ['New thread', 'navigation', ['<leader>tn']],
@@ -43,17 +44,18 @@
     markUnread: ['Mark thread unread', 'navigation', ['<leader>mu']],
     settings: ['Keymaps settings', 'navigation', ['<leader>,']],
     resultsGlobal: ['Quick opener (including from reply)', 'global', ['<D-S-k>']],
-    threads: ['Recent threads · all projects', 'navigation', ['<leader>rt']],
-    captains: ['Recent captain visits', 'navigation', ['<leader>rc']],
+    threads: ['Recent by your last message · all', 'navigation', ['<leader>rt']],
+    captains: ['Recent by your last message · captains', 'navigation', ['<leader>rc']],
+    views: ['View stack', 'navigation', ['<leader>rv']],
     running: ['Running picker', 'navigation', ['<leader>rr']],
     needs: ['Needs me picker', 'navigation', ['<leader>n']],
     results: ['Recently done turns · results (demo)', 'navigation', ['<leader>rd']],
-    pins: ['Pinned picker', 'navigation', ['<leader>h']],
-    pin: ['Pin / unpin thread', 'navigation', ['<leader>a']],
-    pin1: ['Quick jump 1', 'navigation', ['<leader>1']],
-    pin2: ['Quick jump 2', 'navigation', ['<leader>2']],
-    pin3: ['Quick jump 3', 'navigation', ['<leader>3']],
-    pin4: ['Quick jump 4', 'navigation', ['<leader>4']],
+    pins: ['Marks: open list', 'navigation', ['<leader>h']],
+    pin: ['Marks: add thread', 'navigation', ['<leader>a']],
+    pin1: ['Marks: jump to 1', 'navigation', ['<leader>1']],
+    pin2: ['Marks: jump to 2', 'navigation', ['<leader>2']],
+    pin3: ['Marks: jump to 3', 'navigation', ['<leader>3']],
+    pin4: ['Marks: jump to 4', 'navigation', ['<leader>4']],
     normal: ['Reply: enter composer normal', 'composer', ['<Esc>', 'jk']],
     send: ['Queue reply', 'composer', ['<C-Enter>']],
     pickerNext: ['Next picker result', 'picker', ['<Down>', '<C-n>']],
@@ -78,7 +80,7 @@
     chatMenu:['Chat: message actions','chat',['m']],
     chatFollow:['Chat: follow latest output','chat',['<leader>cf']],
     chatVisual:['Chat: character visual selection','chat',['v']], chatVisualLine:['Chat: line visual selection','chat',['V']],
-    chatYank:['Chat: yank visual selection','chat',['y']], chatCancel:['Chat: cancel visual selection','chat',['<Esc>']],
+    chatYank:['Chat: yank selection','chat',['y']], chatPaste:['Chat: paste yank into reply','chat',['p']], chatCancel:['Chat: cancel visual selection','chat',['<Esc>']],
     chatSearch:['Chat: search text','chat',['/']], chatNextMatch:['Chat: next match','chat',['n']], chatPreviousMatch:['Chat: previous match','chat',['N']],
     chatActivate:['Chat: open current tool output / image / diagram source','chat',['<Enter>']],
     draftLeft:['Draft: previous character','composerNormal',['h']], draftRight:['Draft: next character','composerNormal',['l']],
@@ -119,7 +121,7 @@
     treeLeave:['Tree: move out of captain','navigator',['C']],
     treeSource:['Tree: open in source app','navigator',['gx']],
     treeStop:['Tree: stop agent','navigator',['s']],
-    treeCopyLink:['Tree: copy link','navigator',['y']],
+    treeCopyLink:['Tree: yank link','navigator',['y']],
     treeSort:['Tree: change sort','navigator',['S']],
     treeArchived:['Tree: show / hide archived','navigator',['H']],
     treeExpandAll:['Tree: expand all','navigator',['E']],
@@ -129,6 +131,12 @@
     pickerBrowsePrevious:['Picker browse: previous row','pickerBrowse',['k']],
     pickerBrowseMode:['Picker: browse results','picker',['<C-g>']],
     pickerBrowseQuery:['Picker browse: edit query','pickerBrowse',['i']],
+    markCut:['Marks list: cut','pickerBrowse',['dd']],
+    markPaste:['Marks list: paste below','pickerBrowse',['p']],
+    markPasteAbove:['Marks list: paste above','pickerBrowse',['P']],
+    markMoveDown:['Marks list: move down','pickerBrowse',['J']],
+    markMoveUp:['Marks list: move up','pickerBrowse',['K']],
+    markUndo:['Marks list: undo','pickerBrowse',['u']],
     chatLoadOlder:['Chat: load earlier page','chat',['[m']],
     chatLoadNewer:['Chat: load newer page','chat',[']m']]
   });
@@ -197,7 +205,7 @@
     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
     const bindings = [];
-    const soft = id => (id.startsWith('chatFold') || ['chatMenu','outbox'].includes(id)) && !Object.hasOwn(config.mappings, id);
+    const soft = id => (id.startsWith('chatFold') || ['chatMenu','outbox','yankSystem','chatPaste'].includes(id)) && !Object.hasOwn(config.mappings, id);
     for (const [id, [label, scope]] of Object.entries(actions)) {
       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');
@@ -235,12 +243,13 @@
   function historyChord(binding) {
     return ['back','forward'].includes(binding.id) && binding.keys.length === 1 && /^C:.$/.test(binding.keys[0]);
   }
-  function composerBinding(binding, mode, idle) {
+  function composerBinding(binding, mode, idle, visualIdle = false) {
     if (historyChord(binding)) return mode === 'insert' || mode === 'normal' && idle;
     if (binding.id === 'normal' && binding.keys.every(key=>key.length===1)) return false;
     const chord = /^(?:[ACMS]:)+/.test(binding.keys[0]);
     if (binding.scope === 'global' || binding.id === 'send' || binding.id === 'normal') return true;
     if (binding.scope === 'windows' && chord) return true;
+    if (binding.id === 'yankSystem' && mode.startsWith('visual')) return visualIdle;
     if (mode !== 'normal' || !idle) return false;
     if (binding.id === 'reply' && binding.keys.length===1 && ['i','o','a'].includes(binding.keys[0])) return false;
     return ['windows','navigation','composerNormal','createNormal'].includes(binding.scope);
@@ -249,7 +258,7 @@
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',changelog:'View',usage:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',changelog:'View',usage:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];

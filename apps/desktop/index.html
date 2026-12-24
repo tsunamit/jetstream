@@ -42,6 +42,7 @@
   <script defer src="sidebar.js"></script>
   <script defer src="new-thread.js"></script>
   <script defer src="central-search.js"></script>
+  <script defer src="recent-views.js"></script>
   <script defer src="picker.js"></script>
   <script defer src="panes.js"></script>
   <script defer src="reference-view.js"></script>
@@ -79,7 +80,7 @@
       <div id="filter-state"><span id="filter-summary"></span><button id="clear-filters" type="button" hidden>Clear filters</button></div>
       <div id="tree-controls" hidden></div>
       <h2 id="threads-heading">THREADS</h2>
-      <div id="pins" hidden><h2>QUICK JUMPS</h2><div id="pin-list"></div><button id="pin-current">Pin current thread</button></div>
+      <div id="pins" hidden><h2>MARKS</h2><div id="pin-list"></div><button id="pin-current">Mark current thread</button></div>
       <nav id="activity-links" aria-label="Activity pickers" hidden>
         <button data-picker="running">Running</button><button data-picker="needs">Needs me</button><button data-picker="results">Recent results</button>
       </nav>
@@ -142,7 +143,7 @@
   <dialog id="keymaps-settings" aria-labelledby="keymaps-title">
     <header><h2 id="keymaps-title">Keymaps</h2><button id="close-keymaps">Close</button></header>
     <details class="keymap-guide"><summary>Binding scopes and notation</summary><p>App navigation runs in navigator and chat. The reply is a separate window below chat. Use leader w h/j/k/l, Ctrl W then h/j/k/l, or direct Ctrl h/j/k/l. Direct Ctrl window moves also work while editing; leader sequences run only in Normal/Visual. Idle app leader/pane/Alt-history bindings also work in composer Normal/Visual; other editor keys belong to the bundled Vim engine. Chat mappings also run in chat Visual. Explicit legacy composerNormal aliases remain supported. Global runs in the main window, including reply, but never in a dialog. Picker mappings run in Query and Browse; plain Browse motions never replace query typing. Ctrl PageDown/PageUp changes collection. No letter mappings run in unrelated text fields. Ctrl O/I also go back/forward through views from composer Insert and idle Normal. Composer Ctrl R/D/U always belong to Vim; Ex/search prompts never trigger app commands.</p>
-    <p>To use Space as leader, enter &lt;Space&gt; in the Leader field below, then click Save keymaps. Press Space, r, d for recently done turns; Space, r, t for recent threads overall; Space, r, c for recent captain visits. Space w h/j/k/l moves between windows; Space w w cycles them. These leader sequences run in Normal mode. Command K on Mac (Ctrl Shift K on Linux) is a separate quick opener. Typing jk in composer Insert returns to Normal; configure it in Reply: enter composer normal.</p>
+    <p>To use Space as leader, enter &lt;Space&gt; in the Leader field below, then click Save keymaps. Press Space, r, d for recently done turns; Space, r, t for everything ordered by your last message; Space, r, c for captains only; Space, r, v for the Ctrl O / Ctrl I view stack. Space, a marks a thread, Space, h opens the marks list and Space, 1–4 jumps. Space w h/j/k/l moves between windows; Space w w cycles them. These leader sequences run in Normal mode. Command K on Mac (Ctrl Shift K on Linux) is a separate quick opener. Typing jk in composer Insert returns to Normal; configure it in Reply: enter composer normal.</p>
     <p>Use letters (gt), &lt;leader&gt;rd, &lt;Space&gt;, &lt;Enter&gt;, &lt;C-w&gt;h. C = Ctrl, A = Alt, M = Meta (Mac), S = Shift, D = platform primary. Separate alternatives with |. Empty means unmapped. Escape cancels; Tab and native editing shortcuts are reserved.</p></details>
     <p id="keymaps-location" class="muted"></p>
     <p><button id="open-config" type="button">Open config</button> <button id="reload-config" type="button">Reload config</button></p>
@@ -160,15 +161,14 @@
     <header><div><h2 id="picker-title">Jump to a thread</h2><span class="muted">Demo prototype · all projects · sample activity / session visits</span></div><button id="close-picker">Esc · Close</button></header>
     <nav id="picker-tabs" aria-label="Picker collection">
       <button data-picker="centralSearch">Search</button>
-      <button data-picker="threads">Threads</button><button data-picker="running">Running</button><button data-picker="needs">Needs me</button><button data-picker="results">Recent results</button>
-      <button data-picker="pins">Pinned</button>
-      <button data-picker="captains">Recent captains</button>
+      <button data-picker="threads">Recent</button><button data-picker="captains">Captains</button><button data-picker="views">View stack</button><button data-picker="pins">Marks</button>
+      <button data-picker="running">Running</button><button data-picker="needs">Needs me</button><button data-picker="results">Recent results</button>
     </nav>
     <label for="picker-search">FUZZY SEARCH</label>
     <input id="picker-search" type="search" autocomplete="off" placeholder="Search titles, codes, or updates…" role="combobox" aria-controls="picker-list" aria-expanded="true" aria-autocomplete="list">
     <div class="picker-columns">
       <div><div id="picker-count" role="status"></div><button id="picker-browse" type="button">Browse results</button><div id="picker-list" role="listbox" aria-label="Search results" tabindex="0"></div></div>
-      <div id="picker-preview" tabindex="0" aria-label="Selected result preview"><div id="preview-meta" class="eyebrow"></div><h3 id="preview-title"></h3><p id="preview-text"></p><p id="preview-note" class="muted"></p></div>
+      <div id="picker-preview" tabindex="0" aria-label="Selected result preview"><div id="preview-meta" class="eyebrow"></div><h3 id="preview-title"></h3><p id="preview-text"></p><div id="mark-actions" hidden><button type="button" data-mark="up">Move up</button> <button type="button" data-mark="down">Move down</button> <button type="button" data-mark="cut">Remove</button></div><p id="preview-note" class="muted"></p></div>
     </div>
     <div class="picker-footer"><span id="picker-keys"></span><button id="picker-open">Open thread</button></div>
   </dialog>
