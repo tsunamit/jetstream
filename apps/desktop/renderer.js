@@ -62,6 +62,11 @@ const outgoing = {
     for(const entry of this.items.values()) {
       if(entry.threadId!==id)continue;
       const index=result.findIndex(item=>item.source==='user'&&(item.clientKey===entry.clientKey||entry.receiptId&&item.id===entry.receiptId));
+      if(entry.state==='failed'&&index>=0){
+        entry.state='accepted';
+        if(composer.clearSent(entry.threadId,entry.text))drafts.delete(entry.threadId);
+        say('Message delivered.',4000);
+      }
       const status=(entry.state==='sending'?'Sending…':entry.state==='accepted'?(entry.delivery==='queue'?'Queued · accepted':entry.delivery==='local'?(demoMode?'Saved in demo':'Saved locally'):'Accepted'):'Send not confirmed · retry with the same ID')+(entry.model?' · '+entry.model.modelId:'');
       const item={...(index<0?{id:entry.receiptId||'outgoing-'+entry.clientKey,source:'user',text:entry.text,createdAt:entry.createdAt}:result[index]),outgoingLocal:index<0,outgoingState:entry.state,outgoingStatus:status,clientKey:entry.clientKey};
       if(index<0)result.push(item);else result[index]=item;
@@ -69,22 +74,33 @@ const outgoing = {
     return result;
   },
   paint(id) {if(thread?.id===id){liveStream.needsCommit=true;liveStream.revision++;liveStream.schedule();}},
-  async submit(entry,sentDoc) {
-    if(pending)return;
+  queue:Promise.resolve(),queued:0,
+  submit(entry) {
+    if(entry.state==='sending')return;
     if(!this.items.has(entry.clientKey)&&this.items.size>=1000){say('Send limit for this session reached. Reopen to continue.');return;}
-    entry.sentDoc=sentDoc??entry.sentDoc;
-    pending=true;entry.state='sending';this.items.set(entry.clientKey,entry);updateSend();this.paint(entry.threadId);
-    if(thread?.id===entry.threadId&&['complete','offline'].includes(liveStream.state))liveStream.select(thread);
+    this.queued++;pending=true;entry.state='sending';this.items.set(entry.clientKey,entry);
+    if(composer.clearSent(entry.threadId,entry.text))drafts.delete(entry.threadId);
+    updateSend();this.paint(entry.threadId);
+    if(thread?.id===entry.threadId){
+      window.ConversationBuffer?.follow();
+      if(['complete','offline'].includes(liveStream.state))liveStream.select(thread);
+    }
+    return this.queue=this.queue.then(()=>this.deliver(entry));
+  },
+  async deliver(entry) {
     try {
       const receipt=await client.send(entry.threadId,entry.text,entry.clientKey,entry.model);
       if(!receipt||typeof receipt.id!=='string'||!receipt.id.length||receipt.id.length>256||typeof receipt.deduped!=='boolean')throw Error('Invalid send receipt. Delivery is uncertain; retry uses the same message ID.');
       entry.receiptId=receipt.id;entry.delivery=receipt.delivery;entry.state='accepted';
       workActivity.accepted(entry.threadId);
       conversationControls.sent(entry);
-      if(composer.clearSent(entry.threadId,entry.sentDoc))drafts.delete(entry.threadId);
       if(thread?.id===entry.threadId){say(receipt.delivery==='queue'?'Queued · accepted.':receipt.delivery==='local'?(demoMode?'Saved in demo.':'Saved locally.'):'Accepted.',4000);if(liveStream.state==='complete')liveStream.select(thread);if(!messageBusy)loadMessages().catch(fail);}
-    } catch(error) {entry.state='failed';entry.error=error.message;if(thread?.id===entry.threadId)fail(error);}
-    finally {pending=false;this.paint(entry.threadId);updateSend();}
+    } catch(error) {
+      entry.state='failed';entry.error=error.message;
+      composer.restoreUnsent(entry.threadId,entry.text);
+      if(thread?.id===entry.threadId)fail(error);
+    }
+    finally {pending=--this.queued>0;this.paint(entry.threadId);updateSend();}
   }
 };
 const composer = new ComposerEngine.Controller(draft,(id,text) => {if(id!=='__empty__') drafts.set(id,text);});
@@ -233,7 +249,7 @@ async function openThread(item, options = {}) {
     updateTarget = options.target ?? null;
     if (updateTarget) {
       const card = [...$('entries').children].find(node => node.dataset.messageId === updateTarget);
-      if (card) { window.ConversationBuffer?.reveal(card); card.classList.add('jump-target'); card.scrollIntoView({ block: 'center' }); }
+      if (card) { window.ConversationBuffer?.reveal(card); card.classList.add('jump-target'); card.scrollIntoView({ block: 'center' }); window.ConversationBuffer?.pause(); }
     }
     if (options.focus) $(options.focus).focus();
     else if (document.activeElement === $('navigator') || !document.activeElement.closest('aside, #conversation, #composer')) (navigatorRows().find(row=>row.dataset.id===item?.id) ?? $('navigator')).focus();
@@ -280,6 +296,7 @@ async function traverseHistory(delta) {
     restorePaneState(view.item?.id, view.modal);
     restoreReferenceFocus(view.referenceFocus);
     transcript.scrollTop = view.scroll;
+    window.ConversationBuffer?.tail();
     if (view.item && !$('entries').children.length) pendingViewRestore = view;
     $('navigator').scrollTop = view.navigatorScroll;
     if (['conversation','transcript'].includes(document.activeElement.id)) { reconcileChatCursor(); paintChat(false); }
@@ -341,6 +358,7 @@ function displayThread(item, savedMessages) {
   say(connectionNotice);
   recordVisit(item);
   restorePaneState(item?.id);
+  window.ConversationBuffer?.tail();
   if (item) {
     const request = messageRequest;
     const hydration = loadMessages(false, Boolean(savedMessages)).catch(error => { if (thread?.id === item.id && request + 1 === messageRequest) fail(error); });
@@ -385,7 +403,6 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     if (request !== messageRequest) return;
     const oldHeight = transcript.scrollHeight;
     const oldScroll = transcript.scrollTop;
-    const atBottom = oldHeight - oldScroll - transcript.clientHeight < 40;
     const entries = $('entries');
     const referenceControl=referenceFocus();
     const readingRestore=window.ConversationBuffer?.captureUpdate({initial,target:Boolean(updateTarget&&!navigationTouched&&!cached),pendingRestore:Boolean(pendingViewRestore&&!navigationTouched)});
@@ -410,12 +427,13 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     } else {
       health.textContent = cached ? 'Cached history · checking for updates…' : stalled ? 'Messages still settling or cursor unchanged. Retry to continue.' : autoPages >= 200 ? 'Paused after 200 pages. More history remains; Refresh continues.' : 'Loading history toward latest… ' + state.pages + ' pages loaded.';
     }
-    transcript.scrollTop = older ? oldScroll + transcript.scrollHeight - oldHeight : (!navigationTouched && initial || atBottom && (!navigationTouched || pane === 'conversation') && chatAnchor === null) ? transcript.scrollHeight : oldScroll;
+    transcript.scrollTop = older ? oldScroll + transcript.scrollHeight - oldHeight : oldScroll;
+    if (!older) window.ConversationBuffer?.tail();
     readingRestore?.({older});
     const target = updateTarget && [...entries.children].find(node => node.dataset.messageId === updateTarget);
-    if (target) { window.ConversationBuffer?.reveal(target); target.classList.add('jump-target'); if (!navigationTouched && !cached) target.scrollIntoView({block:'center'}); }
+    if (target) { window.ConversationBuffer?.reveal(target); target.classList.add('jump-target'); if (!navigationTouched && !cached) { target.scrollIntoView({block:'center'}); window.ConversationBuffer?.pause(); } }
     if (pendingViewRestore) {
-      if (!navigationTouched) { restorePaneState(id, pendingViewRestore.modal); restoreReferenceFocus(pendingViewRestore.referenceFocus); transcript.scrollTop = pendingViewRestore.scroll; }
+      if (!navigationTouched) { restorePaneState(id, pendingViewRestore.modal); restoreReferenceFocus(pendingViewRestore.referenceFocus); transcript.scrollTop = pendingViewRestore.scroll; window.ConversationBuffer?.tail(); }
       pendingViewRestore = null;
     }
     if (!navigationTouched && ['conversation','transcript'].includes(document.activeElement.id)) { reconcileChatCursor(); paintChat(false); }
@@ -473,7 +491,7 @@ async function messageNodes(items, id) {
         header.append(status);
         if(item.outgoingState==='failed'){
           const retry=document.createElement('button');retry.type='button';retry.textContent='Retry send';
-          retry.onclick=()=>outgoing.submit(outgoing.items.get(item.clientKey),null);header.append(retry);
+          retry.onclick=()=>outgoing.submit(outgoing.items.get(item.clientKey));header.append(retry);
           card.title=item.outgoingStatus+' · '+outgoing.items.get(item.clientKey).error;
         }
       }
@@ -496,7 +514,7 @@ async function messageNodes(items, id) {
 }
 
 function updateSend() {
-  $('send').disabled = !capability('send').supported || pending || draft.disabled || !draft.value.trim();
+  $('send').disabled = !capability('send').supported || draft.disabled || !draft.value.trim();
   $('send').title=capability('send').supported?'Send message':capability('send').reason;
 }
 
@@ -551,11 +569,11 @@ $('composer').onsubmit = async event => {
   event.preventDefault();
   if (event.submitter !== $('send') || $('send').disabled) return;
   const { id } = thread;
-  const text = draft.value, sentDoc = composer.view.state.doc;
+  const text = draft.value;
   const prior=[...outgoing.items.values()].reverse().find(entry=>entry.threadId===id&&entry.text===text.trim()&&entry.state==='failed');
   const clientKey = prior?.clientKey ?? crypto.randomUUID();
   const entry=outgoing.items.get(clientKey)||{threadId:id,text:text.trim(),clientKey,createdAt:new Date().toISOString(),model:conversationControls.choices.get(id)};
-  await outgoing.submit(entry,sentDoc);
+  await outgoing.submit(entry);
 };
 
 document.addEventListener('focusin', event => {

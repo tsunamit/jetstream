@@ -21,13 +21,16 @@
     }
   }
   const state = new State();
-  let adapter;
+  let adapter, seen = null;
   const scope = () => adapter?.scope() ?? 'loading';
   const current = () => state.thread(scope(), adapter?.id());
   const identity = node => {
     const call = node.dataset.preview || node.querySelector?.('[data-conversation-call]')?.dataset.conversationCall;
     return call ? 'call:' + call : node.dataset.messageId || node.dataset.entryKey;
   };
+  const distance = () => adapter.viewport.scrollHeight - adapter.viewport.scrollTop - adapter.viewport.clientHeight;
+  const record = () => { seen = {id:adapter.id(), scope:scope(), top:adapter.viewport.scrollTop, height:adapter.viewport.scrollHeight, client:adapter.viewport.clientHeight}; };
+  const toTail = () => { adapter.viewport.scrollTop = adapter.viewport.scrollHeight; record(); };
   const isOpen = (saved, key) => saved.folds.get(key) ?? saved.expanded;
   const setText = (node, value) => {
     if (node.firstChild) { if (node.firstChild.data !== value) node.firstChild.data = value; }
@@ -60,14 +63,15 @@
     restore();
     const next = top === null ? null : anchor(false);
     if (next !== null) adapter.viewport.scrollTop += next - top;
-    api.pause();
+    if (distance() > 2) api.pause();
     if (control) adapter.focusFold(control);
   }
   const api = {
     State,
     configure(value) { adapter = value; },
-    snapshot() { return state.snapshot(scope(), adapter?.id()); },
+    snapshot() { api.scrolled(); return state.snapshot(scope(), adapter?.id()); },
     restore(value) {
+      seen = null;
       state.restore(scope(), adapter?.id(), value);
       for (const fold of adapter?.entries.querySelectorAll('.conversation-fold') ?? []) {
         paintFold(fold, isOpen(current(), fold.dataset.foldKey));
@@ -200,10 +204,26 @@
       else if (run) api.setRun(run, false);
     },
     moveMessage(delta) { api.pause(); adapter?.moveMessage(delta); },
-    pause() { if (adapter?.id()) current().following = false; },
+    pause() { if (adapter?.id()) { current().following = false; record(); } },
+    scrolled() {
+      if (!adapter?.id() || !adapter.viewport.clientHeight) return;
+      const previous = seen?.id === adapter.id() && seen.scope === scope() ? seen : null;
+      record();
+      if (!previous || seen.top === previous.top) return;
+      const gap = distance();
+      if (gap <= 2 || gap < 40 && seen.top > previous.top) {
+        current().following = true;
+        if (!adapter.selected() && current().pending.size) { current().pending.clear(); api.status(); }
+      } else if (seen.top < previous.top && seen.height === previous.height && seen.client === previous.client) current().following = false;
+    },
+    tail() {
+      if (!adapter?.id() || !adapter.viewport.clientHeight || !current().following) return;
+      if (!adapter.selected()) toTail();
+      else if (distance() >= 40) current().following = false;
+    },
     canFollow() {
-      return Boolean(adapter?.id() && current().following && !adapter.selected() &&
-        adapter.viewport.scrollHeight - adapter.viewport.scrollTop - adapter.viewport.clientHeight < 40);
+      api.scrolled();
+      return Boolean(adapter?.id() && current().following && !adapter.selected());
     },
     follow() {
       if (!adapter?.id()) return;
@@ -213,7 +233,7 @@
       }
       current().following = true;
       current().pending.clear();
-      adapter.viewport.scrollTop = adapter.viewport.scrollHeight;
+      toTail();
       api.status();
     },
     captureUpdate({initial = false, target = false, pendingRestore = false} = {}) {
@@ -226,10 +246,12 @@
         api.group();
         adapter.invalidate();
         if (following && !adapter.selected() && !older) {
-          adapter.viewport.scrollTop = adapter.viewport.scrollHeight;
+          toTail();
           current().pending.clear();
         } else {
           restore();
+          record();
+          if (!older && adapter.selected() && distance() >= 40) current().following = false;
           if (!older) for (const node of adapter.entries.children) {
             const key = identity(node);
             if (key && before.get(key) !== (node.entryValue || node.textContent)) current().pending.add(key);

@@ -176,7 +176,12 @@ function paintChat(scroll = true) {
     if (rect.top < bounds.top || rect.bottom > bounds.bottom) transcript.scrollTop += rect.top - bounds.top - bounds.height / 3;
   }
 }
+function chatSelected() {
+  const selection = window.getSelection();
+  return chatAnchor !== null || selection?.isCollapsed === false && selection.containsNode($('entries'),true);
+}
 function chatMove(motion,count=1) {
+  const origin = chatPosition;
   window.ConversationBuffer?.pause();
   const projection = chatText(), {text} = projection;
   if(['Down','Up'].includes(motion)) {
@@ -191,9 +196,9 @@ function chatMove(motion,count=1) {
   if (motion === 'End' && chatPosition > Motions.move(text,chatPosition,'Start')) chatPosition = Motions.move(text,chatPosition,'Left');
   chatPosition = chatOffset(projection,chatPosition,['Left','BackWord','Up','Start','First'].includes(motion));
   paintChat(); keyboardMode();
+  if (chatAnchor === null && (motion === 'Last' || motion === 'Down' && chatPosition === origin)) window.ConversationBuffer?.follow();
 }
 function chatVisual(line = false) {
-  window.ConversationBuffer?.pause();
   if (chatAnchor !== null && chatLineVisual === line) cancelChatVisual();
   else { window.getSelection()?.removeAllRanges(); chatAnchor = chatPosition; chatLineVisual = line; paintChat(); }
   keyboardMode();
@@ -328,7 +333,7 @@ function captureReadingLayout(preserveCursor=true, allowFollow=true) {
     }
     const restored=visible&&restoreChatLocation(visible.location);
     const piece=restored!==null&&restored!==undefined&&chatText().pieces.find(p=>p.start<=restored&&p.end>restored);
-    if(tail&&chatAnchor===null&&window.getSelection()?.isCollapsed!==false)transcript.scrollTop=transcript.scrollHeight;
+    if(tail&&!chatSelected())transcript.scrollTop=transcript.scrollHeight;
     else if(piece){
       let rect;
       if(piece.object)rect=piece.node.getBoundingClientRect();
@@ -374,7 +379,6 @@ new MutationObserver(() => {
 }).observe($('entries'),{childList:true,subtree:true,characterData:true});
 
 function chatHalfPage(direction, fraction = 0.5) {
-  window.ConversationBuffer?.pause();
   const projection=chatText();
   if(!projection.pieces.length)return;
   chatPosition=chatOffset(projection,chatPosition);
@@ -416,7 +420,7 @@ window.ConversationBuffer?.configure({
   id:() => thread?.id,
   entries:$('entries'),
   viewport:transcript,
-  selected:() => chatAnchor !== null || window.getSelection()?.isCollapsed === false,
+  selected:chatSelected,
   capture:() => captureReadingLayout(true, false),
   invalidate:() => { resetChatProjection(); chatGeometry.reset(); },
   moveMessage:chatMessage,
@@ -440,5 +444,7 @@ window.ConversationBuffer?.configure({
   },
   announce:say
 });
-transcript.addEventListener('wheel', () => window.ConversationBuffer?.pause(), {passive:true});
-$('entries').addEventListener('pointerdown', () => window.ConversationBuffer?.pause());
+transcript.addEventListener('scroll', () => window.ConversationBuffer?.scrolled(), {passive:true});
+const tailObserver = new ResizeObserver(() => { window.ConversationBuffer?.scrolled(); window.ConversationBuffer?.tail(); });
+tailObserver.observe(transcript);
+tailObserver.observe($('entries'));

@@ -46,6 +46,7 @@
     "composer-smoke": "node composer-smoke.cjs",
     "halfpage-smoke": "node halfpage-smoke.cjs",
     "hidden-proof": "node hidden-proof.cjs",
+    "follow-smoke": "node follow-smoke.cjs",
     "windows-smoke": "node windows-smoke.cjs",
     "branding-smoke": "node branding-smoke.cjs",
     "web": "node web/server.cjs --watch",
