@@ -185,6 +185,9 @@ draft.addEventListener('editor-context-change', clearKeySequence);
 function composerAppBinding(binding) {
   return Keymaps.composerBinding(binding,composer.mode(),composer.idle());
 }
+function composerBindingActive(binding,scope) {
+  return (Keymaps.activeScopes(scope).includes(binding.scope) || binding.id==='send' || Keymaps.historyChord(binding)) && composerAppBinding(binding);
+}
 function effectiveScope(target = document.activeElement) {
   const dialog = target.closest('dialog[open]') ?? document.querySelector('dialog[open]');
   if (dialog) return {scope:dialog===picker && [search,$('picker-list')].includes(target) ? target===search?'picker':'pickerBrowse' : 'dialog',dialog,inComposer:false};
@@ -215,8 +218,8 @@ function actionAvailable(id) {
 }
 function bindingInContext(binding, context) {
   const {scope,inComposer} = context;
-  return (!inComposer || composerAppBinding(binding)) &&
-    (Keymaps.activeScopes(scope).includes(binding.scope) || inComposer && binding.id === 'send' ||
+  if (inComposer) return composerBindingActive(binding,scope);
+  return (Keymaps.activeScopes(scope).includes(binding.scope) ||
     ['chatControl','composerWindow','separator'].includes(scope) && ['back','forward'].includes(binding.id) ||
     scope === 'chatControl' && binding.id === 'chatReference' && (context.target ?? document.activeElement).closest('[data-reference],.image-button'));
 }
@@ -249,8 +252,8 @@ document.addEventListener('keydown', event => {
   if (scope === 'editorPrompt') { clearKeySequence(); return; }
   if (scope === 'chatControl' && event.key === 'Escape') { event.preventDefault(); returnChatControl(); clearKeySequence(); return; }
   if (inComposer && !event.repeat) {
-    const active=Keymaps.activeScopes(scope), token=Keymaps.eventKey(event);
-    const allowed=keyBindings.filter(b=>(active.includes(b.scope) || b.id==='send') && composerAppBinding(b));
+    const token=Keymaps.eventKey(event);
+    const allowed=keyBindings.filter(b=>composerBindingActive(b,scope));
     if (!keySequence.length && !allowed.some(b=>b.keys[0]===token)) return;
   }
   if (keyScope !== scope) clearKeySequence();
@@ -259,8 +262,7 @@ document.addEventListener('keydown', event => {
     const token=Keymaps.eventKey(event);
     const windowBinding=keyBindings.find(binding=>binding.scope==='windows' && binding.keys.length===1 && binding.keys[0]===token && composerAppBinding(binding));
     if (windowBinding) {event.preventDefault();event.stopPropagation();clearKeySequence();runKeyAction(windowBinding.id);return;}
-    const active=Keymaps.activeScopes(scope);
-    const appAction=keyBindings.some(b=>(active.includes(b.scope)||b.id==='send')&&composerAppBinding(b)&&b.keys[0]===token);
+    const appAction=keyBindings.some(b=>composerBindingActive(b,scope)&&b.keys[0]===token);
     if(appAction || keySequence.length) {event.preventDefault();event.stopPropagation();clearKeySequence();}
     return;
   }
