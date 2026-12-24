@@ -13,6 +13,7 @@ const keyHandlers = {
   resetLayout:()=>layoutView.reset(),
   toggleSidebar:()=>toggleSidebar(),
   changelog:()=>changelogView.open(),
+  usage:()=>usageView.open(),
   reloadThread:()=>reloadThread(),
   toggleToolActivity:()=>toggleToolActivity(),
   markRead:()=>readState.explicit('read'),markUnread:()=>readState.explicit('unread'),

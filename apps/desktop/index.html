@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="new-thread.css">
   <link rel="stylesheet" href="appearance.css">
   <link rel="stylesheet" href="changelog.css">
+  <link rel="stylesheet" href="usage.css">
   <script src="appearance.js"></script>
   <script defer src="reference-targets.js"></script>
   <script defer src="rich.bundle.js"></script>
@@ -52,6 +53,8 @@
   <script defer src="local-find-view.js"></script>
   <script defer src="activity-view.js"></script>
   <script defer src="changelog-view.js"></script>
+  <script defer src="usage-state.js"></script>
+  <script defer src="usage-view.js"></script>
   <script defer src="stream-view.js"></script>
   <script defer src="unread-view.js"></script>
   <script defer src="user-settings.js"></script>
@@ -65,7 +68,7 @@
     <button id="new-captain-top-button" type="button">New Captain</button>
     <button id="find">Find thread</button>
     <button id="open-settings" aria-haspopup="dialog">Settings</button>
-    <details id="workspace-actions"><summary>Workspace actions</summary><div class="actions"><button id="back" disabled>← Back</button><button id="forward" disabled>Forward →</button><label>Mode <select id="connection-mode" aria-label="Connection mode"><option value="mock">Mock</option><option value="live">Live</option></select></label><span id="connection-state" class="badge">OFFLINE</span><button id="connect">Connect</button><button id="help">? Shortcuts</button></div></details>
+    <details id="workspace-actions"><summary>Workspace actions</summary><div class="actions"><button id="back" disabled>← Back</button><button id="forward" disabled>Forward →</button><label>Mode <select id="connection-mode" aria-label="Connection mode"><option value="mock">Mock</option><option value="live">Live</option></select></label><span id="connection-state" class="badge">OFFLINE</span><button id="connect">Connect</button><button id="open-usage" type="button">Usage</button><button id="help">? Shortcuts</button></div></details>
   </header>
   <main>
     <aside id="navigator" tabindex="0" aria-label="Navigator">
@@ -191,6 +194,11 @@
       <p id="model-error" role="status"></p>
       <button id="model-reload" type="button">Reload models</button><button id="model-apply" type="submit">Use for next message</button>
     </form>
+  </dialog>
+  <dialog id="usage" aria-labelledby="usage-title">
+    <header><h2 id="usage-title">Usage</h2><span id="usage-status" role="status"></span><button id="refresh-usage" type="button">Refresh</button><button id="close-usage" type="button">Close</button></header>
+    <div id="usage-board" tabindex="0" role="region" aria-label="Usage gauges"></div>
+    <footer>Bars show what is left; Top models shows share. j/k scroll · r refresh · Esc close</footer>
   </dialog>
   <dialog id="changelog" aria-labelledby="changelog-title">
     <header><h2 id="changelog-title">Changelog</h2><span id="changelog-status" role="status"></span><button id="close-changelog" type="button">Close</button></header>
