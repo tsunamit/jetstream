@@ -25,6 +25,22 @@ async function workspace(client) {
   for (const item of captains) threads.delete(item.id);
   return {projects,captains,threads:[...threads.values()],activity:[]};
 }
+function modelSelection(input, models) {
+  const model = models.find(m=>m.id===input.modelId);
+  if (!model || Object.keys(input).some(k=>!['modelId','reasoningMode','modes'].includes(k))) throw Error('Model is no longer available.');
+  const {reasoningMode,modes} = input;
+  if (reasoningMode && !model.reasoningModes.includes(reasoningMode)) throw Error('Unsupported reasoning strength for this model.');
+  if (modes && (typeof modes!=='object' || Array.isArray(modes) || Object.entries(modes).some(([k,v])=>!['fast','pro','ultrafast'].includes(k) || typeof v!=='boolean' || v && !model[k]))) throw Error('Unsupported model mode.');
+  return {modelId:model.id,...(reasoningMode?{reasoningMode}:{}),...(modes?{modes}: {})};
+}
+function captainSelection(input, projects, models) {
+  if (!input || Object.keys(input).some(k=>!['requestId','projectId','name','brief','model'].includes(k))) throw Error('Unsupported Captain option.');
+  if (typeof input.requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(input.requestId)) throw Error('Invalid request ID.');
+  if (!projects.some(p=>p.id===input.projectId)) throw Error('Project is no longer available.');
+  if (typeof input.name !== 'string' || !input.name.trim() || input.name.trim().length>100) throw Error('Captain name must be 1–100 characters.');
+  if (input.brief !== undefined && (typeof input.brief !== 'string' || input.brief.length>30000)) throw Error('Captain brief must be at most 30000 characters.');
+  return {requestId:input.requestId,projectId:input.projectId,name:input.name.trim(),...(input.brief?.trim()?{brief:input.brief.trim()}:{}),...(input.model?{model:modelSelection(input.model,models)}:{})};
+}
 function selection(input, projects, models, captains=[]) {
   if (!input || Object.keys(input).some(k=>!['requestId','projectId','message','model','machineSize','captainId'].includes(k))) throw Error('Unsupported creation option. Device discovery is not available in the public API.');
   if (typeof input.requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(input.requestId)) throw Error('Invalid request ID.');
@@ -39,14 +55,7 @@ function selection(input, projects, models, captains=[]) {
     if (!sizes.includes(input.machineSize)) throw Error('Unsupported cloud size.');
     body.machineSize=input.machineSize;
   }
-  if (input.model) {
-    const model = models.find(m=>m.id===input.model.modelId);
-    if (!model || Object.keys(input.model).some(k=>!['modelId','reasoningMode','modes'].includes(k))) throw Error('Model is no longer available.');
-    const {reasoningMode,modes} = input.model;
-    if (reasoningMode && !model.reasoningModes.includes(reasoningMode)) throw Error('Unsupported reasoning strength for this model.');
-    if (modes && (typeof modes!=='object' || Array.isArray(modes) || Object.entries(modes).some(([k,v])=>!['fast','pro','ultrafast'].includes(k) || typeof v!=='boolean' || v && !model[k]))) throw Error('Unsupported model mode.');
-    body.model={modelId:model.id,...(reasoningMode?{reasoningMode}:{}),...(modes?{modes}: {})};
-  }
+  if (input.model) body.model=modelSelection(input.model,models);
   return body;
 }
-module.exports={scope,pages,workspace,selection,sizes};
+module.exports={scope,pages,workspace,selection,captainSelection,sizes};
