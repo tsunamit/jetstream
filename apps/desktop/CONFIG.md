@@ -6,9 +6,10 @@ immediately and stay in local storage for this browser or desktop profile.
 They do not change the host config or other devices.
 
 **Settings → Appearance → Font** switches independently between the default
-(JetBrains Mono on the web, system monospace on desktop) and Iosevka Term
-(15px Medium tree, 16px Regular chat, Semibold emphasis). Jetstream loads the
-three bundled WOFF2 files only when selected. No system install or CDN is needed.
+(JetBrains Mono on the web, system monospace on desktop), JetBrains Mono Light
+(14px Medium tree, 15px Light chat), and Iosevka Term (15px Medium tree,
+16px Regular chat). Jetstream loads the selected variant’s bundled WOFF2 files
+on demand. No system install or CDN is needed.
 If a weight fails to load, the default stays readable.
 
 Jetstream reads `~/.config/jetstream/config.json`. Jetstream Dev reads

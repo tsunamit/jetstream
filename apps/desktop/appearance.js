@@ -30,24 +30,30 @@
     const dialog = document.getElementById('app-settings');
     const font = document.getElementById('ui-font');
     const status = document.getElementById('font-status');
+    const variants = new Map([
+      ['iosevka', {weights:[400, 500, 600], description:'Tree: 15px Medium · Chat: 16px Regular'}],
+      ['jetbrains-light', {weights:[325, 500, 600], description:'Tree: 14px Medium · Chat: 15px Light'}]
+    ]);
     if (root.classList.contains('web-host')) font.options[0].textContent = 'JetBrains Mono';
     async function chooseFont(value, persist = false) {
-      font.value = value === 'iosevka' ? value : 'default';
+      const variant = variants.get(value);
+      font.value = variant ? value : 'default';
       status.textContent = '';
-      if (font.value === 'iosevka') {
-        status.textContent = 'Loading Iosevka Term…';
+      if (variant) {
+        const family = font.selectedOptions[0].textContent;
+        status.textContent = `Loading ${family}…`;
         try {
-          const faces = await Promise.all([400, 500, 600].map(weight => document.fonts.load(`${weight} 16px "Iosevka Term"`)));
+          const faces = await Promise.all(variant.weights.map(weight => document.fonts.load(`${weight} 16px "${family}"`, 'AaĀ')));
           if (faces.some(matches => !matches.length)) throw Error('Missing font');
         } catch {
-          if (font.value !== 'iosevka') return;
+          if (font.value !== value) return;
           font.value = 'default';
           root.dataset.font = 'default';
-          status.textContent = 'Iosevka Term could not load. Using the default font.';
+          status.textContent = `${family} could not load. Using the default font.`;
           return;
         }
-        if (font.value !== 'iosevka') return;
-        status.textContent = 'Tree: 15px Medium · Chat: 16px Regular';
+        if (font.value !== value) return;
+        status.textContent = variant.description;
       }
       root.dataset.font = font.value;
       if (persist) save(fontKey, font.value);
