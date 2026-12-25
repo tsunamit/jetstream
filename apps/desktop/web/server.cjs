@@ -7,15 +7,10 @@ const os = require('node:os');
 const {createHash, timingSafeEqual} = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const {Connection} = require('../connection.cjs');
-const {capyProvider, validateKey} = require('../provider-capy.cjs');
-const {ProviderSession, ProviderError, opaque} = require('../provider.cjs');
-const {demo} = require('../demo.cjs');
-const {download, saveName, Previews} = require('../media.cjs');
-const changelog = require('../changelog.cjs');
-const WorkTree = require('../sidebar-state.js');
-const Workspace = require('../workspace.cjs');
+const {validateKey} = require('../provider-capy.cjs');
+const {createDesk, redact} = require('../desk-operations.cjs');
+const {saveName} = require('../media.cjs');
 const {UserConfig} = require('../user-config.cjs');
-const ConversationSettings = require('../conversation-settings.js');
 const {watch} = require('../dev-watch.cjs');
 const {build: buildBundles} = require('../dev-build.cjs');
 
@@ -34,214 +29,32 @@ const environmentKey = liveAllowed ? process.env.CAPY_API_KEY ?? '' : '';
 delete process.env.CAPY_API_KEY;
 const liveRefused = 'Live mode needs an access token when the web host listens beyond localhost. Restart it with JETSTREAM_WEB_TOKEN (24+ characters).';
 
-const provider = new ProviderSession();
-const previews = new Previews();
-const fixture = demo();
-const attachments = new Map();
-const creates = new Map();
-const sends = new Map();
-const sessionDrafts = new Map();
 const clients = new Set();
 const pages = new Map();
-let readController = new AbortController();
-let transcriptController = new AbortController();
-let workspaceRead, connection, userConfig, version = Date.now().toString(36);
-let configWrite = Promise.resolve();
-
+let connection, userConfig, version = Date.now().toString(36);
 const broadcast = (event, data) => {
   const frame = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
   for (const client of clients) client.write(frame);
 };
-const emitStream = (batch, page) => {
-  for (const frame of batch.events) if (frame.event === 'transcript') for (const a of frame.data.attachments || []) attachments.set(batch.id + ':' + a.file.fileId, a.file);
-  pages.get(page)?.write('event: stream\ndata: ' + JSON.stringify({...batch, context:provider.scope}) + '\n\n');
-};
-const treePath = () => path.join(dataDirectory, 'workspace-' + Workspace.scope(connection.key, connection.demo) + '.json');
-
-function changed() {
-  previews.reset(true);
-  provider.stop();
-  readController.abort(); readController = new AbortController();
-  const generation = provider.generation + 1;
-  const emit = (batch, page) => { if (provider.generation === generation) emitStream(batch, page); };
-  provider.use(capyProvider({key:connection.key, mock:connection.demo, fixture, signal:() => readController.signal, transcriptSignal:() => transcriptController.signal, emit}), Workspace.scope(connection.key, connection.demo));
-  creates.clear(); sends.clear(); workspaceRead = null; attachments.clear();
-  return connection.status();
-}
-
-async function createOnce(method, capability, input) {
-  if (!provider.describe().capabilities[capability]?.supported) return provider.call(method, input);
-  if (!input || JSON.stringify(input).length > 34000) throw Error('Invalid creation request.');
-  const fingerprint = JSON.stringify([method, input]), prior = creates.get(input.requestId);
-  if (prior) { if (prior.fingerprint !== fingerprint) throw Error('Request ID already belongs to different options.'); return prior.promise; }
-  if (creates.size > 100) throw Error('Creation limit for this session reached. Restart the web host to continue.');
-  const promise = provider.call(method, input);
-  creates.set(input.requestId, {fingerprint, promise});
-  try { return await promise; } catch (error) { creates.delete(input.requestId); throw error; }
-}
-const operations = {
-  providerInfo: () => provider.describe(),
-  changelog: () => changelog.read(),
-  dev: () => { throw Error('Dev reload is a desktop feature. The web client reloads from the server.'); },
-  conversationMetadata: id => { if (!opaque(id)) throw Error('Invalid conversation ID.'); return provider.call('metadata', id); },
-  capacity: () => provider.call('capacity'),
-  usage: () => provider.call('usage'),
-  hostStats: () => require('../host-stats.cjs').read(),
-  providerLimits: service => require('../provider-limits.cjs').limits(service),
-  referenceContext: (kind, id) => provider.call('context', kind, id),
-  threadReadState: async id => {
-    if (!opaque(id)) throw Error('Invalid conversation ID.');
-    const result = await provider.call('readState', id);
-    if (result.id !== id || typeof result.hasUnreads !== 'boolean') throw Error('Read state unavailable.');
-    return {id, hasUnreads:result.hasUnreads};
-  },
-  threadReceipt: async input => {
-    if (!input || Object.keys(input).some(k => !['id','action','eventId'].includes(k)) || !opaque(input.id) || !['read','unread'].includes(input.action) || input.action === 'read' && !opaque(input.eventId)) throw Error('Invalid read receipt.');
-    const result = await provider.call('receipt', input.id, input.action, input.eventId);
-    if (result.id !== input.id || typeof result.hasUnreads !== 'boolean') throw Error('Read state unavailable.');
-    return {id:result.id, hasUnreads:result.hasUnreads};
-  },
-  zoomState: () => ({percent:100, error:''}),
-  userConfig: () => userConfig.snapshot(),
-  reloadConfig: () => userConfig.load(),
-  saveConfig: (section, value, revision) => userConfig.update(section, value, revision),
-  migrateToolActivity: value => userConfig.migrateToolActivity(value),
-  openConfig: () => { throw Error('The web client cannot open host files. Edit ' + userConfig.file + ' on the server, then Reload config.'); },
-  layoutState: () => ({config:userConfig.config.layout, error:userConfig.error}),
-  saveLayout: (value, revision) => userConfig.update('layout', value, revision).config.layout,
-  streamAck: (token, sequence, page) => { if (typeof token !== 'string' || !Number.isSafeInteger(sequence)) throw Error('Invalid stream acknowledgment.'); provider.ack(token, sequence, page); },
-  stream: (input, page) => {
-    if (input === null) { provider.stop(page); return; }
-    if (!input || Object.keys(input).some(k => !['id','token'].includes(k))) throw Error('Invalid stream request.');
-    provider.stream(input, page);
-  },
-  threadAction: input => provider.call('manage', input),
-  workspaceConfig: async () => {
-    try {
-      if ((await fsp.stat(treePath())).size > WorkTree.maxBytes) throw Error('Configuration is too large.');
-      return {config:WorkTree.config(JSON.parse(await fsp.readFile(treePath(), 'utf8')))};
-    } catch (error) { return {config:WorkTree.defaults(), error:error.code === 'ENOENT' ? '' : 'Saved work-tree settings were not changed: ' + error.message}; }
-  },
-  saveWorkspaceConfig: async value => {
-    const config = WorkTree.config(value), destination = treePath();
-    configWrite = configWrite.catch(() => {}).then(async () => {
-      await fsp.mkdir(dataDirectory, {recursive:true});
-      await fsp.writeFile(destination + '.tmp', JSON.stringify(config), {mode:0o600});
-      await fsp.rename(destination + '.tmp', destination);
-    });
-    await configWrite;
-  },
-  workspace: () => {
-    if (!workspaceRead) workspaceRead = provider.call('workspace').finally(() => { workspaceRead = null; });
-    return workspaceRead;
-  },
-  models: () => provider.call('models'),
-  creationOptions: () => provider.call('creationOptions'),
-  createThread: input => createOnce('create','create',input),
-  createCaptain: input => createOnce('createCaptain','captainCreation',input),
-  keymaps: () => ({config:userConfig.config.keymaps, error:userConfig.error, repairConfig:null, path:userConfig.file, mac}),
-  saveKeymaps: (config, revision) => userConfig.update('keymaps', config, revision),
-  copyText: () => { throw Error('Copy runs in the browser.'); },
-  openLink: () => { throw Error('Links open in the browser.'); },
-  activity: () => {
-    if (!connection.demo) return operations.workspace().then(data => ({...data, activity:[...data.threads, ...data.captains].filter(t => t.status === 'working' || t.needsYou || t.owed).map(t => ({id:t.id, threadId:t.id, kind:t.needsYou || t.owed ? 'needs' : 'running', title:t.title || t.name || 'Untitled', detail:'Current API status · ' + WorkTree.status(t), minutes:Math.max(0, (Date.now() - Date.parse(t.lastActivityAt || t.updatedAt)) / 60000)}))}));
-    return operations.workspace();
-  },
-  status: () => ({...connection.status(), provider:provider.describe(), drafts:sessionDrafts.get(provider.scope) || [], dev:null, web:{version, watch:live}}),
-  stashDrafts: value => {
-    if (!Array.isArray(value) || value.length > 100 || JSON.stringify(value).length > 3000000 || value.some(row => !Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string' || row[0].length > 256 || typeof row[1] !== 'string' || row[1].length > 30000)) throw Error('Invalid drafts.');
-    sessionDrafts.set(provider.scope, value);
-  },
-  connect: async (candidate, remember = false) => { if (!liveAllowed) throw Error(liveRefused); await connection.connect(candidate, Boolean(remember)); return changed(); },
-  setMode: async mode => { if (mode === 'live' && !liveAllowed) throw Error(liveRefused); const result = await connection.mode(mode); if (!result.needsKey) changed(); return result; },
-  forgetKey: async () => { await connection.forget(); return changed(); },
-  projects: () => provider.call('projects'),
-  cancelMessages: () => { transcriptController.abort(); transcriptController = new AbortController(); previews.reset(); },
-  threads: (id, cursor) => provider.call('threads', id, cursor),
-  messages: async (id, query) => {
-    const generation = connection.generation;
-    const signal = AbortSignal.any([readController.signal, transcriptController.signal]);
-    const page = await provider.call('messages', id, query);
-    if (generation !== connection.generation || signal.aborted) throw Error('Connection or destination changed.');
-    for (const item of page.items) for (const attachment of Array.isArray(item.attachments) ? item.attachments : []) {
-      if (typeof attachment?.file?.fileId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(attachment.file.fileId)) attachments.set(id + ':' + attachment.file.fileId, attachment.file);
-    }
-    return page;
-  },
-  media: async (id, fileId, action) => {
-    if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','save'].includes(action)) throw Error('Invalid media request.');
-    const {file, load} = media(id, fileId);
-    if (action === 'save') return {download:'/desk/download?id=' + encodeURIComponent(id) + '&file=' + encodeURIComponent(fileId), name:saveName(file.name)};
-    if (!/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)) throw Error('This file is not a supported raster image.');
-    return previews.get(JSON.stringify([connection.generation, id, file]), action === 'auto-preview', load);
-  },
-  messageAction: input => provider.call('messageAction', input),
-  send: (id, text, clientKey, model, editOf) => {
-    if (typeof text !== 'string' || !text.trim() || text.length > 30000 || typeof clientKey !== 'string' || !/^[a-f0-9-]{36}$/.test(clientKey)) throw Error('Invalid message.');
-    if (!opaque(id)) throw Error('Invalid conversation ID.');
-    if (editOf != null && !opaque(editOf)) throw Error('Invalid message to edit.');
-    const fingerprint = JSON.stringify([id, text.trim(), model, editOf]), prior = sends.get(clientKey);
-    if (prior) { if (prior.fingerprint !== fingerprint) throw Error('Message ID already belongs to different text.'); return prior.promise; }
-    if (sends.size >= 1000) throw Error('Send limit for this session reached. Restart the web host to continue.');
-    const generation = connection.generation;
-    const promise = (async () => {
-      if (model) { const catalog = await operations.models(); model = ConversationSettings.selection(model, catalog.items); }
-      if (generation !== connection.generation) throw Error('Connection changed.');
-      const receipt = await provider.call('send', id, text.trim(), clientKey, model, editOf);
-      if (generation !== connection.generation) throw Error('Connection changed.');
-      if (!receipt || typeof receipt.id !== 'string' || !opaque(receipt.id) || typeof receipt.deduped !== 'boolean') throw Error('Invalid send receipt. Delivery is uncertain; retry with the same message ID.');
-      return receipt;
-    })();
-    sends.set(clientKey, {fingerprint, promise});
-    promise.catch(() => { sends.delete(clientKey); });
-    return promise;
-  }
-};
-function media(id, fileId) {
-  const generation = connection.generation, mock = connection.demo;
-  const file = attachments.get(id + ':' + fileId);
-  if (!file) throw Error('Open the message carrying this attachment first.');
-  if (Number(file.sizeBytes) > 12 * 1024 * 1024) throw Error('File exceeds 12 MiB.');
-  const load = async signal => {
-    if (generation !== connection.generation) throw Error('Connection changed.');
-    if (mock) {
-      if (fileId === 'demo-image') return fsp.readFile(path.join(root, 'assets/release-preview.png'));
-      if (fileId === 'demo-checklist') return Buffer.from('Release checklist\n1. Open the packaged app\n2. Run the smoke tests\n3. Confirm rollback steps\n');
-      throw Error('Sample attachment unavailable.');
-    }
-    const ticket = await provider.call('attachment', id, fileId, signal);
-    return download(ticket.url, {signal});
-  };
-  return {file, load};
-}
-
-const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
-const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
+const requireLive = () => { if (!liveAllowed) throw Error(liveRefused); };
+const desk = createDesk({
+  directory:dataDirectory,
+  restart:'Restart the web host',
+  publish:(batch, page) => pages.get(page)?.write('event: stream\ndata: ' + JSON.stringify(batch) + '\n\n'),
+  saveFile:({id, fileId, file}) => ({download:'/desk/download?id=' + encodeURIComponent(id) + '&file=' + encodeURIComponent(fileId), name:saveName(file.name)}),
+  platform:shared => ({
+    dev:() => { throw Error('Dev reload is a desktop feature. The web client reloads from the server.'); },
+    status:() => ({...shared.status(), web:{version, watch:live}}),
+    zoomState:() => ({percent:100, error:''}),
+    openConfig:() => { throw Error('The web client cannot open host files. Edit ' + userConfig.file + ' on the server, then Reload config.'); },
+    copyText:() => { throw Error('Copy runs in the browser.'); },
+    openLink:() => { throw Error('Links open in the browser.'); },
+    connect:(candidate, remember = false) => { requireLive(); return shared.connect(candidate, Boolean(remember)); },
+    setMode:mode => { if (mode === 'live') requireLive(); return shared.setMode(mode); }
+  })
+});
+const {provider} = desk;
 const pageId = value => /^[a-f0-9-]{36}$/.test(value) ? value : '';
-async function invoke(name, args, page) {
-  try {
-    const handler = Object.hasOwn(operations, name) && operations[name];
-    if (!handler || !Array.isArray(args)) throw Error('Unknown operation.');
-    const context = args.at(-1)?.providerContext;
-    if (context) {
-      args.pop();
-      if (context.scope !== provider.scope || context.generation !== provider.generation) throw new ProviderError('stale', 'Provider or account changed. Reload this view.');
-    }
-    if (name === 'stream') args = [args[0], page];
-    if (name === 'streamAck') args = [args[0], args[1], page];
-    if (connection.busy && !connectionSafe.includes(name)) throw Error('Connection change in progress.');
-    const write = writes.includes(name);
-    if (write) connection.activeWrites++;
-    try {
-      const value = await handler(...args);
-      if (context && context.generation !== provider.generation) throw new ProviderError('stale', 'Provider or account changed. Reload this view.');
-      return {value};
-    } finally { if (write) connection.activeWrites--; }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Request failed.';
-    return {error:message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]'), code:['unsupported','stale','invalid','unauthorized','forbidden','rate-limited'].includes(error.code) ? error.code : 'provider'};
-  }
-}
 
 const types = {'.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.json':'application/manifest+json', '.html':'text/html; charset=utf-8', '.woff2':'font/woff2'};
 const security = {'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer', 'X-Frame-Options':'DENY', 'Cross-Origin-Opener-Policy':'same-origin'};
@@ -301,16 +114,16 @@ async function handle(request, response) {
     }
     if (url.pathname === '/desk/download' && request.method === 'GET') {
       try {
-        const {file, load} = media(url.searchParams.get('id') || '', url.searchParams.get('file') || '');
-        const bytes = await load(readController.signal);
+        const {file, load} = desk.attachment(url.searchParams.get('id') || '', url.searchParams.get('file') || '');
+        const bytes = await load();
         return send(200, bytes, {'Content-Type':'application/octet-stream', 'Content-Disposition':'attachment; filename="' + saveName(file.name).replace(/["\\\r\n]/g, '_') + '"'});
-      } catch (error) { return send(404, error.message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]')); }
+      } catch (error) { return send(404, redact(error.message)); }
     }
     const name = /^\/desk\/([A-Za-z]{1,40})$/.exec(url.pathname)?.[1];
     if (!name || request.method !== 'POST' || !String(request.headers['content-type']).startsWith('application/json')) return send(404, 'Not found');
     let input;
     try { input = await body(request); } catch { return send(400, JSON.stringify({error:'Invalid request.', code:'invalid'}), {'Content-Type':'application/json'}); }
-    return send(200, JSON.stringify(await invoke(name, input.args, pageId(request.headers['x-jetstream-page']))), {'Content-Type':'application/json'});
+    return send(200, JSON.stringify(await desk.invoke(name, input.args, pageId(request.headers['x-jetstream-page']))), {'Content-Type':'application/json'});
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') return send(405, 'Method not allowed');
   if (url.pathname === '/' || url.pathname === '/index.html') return send(200, await page(), {'Content-Type':types['.html'], 'Content-Security-Policy':csp});
@@ -328,8 +141,10 @@ async function handle(request, response) {
 async function start() {
   await fsp.mkdir(dataDirectory, {recursive:true, mode:0o700});
   connection = new Connection({directory:dataDirectory, storage:{isEncryptionAvailable:() => false}, validate:validateKey, environment:environmentKey, flags:demoFlag || !liveAllowed ? ['--demo'] : []});
-  await connection.start(); changed();
+  desk.useConnection(connection);
+  await connection.start(); desk.changed();
   userConfig = new UserConfig({file:path.join(dataDirectory, 'config.json'), legacyDirectory:dataDirectory, mac, emit:state => broadcast('config', state)});
+  desk.useConfig(userConfig);
   userConfig.start();
   if (!fs.existsSync(path.join(root, 'rich.bundle.js')) || !fs.existsSync(path.join(root, 'composer.bundle.js'))) await buildBundles(root);
   if (live) {
