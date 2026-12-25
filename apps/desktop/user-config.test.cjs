@@ -35,6 +35,18 @@ test('missing config creates private defaults and migrates custom maps, unmaps a
   assert.equal(store.config.showToolActivity,false);
   assert.equal(JSON.parse(fs.readFileSync(path.join(legacyDirectory,'keymaps.json'))).version,2);
 });
+test('settings saved with retired layout options keep keymaps and sizes, and save without them',t=>{
+  const {file,store}=fixture(t);
+  fs.mkdirSync(path.dirname(file));
+  const mappings={send:['<C-Enter>','<M-Enter>']};
+  fs.writeFileSync(file,JSON.stringify({...defaults(true),keymaps:{...defaults(true).keymaps,mappings},layout:{version:1,sidebarWidth:513,replyHeight:128,centeredReading:true,density:'dense',gridRhythm:true}}));
+  store.start();
+  assert.equal(store.error,'');
+  assert.deepEqual(store.config.keymaps.mappings,mappings);
+  assert.deepEqual(store.config.layout,{version:1,sidebarWidth:513,replyHeight:128,centeredReading:true});
+  store.update('layout',{...store.config.layout,sidebarWidth:400},store.revision);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)).layout,{version:1,sidebarWidth:400,replyHeight:128,centeredReading:true});
+});
 test('existing config wins over legacy and preserves unknown harmless fields in bounded UI updates',t=>{
   const {file,legacyDirectory,store}=fixture(t);
   fs.mkdirSync(path.dirname(file));

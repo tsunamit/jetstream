@@ -1,8 +1,10 @@
 (function(root){
   const defaults=()=>({version:1,sidebarWidth:280,replyHeight:100,centeredReading:true});
+  const retired=['density','gridRhythm'];
   function config(value){
-    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!Object.hasOwn(defaults(),key)))throw Error('Invalid layout configuration.');
+    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!Object.hasOwn(defaults(),key)&&!retired.includes(key)))throw Error('Invalid layout configuration.');
     const c={...defaults(),...value};
+    for(const key of retired)delete c[key];
     if(c.version!==1||!Number.isInteger(c.sidebarWidth)||c.sidebarWidth<95||c.sidebarWidth>640||!Number.isInteger(c.replyHeight)||c.replyHeight<72||c.replyHeight>1200||typeof c.centeredReading!=='boolean')throw Error('Invalid layout sizes.');
     return c;
   }
