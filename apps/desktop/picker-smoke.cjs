@@ -32,7 +32,7 @@ const path = require('node:path');
     await page.locator('.jump-target').getByText('Added a disconnected screen', { exact:false }).waitFor();
     await page.keyboard.press('Space');
     await page.keyboard.press('a');
-    await page.locator('#pin-list button').waitFor();
+    await page.locator('#pin-list button').waitFor({state:'attached'});
     await page.keyboard.press('Space');
     await page.keyboard.type('rt');
     await page.locator('#picker-search').fill('checklist');
@@ -60,7 +60,7 @@ const path = require('node:path');
     assert.equal(await page.locator('#picker-open').isDisabled(), true);
     await page.keyboard.press('Escape');
     await page.reload();
-    await page.locator('#pin-list button').waitFor();
+    await page.locator('#pin-list button').waitFor({state:'attached'});
     assert.match(await page.locator('#pin-list').innerText(), /offline/);
     console.log('PASS: result search, previews, exact update jump, draft and focus restoration, pins, reload persistence, all collections and empty search');
 

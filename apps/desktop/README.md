@@ -6,6 +6,7 @@ A keyboard-first Electron client for Capy. It browses projects, threads, and con
 
 The work tree, conversation, and reply are windows with active/inactive winbars. The conversation winbar shows only the title, **Reload** and a **⋯** menu for its details and actions; the statusline shows the project and thread code. A dot marks the open conversation; moving the tree cursor does not open another thread. Enter commits navigation. Typography uses one 14px/21px monospace grid across Markdown, controls, pickers, and CodeMirror; existing zoom still applies.
 
+- **Sidebar:** The compact work tree uses 13px text and 24px rows. Switch projects in the header and open **⋯** for filters, refresh, marks and activity. In the sample workspace, choose **⋯ → Work tree** to try the hierarchy. Use `j`/`k` or Ctrl-N/P to move, `h`/`l` to fold or expand, and Enter to open a conversation. The Mac and web apps share this layout.
 - **Find:** `Space p f` opens thread search with results and a provisional preview. Escape restores the originating window/cursor; Enter opens the result.
 - **Commands:** `Space p p` or **Commands** opens available actions for the current window. Pause after a prefix for which-key-style next-key groups. Labels and bindings come from the configured action registry, including remaps/unmaps.
 - **Read:** `{` / `}` and `[n` / `]n` move between messages. Public tool output can fold with `Space c z` at its message or by clicking its summary. Folds start expanded, preserve their contents/state, and expose a visible header anchor. Search covers loaded visible text; expand a fold to search its body. Existing `[m` / `]m` still load history pages.
@@ -34,8 +35,6 @@ Use `/opt/homebrew/bin` on PATH if Node is not active in your shell. Tower is no
 Mock mode uses sample data and makes no API calls, even with a saved credential. The header’s **Mode: Live / Mock** selector switches without restarting the app. Live uses the current session credential, otherwise the environment credential or saved key, and opens **Connect** if none exists. Validation failure keeps the previous mode and data. Replies in Mock stay local; real sends still require explicit submit and use queued delivery.
 
 ## Web client (desktop browsers and iPad)
-
-The compact explorer uses 24px rows. Switch projects in the header and open **⋯** for filters, refresh, marks and activity. In the sample workspace, choose **⋯ → Work tree** to try the hierarchy. Use `j`/`k` or Ctrl-N/P to move, `h`/`l` to fold or expand, and Enter to open a conversation.
 
 The same renderer runs in a browser. `web/server.cjs` is a small Node host that replaces Electron's preload/IPC bridge: `web/desk.js` exposes the same `window.desk` surface over same-origin HTTP POST, and provider streams, config changes and source updates arrive over one Server-Sent Events connection. Provider, API, dedupe, validation and keymap code are the existing modules; nothing in the Mac app changes.
 

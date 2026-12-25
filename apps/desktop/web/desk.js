@@ -226,27 +226,6 @@
   }
   document.addEventListener('focusin', event => { if (event.target.closest?.('#composer')) sendHint(); });
   document.addEventListener('DOMContentLoaded', () => {
-    const sidebar = document.getElementById('navigator');
-    const projects = document.getElementById('projects');
-    projects.setAttribute('aria-label', 'Project');
-    const options = document.createElement('button');
-    options.type = 'button';
-    options.textContent = '⋯';
-    options.title = 'Tree options, filters and marks';
-    options.setAttribute('aria-label', options.title);
-    options.setAttribute('aria-expanded', 'false');
-    options.setAttribute('aria-controls', 'tree-controls pins activity-links work-tree-button');
-    options.onclick = () => {
-      const expanded = sidebar.classList.toggle('tree-options-visible');
-      options.setAttribute('aria-expanded', String(expanded));
-      if (expanded) sidebar.scrollTop = 0;
-      else {
-        const row = sidebar.querySelector('#threads button[aria-current=true]') ?? sidebar.querySelector('#threads button');
-        row?.focus({preventScroll:true});
-        row?.scrollIntoView({block:'nearest'});
-      }
-    };
-    document.getElementById('tree-winbar').replaceChildren(projects, options);
     const send = document.getElementById('send');
     if (send) new MutationObserver(sendHint).observe(send, {attributes:true, attributeFilter:['title']});
     const remember = document.getElementById('remember-key');
