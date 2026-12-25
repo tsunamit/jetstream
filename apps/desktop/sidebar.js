@@ -178,6 +178,13 @@ $('clear-filters').onclick=()=>{
   else {navigatorQuery='';filterDemoRows();}
   (navigatorRows().find(row=>row.dataset.id===lastNavigatorId)??navigatorRows().find(row=>row.dataset.id===thread?.id)??$('navigator')).focus();
 };
+$('toggle-tree-options').onclick=()=>{
+  const expanded=$('navigator').classList.toggle('tree-options-visible');
+  $('toggle-tree-options').setAttribute('aria-expanded',String(expanded));
+  if(expanded){$('navigator').scrollTop=0;return;}
+  const row=$('threads').querySelector('button[aria-current=true]')??$('threads').querySelector('button');
+  row?.focus({preventScroll:true});row?.scrollIntoView({block:'nearest'});
+};
 $('work-tree-button').onclick=()=>{if(workTree.enabled&&$('tree-options'))$('tree-options').open=!$('tree-options').open;else workTree.refresh(true).catch(fail);};
 document.addEventListener('visibilitychange',()=>{if(!workTree.enabled)return;if(document.hidden){clearTimeout(workTree.timer);workTree.state.seen.clear();}else if(Date.now()-workTree.state.updated>60000)workTree.refresh(true).catch(()=>{});else workTree.schedule();});
 window.addEventListener('offline',()=>{if(workTree.enabled){workTree.state.fail(Error('Offline. Last-known statuses retained.'));workTree.render();}});

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="command-discovery.css">
   <link rel="stylesheet" href="tree-actions.css">
   <link rel="stylesheet" href="workspace-theme.css">
+  <link rel="stylesheet" href="compact-tree.css">
   <link rel="stylesheet" href="new-thread.css">
   <link rel="stylesheet" href="appearance.css">
   <link rel="stylesheet" href="changelog.css">
@@ -74,8 +75,7 @@
   </header>
   <main>
     <aside id="navigator" tabindex="0" aria-label="Navigator">
-      <div class="workspace-winbar" id="tree-winbar"><span>work tree</span><span aria-hidden="true">▾</span></div>
-      <label for="projects">PROJECT</label><select id="projects" disabled></select>
+      <div class="workspace-winbar" id="tree-winbar"><select id="projects" aria-label="Project" disabled></select><button id="toggle-tree-options" type="button" title="Tree options, filters and marks" aria-label="Tree options, filters and marks" aria-expanded="false" aria-controls="tree-controls pins activity-links work-tree-button">⋯</button></div>
       <div class="tree-toolbar"><button id="new-thread-button">New thread</button><button id="work-tree-button">Work tree</button></div>
       <div id="filter-state"><span id="filter-summary"></span><button id="clear-filters" type="button" hidden>Clear filters</button></div>
       <div id="tree-controls" hidden></div>
