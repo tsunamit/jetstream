@@ -80,7 +80,12 @@ body *, .markdown, .markdown code, .markdown pre, .diagram svg text {
 }
 button, input, select, textarea, dialog, .code-block, .attachment, .image-button,
 .markdown blockquote, #mode, .badge { border-radius: 0; }
-body { grid-template-rows: auto minmax(0,1fr) auto auto; }
+body { grid-template-rows: auto minmax(0,1fr) auto auto; padding-top: env(titlebar-area-height,0px); }
+#window-titlebar {
+  position: fixed; inset: 0 0 auto; height: env(titlebar-area-height,0px);
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--hl-normal-nc); color: var(--hl-comment); user-select: none; -webkit-app-region: drag;
+}
 button, input, select { padding: 3px 7px; }
 select { appearance: none; padding-right: 21px; background-image: linear-gradient(45deg,transparent 50%,var(--hl-comment) 50%),linear-gradient(135deg,var(--hl-comment) 50%,transparent 50%); background-size: 4px 4px; background-position: calc(100% - 10px) 50%,calc(100% - 6px) 50%; background-repeat: no-repeat; }
 button { background: transparent; }

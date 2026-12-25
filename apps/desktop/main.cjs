@@ -257,6 +257,7 @@ app.whenReady().then(async () => {
     show: !hiddenTest, focusable: !hiddenTest, paintWhenInitiallyHidden: true,
     width: 1140, height: 760, minWidth: 640, minHeight: 600,
     title: productName, backgroundColor: '#151819',
+    ...(process.platform === 'darwin' ? {titleBarStyle:'hidden', titleBarOverlay:true} : {}),
     webPreferences: { backgroundThrottling: !hiddenTest, preload: dev?.preload ?? path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false }
   });
   if(dev)devAction=dev.attach(window,{scope:()=>provider.scope,busy:()=>connection.busy||connection.activeWrites>0,quiesce:()=>{
