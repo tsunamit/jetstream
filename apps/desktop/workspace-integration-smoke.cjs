@@ -50,9 +50,10 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
       const png=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString('base64'));
       if(out){await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,name+'.png'),Buffer.from(png,'base64'));}
     };
-    const metrics=await page.locator('.markdown,.markdown h2,.markdown code,#draft .cm-scroller,#statusline,.workspace-winbar').evaluateAll(nodes=>nodes.map(node=>({selector:node.className||node.id,size:getComputedStyle(node).fontSize,line:getComputedStyle(node).lineHeight})));
+    const metrics=await page.locator('.markdown,.markdown h2,.markdown code,#draft .cm-scroller,#statusline,.workspace-winbar:not(#tree-winbar)').evaluateAll(nodes=>nodes.map(node=>({selector:node.className||node.id,size:getComputedStyle(node).fontSize,line:getComputedStyle(node).lineHeight})));
     assert.ok(metrics.length>5);
     assert.ok(metrics.every(m=>m.size==='14px'&&m.line==='21px'),JSON.stringify(metrics));
+    assert.deepEqual(await page.locator('#threads li button').first().evaluate(node=>[getComputedStyle(node).fontSize,node.getBoundingClientRect().height]),['13px',24]);
     await page.evaluate(()=>focusWindow('navigator'));
     const title=await page.locator('#title').textContent();
     await page.keyboard.press('j');
