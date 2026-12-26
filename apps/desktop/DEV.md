@@ -17,3 +17,7 @@ In a feature worktree, run the same command from that worktree's app folder inst
 - **Main, preload, and shared main-process modules need restart.** Quit **Dev only**, then run the launch command again. IPC/security boundaries are never hot-swapped. A build error keeps the current renderer; fix the source and save again. Watchers stop when Dev closes and are excluded from stable packaging. Packaged stable ignores the Dev launch flag.
 
 Hidden validation uses `npm run dev-test && npm run dev-smoke`. The smoke suite creates temporary source/profile fixtures and never activates a visible window. It also opens a separate hidden stable-mode fixture to check coexistence; it never uses the installed app's profile or session.
+
+## README demos
+
+`npm run record-demos` records the clips in the main README again. Run it when a change makes them look out of date. [How it works and the style to follow](../../docs/demos/README.md).
