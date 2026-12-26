@@ -445,7 +445,7 @@ function displayThread(item, savedMessages) {
   for(const node of $('entries').children)node.classList.remove('jump-target');
   transcript.scrollTop = cachedView?.scroll ?? 0;
   $('earlier').hidden = !messageState.before;
-  $('newer').hidden = !messageState.next;
+  $('newer').hidden = !messageState.next || messageState.waiting;
   $('message-health').textContent = item ? savedMessages ? 'Cached history · checking for updates…' : 'Loading history toward latest…' : 'Choose a thread. The navigator remains available while loading.';
   $('refresh').disabled = !item;
   draft.disabled = !item;
@@ -475,7 +475,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
   $('earlier').disabled = true;
   $('newer').disabled = true;
   $('refresh').disabled = false;
-  $('message-health').textContent = cached ? 'Cached history · checking for updates…' : 'Loading history toward latest…';
+  if (cached || !state.waiting) $('message-health').textContent = cached ? 'Cached history · checking for updates…' : 'Loading history toward latest…';
   let nextDelay = null;
   try {
     let pages = 0, added = 0, stalled = false;
@@ -493,6 +493,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
       const progress = state.accept(result, query);
       added += state.items.slice(older ? 0 : prior, older ? state.items.length - prior : undefined).filter(item=>visibleMessage(item) && (typeof item.text==='string' && item.text.trim() || item.attachments?.length)).length;
       pages++;
+      if (!older && state.waiting) { state.forwardSeen = state.forwardSeen.filter(value => value !== signature); break; }
       if (!progress) { stalled = Boolean(older ? state.before : state.next); break; }
     } while (pages < pageLimit && added < 12);
     if (request !== messageRequest) return;
@@ -514,18 +515,19 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     if (messageCache.size > 30) { const oldest = messageCache.keys().next().value; messageCache.delete(oldest); messageViews.delete(oldest); }
     before = state.before;
     messagePages = state.pages;
-    autoPages = state.next ? autoPages + pages : 0; messageRetries = 0;
+    autoPages = state.next && !state.waiting ? autoPages + pages : 0; messageRetries = 0;
     if (cached) nextDelay = 100;
+    else if (state.waiting) nextDelay = 15000;
     else if (state.next && !stalled && !older && autoPages < 200) nextDelay = 100;
     else if (!state.next && !older && !cached && !stalled && !demoMode) nextDelay = 15000;
     const health = $('message-health');
-    if (!cached && !stalled && !state.next) {
+    if (!cached && !stalled && (!state.next || state.waiting)) {
       const complete = document.createElement('span');
       complete.className = 'sr-only';
       complete.textContent = 'Loaded through the latest available page.';
-      health.replaceChildren(complete);
+      if (!health.querySelector('.sr-only')) health.replaceChildren(complete);
     } else {
-      health.textContent = cached ? 'Cached history · checking for updates…' : stalled ? 'Messages still settling or cursor unchanged. Retry to continue.' : autoPages >= 200 ? 'Paused after 200 pages. More history remains; Refresh continues.' : 'Loading history toward latest… ' + state.pages + ' pages loaded.';
+      health.textContent = cached ? 'Cached history · checking for updates…' : stalled ? 'Some messages could not be loaded. Reload to try again.' : autoPages >= 200 ? 'Paused after 200 pages. More history remains; Refresh continues.' : 'Loading history toward latest… ' + state.pages + ' pages loaded.';
     }
     transcript.scrollTop = older ? oldScroll + transcript.scrollHeight - oldHeight : oldScroll;
     if (!older) window.ConversationBuffer?.tail();
@@ -537,7 +539,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
       pendingViewRestore = null;
     }
     if (!navigationTouched && ['conversation','transcript'].includes(document.activeElement.id)) { reconcileChatCursor(); paintChat(false); }
-    if (state.next && seen.has(JSON.stringify(state.query('newer')))) { nextDelay = null; $('message-health').textContent = 'Messages still settling or cursor unchanged. Retry to continue.'; }
+    if (state.next && !state.waiting && seen.has(JSON.stringify(state.query('newer')))) { nextDelay = null; $('message-health').textContent = 'Some messages could not be loaded. Reload to try again.'; }
     if(!older)state.caughtUp=!cached&&!state.next&&!stalled;
   } catch (error) {
     if (request === messageRequest) {
@@ -553,7 +555,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     if (request === messageRequest) {
       messageBusy = false;
       $('earlier').hidden = !messageState.before;
-      $('newer').hidden = !messageState.next;
+      $('newer').hidden = !messageState.next || messageState.waiting;
       $('earlier').disabled = false;
       $('newer').disabled = false;
       $('refresh').disabled = false;
@@ -657,7 +659,7 @@ async function reloadThread() {
   if (workTree.enabled) workTree.refresh(true).catch(()=>{});
   try {
     await loadMessages();
-    if (thread?.id === id && !messageBusy) say(messageState.caughtUp ? 'Thread reloaded.' : 'Thread reloaded. Still loading newer messages…', 4000);
+    if (thread?.id === id && !messageBusy) say(messageState.caughtUp || messageState.waiting ? 'Thread reloaded.' : 'Thread reloaded. Still loading newer messages…', 4000);
   } catch (error) { if (thread?.id === id) fail(error); }
 }
 $('refresh').onclick = reloadThread;

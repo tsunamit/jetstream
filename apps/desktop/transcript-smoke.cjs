@@ -62,8 +62,14 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   assert.equal(await page.locator('#entries').innerText(),prior);assert.match(await page.locator('#notice').innerText(),/Invalid transcript page/);
   await app.evaluate(()=>{global.invalid=false;});
   await app.evaluate(()=>{global.failPage=null;global.repeated=true;});await page.locator('#refresh').click();await page.waitForFunction(()=>!messageBusy);
-  assert.match(await page.locator('#message-health').innerText(),/unchanged/);assert.equal(await page.locator('#newer').isVisible(),true);
-  await app.evaluate(()=>{global.repeated=false;global.delayPage=6;});
+  const quiet=async()=>{assert.equal(await page.evaluate(()=>messageState.waiting&&$('message-health').querySelector('.sr-only')!==null&&messageDue-Date.now()>10000),true);assert.equal(await page.locator('#newer').isVisible(),false);};
+  await quiet();
+  const waitingCalls=(await app.evaluate(()=>global.messageCalls)).length;
+  await page.evaluate(()=>scheduleMessages(0));await page.waitForFunction(()=>!messageBusy&&messageDue-Date.now()>10000);await quiet();
+  assert.equal((await app.evaluate(()=>global.messageCalls)).length,waitingCalls+1);
+  await app.evaluate(()=>{global.repeated=false;});
+  await page.evaluate(()=>scheduleMessages(0));await page.waitForFunction(()=>!messageBusy&&messageState.next===null&&messageState.caughtUp);
+  await app.evaluate(()=>{global.delayPage=6;});
   await page.locator('#refresh').click();await page.locator('#threads [data-id="t2"]').click();await page.waitForFunction(()=>!navigating&&!messageBusy);await page.waitForTimeout(300);
   assert.equal(await page.locator('#entries article').count(),1);assert.match(await page.locator('#entries').innerText(),/Other conversation/);
   await page.locator('#back').click();await page.waitForFunction(()=>!navigating&&!messageBusy);

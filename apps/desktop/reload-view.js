@@ -102,9 +102,9 @@ const devReload = {
       for(const [id,state] of saved.unread)readState.model.items.set(id,state);
       readState.model.version=Math.max(readState.model.version,...saved.unread.map(([,state])=>state.revision));
       let budget=Math.max(0,30-messageState.pages);
-      while(thread&&budget>0&&(messageState.next||messageState.before&&messageState.pages<view.pages)) {
+      while(thread&&budget>0&&(messageState.next&&!messageState.waiting||messageState.before&&messageState.pages<view.pages)) {
         const prior=messageState.pages;
-        await loadMessages(!messageState.next,false,Math.min(5,budget));
+        await loadMessages(!messageState.next||messageState.waiting,false,Math.min(5,budget));
         const used=messageState.pages-prior;
         if(!used)break;
         budget-=used;

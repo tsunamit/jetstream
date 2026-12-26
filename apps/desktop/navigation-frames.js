@@ -71,7 +71,7 @@ for(const [prefix,surface] of [['navigator','navigator'],['picker','picker'],['p
 const repeatNavigation = id => navigationActions[id] && ['Next','Previous','HalfDown','HalfUp','PageDown','PageUp'].includes(navigationActions[id][1]);
 function navigationStatus(status) {
   if(picker.open) return {mode:document.activeElement===search?'PICKER QUERY':'PICKER BROWSE',position:'Row '+(matches.length?selected+1:0)+'/'+matches.length+' loaded',context:labels[collection]+' / '+(search.value||'no filter')};
-  if(pane==='conversation') return {position:status.position+' · loaded'+(messageState.before?' · earlier available':'')+(messageState.next?' · newer available':'')};
+  if(pane==='conversation') return {position:status.position+' · loaded'+(messageState.before?' · earlier available':'')+(messageState.next&&!messageState.waiting?' · newer available':'')};
   if(pane==='navigator') {const rows=navigatorRows();return {position:'Row '+Math.max(0,rows.indexOf(document.activeElement)+1)+'/'+rows.length+' loaded'+(cursor&&!workTree.enabled?' · more available':'')+' / '+(workTree.enabled?workTree.config.mode:'list')+((workTree.enabled?workTree.config.text:navigatorQuery)?' / filter: '+(workTree.enabled?workTree.config.text:navigatorQuery):'')};}
   return {};
 }

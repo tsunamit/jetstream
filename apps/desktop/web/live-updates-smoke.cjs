@@ -15,7 +15,7 @@ const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', ()
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const history = {a:[], b:[]}, streams = {a:new Set(), b:new Set()};
-let sequence = 0;
+let sequence = 0, unsettled = false, cycling = false, historyCalls = 0;
 function commit(id, text, live = true, attachments = undefined) {
   const event = '01J' + String(++sequence).padStart(23, '0');
   const message = {id:'m' + sequence, source:'assistant', text, createdAt:new Date().toISOString(), attachments};
@@ -28,6 +28,9 @@ const api = http.createServer((request, response) => {
   if (parts.at(-1) === 'projects') return json({items:[{id:'p', name:'Fixture'}]});
   if (parts.at(-1) === 'captains') return json({items:[], cursor:null});
   if (parts.at(-1) === 'threads') return json({items:['a', 'b'].map(id => ({id, projectId:'p', title:'Thread ' + id, status:'idle'})), cursor:null});
+  if (parts.at(-1) === 'messages') historyCalls++;
+  if (parts.at(-1) === 'messages' && cycling) return json({items:[], cursor:url.searchParams.get('after') === 'one' ? 'two' : 'one', beforeCursor:null});
+  if (parts.at(-1) === 'messages' && unsettled) return json({items:history[id].map(row => row.message), cursor:url.searchParams.get('after') || 'open', beforeCursor:null});
   if (parts.at(-1) === 'messages') return json({items:history[id].map(row => row.message), cursor:null, beforeCursor:null});
   if (parts.at(-1) === 'stream') {
     response.writeHead(200, {'Content-Type':'text/event-stream'});
@@ -129,6 +132,25 @@ const api = http.createServer((request, response) => {
         fs.mkdirSync(shots, {recursive:true}); await first.screenshot({path:path.join(shots, 'reload-desktop.png')});
         await first.setViewportSize({width:390, height:800}); await first.screenshot({path:path.join(shots, 'reload-phone.png')});
       }
+    });
+    await check('a thread with unfinished messages stays quiet and keeps checking', async () => {
+      const quiet = () => first.waitForFunction(() => !messageBusy && messageState.waiting && $('newer').hidden && $('message-health').querySelector('.sr-only') && messageDue - Date.now() > 10000, null, {timeout:5000});
+      unsettled = true;
+      await first.locator('#refresh').click(); await quiet();
+      await first.waitForFunction(() => $('notice').textContent === 'Thread reloaded.', null, {timeout:5000});
+      if (shots) await first.screenshot({path:path.join(shots, 'waiting.png')});
+      const calls = historyCalls;
+      await first.evaluate(() => scheduleMessages(0));
+      for (let i = 0; i < 50 && historyCalls === calls; i++) await wait(100);
+      await quiet(); assert.equal(historyCalls, calls + 1);
+      unsettled = false; commit('a', 'Settled now', false);
+      await shows(first, 'Settled now', 20000);
+      await first.waitForFunction(() => !messageBusy && messageState.caughtUp);
+    });
+    await check('a looping cursor still reports the problem and stops', async () => {
+      cycling = true; await first.locator('#refresh').click();
+      await first.waitForFunction(() => !messageBusy && $('message-health').textContent.includes('could not be loaded') && !messageTimer, null, {timeout:5000});
+      cycling = false;
     });
     assert.deepEqual(failures, []);
   } finally {
