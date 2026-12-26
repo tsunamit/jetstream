@@ -16,9 +16,11 @@ function updateView() {
   view.setAttribute('aria-labelledby','update-title');
   view.innerHTML = `<div class="update-bar"><strong id="update-title">Jetstream / Update</strong><span>main</span></div>
     <ol></ol><p role="status"></p>
-    <div class="update-bar"><button id="update-action"></button><button id="update-hide"></button></div>`;
+    <div id="update-drafts"></div><p id="update-other"></p>
+    <div class="update-bar"><button id="update-action"></button><button id="update-force" hidden>f  Force restart…</button><button id="update-hide"></button></div>`;
   document.body.append(view);
   const action = view.querySelector('#update-action');
+  const force = view.querySelector('#update-force');
   const hide = view.querySelector('#update-hide');
   const message = view.querySelector('p');
   let phase;
@@ -26,6 +28,7 @@ function updateView() {
     if (document.querySelector('dialog[open]')) return;
     view.showModal();
     if (phase === 'idle' || phase === 'current') ipcRenderer.send('alpha:update', 'build');
+    if (phase === 'ready') ipcRenderer.send('alpha:update', 'refresh');
   };
   button.onclick = event => { if (event.isTrusted) show(); };
   hide.onclick = () => view.close();
@@ -35,12 +38,19 @@ function updateView() {
     ipcRenderer.send('alpha:update', phase === 'ready' ? 'restart' : 'build');
   };
   action.onclick = event => { if (event.isTrusted) run(); };
+  const requestForce = () => {
+    if (force.hidden || action.disabled) return;
+    action.disabled = true;
+    ipcRenderer.send('alpha:update', 'force');
+  };
+  force.onclick = event => { if (event.isTrusted) requestForce(); };
   window.addEventListener('keydown', event => {
     if (!event.isTrusted || event.repeat) return;
     if (event.metaKey && event.shiftKey && event.code === 'KeyU') show();
     else if (!view.open || event.ctrlKey || event.metaKey || event.altKey) return;
     else if (event.key === 'q' || event.key === 'Escape') view.close();
     else if (event.key === 'r') run();
+    else if (event.key === 'f' && !force.hidden) requestForce();
     else return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -65,7 +75,15 @@ function updateView() {
         (done ? step.replace(/…$/, '') : step);
       return row;
     }));
-    message.textContent = state.error || status || (ready ? 'Update ready. Restart Jetstream to apply it.' :
+    const count = ready && state.count;
+    force.hidden = !count;
+    view.querySelector('#update-drafts').hidden = !count;
+    const other = view.querySelector('#update-other');
+    other.hidden = !ready || !state.other;
+    other.textContent = other.hidden ? '' : `${state.other} in other accounts or modes. Switch back to the original Live account or Mock mode to review.`;
+    const warning = count ? `${count} draft${count === 1 ? '' : 's'} or outbox ${count === 1 ? 'item' : 'items'} at risk.` +
+      (count > state.other ? ' Open a row to review, then return with ⌘⇧U.' : '') : '';
+    message.textContent = state.error || status || warning || (ready ? 'Update ready. Restart Jetstream to apply it.' :
       state.steps[4] || 'Hide and keep working. Reopen with ⌘⇧U.');
     message.classList.toggle('error', Boolean(state.error));
     action.hidden = !ready && !failed;

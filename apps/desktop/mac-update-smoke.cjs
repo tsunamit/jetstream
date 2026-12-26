@@ -30,7 +30,9 @@ const path = require('node:path');
     await page.keyboard.press('q');
     await app.evaluate(({BrowserWindow, ipcMain}) => {
       const view = BrowserWindow.getAllWindows()[0].webContents;
-      ipcMain.once('alpha:update', (_event, action) => view.send('alpha:status', {phase:'busy', steps:[action]}));
+      ipcMain.on('alpha:update', (_event, action) => {
+        if (action !== 'refresh') view.send('alpha:status', {phase:'busy', steps:[action]});
+      });
       view.send('alpha:status', {phase:'ready', steps:['Fetching main…','Installing dependencies…','Building 123abcd…','Checking build…']});
     });
     await page.waitForFunction(() => document.querySelector('#alpha-update').textContent === 'Restart available');
@@ -44,6 +46,29 @@ const path = require('node:path');
     await page.keyboard.press('r');
     await page.waitForFunction(() => document.querySelector('#window-titlebar').textContent.includes('restart'));
     assert.match(await page.evaluate(() => {drafts.set('test', 'unsent'); return updateBlocker();}), /drafts/);
+    const first = await page.evaluate(() => {
+      drafts.set('blank',' \n');
+      draft.value = 'private reply';
+      return thread.id;
+    });
+    await page.evaluate(() => $('mac-update').close());
+    await page.locator('#threads button').nth(1).click();
+    await page.waitForFunction(id => thread.id !== id, first);
+    await page.keyboard.press('Meta+Shift+u');
+    const labels = await page.evaluate(() => reviewUpdateDrafts());
+    assert.equal(labels.length, 2);
+    assert.doesNotMatch(labels.join(' '), /private reply|unsent|blank/);
+    await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].webContents.send('alpha:status',
+      {phase:'ready', steps:[], count:3, other:1}));
+    await page.waitForSelector('#update-force:visible');
+    assert.match(await page.locator('#update-other').innerText(), /1 in other accounts/);
+    await page.click('#update-drafts button');
+    assert.equal(await page.locator('#mac-update').isVisible(), false);
+    assert.equal(await page.evaluate(() => thread.id), first);
+    assert.equal(await page.evaluate(() => draft.value), 'private reply');
+    await page.keyboard.press('Meta+Shift+u');
+    await page.keyboard.press('f');
+    await page.waitForFunction(() => document.querySelector('#window-titlebar').textContent.includes('force'));
     console.log('PASS Mac update button, progress and draft guard');
   } finally {
     await app.close();

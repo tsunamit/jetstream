@@ -139,4 +139,18 @@ async function install({home, target, original, running, ready, progress, restar
   }
 }
 
-module.exports = {install, handoff};
+async function approveRestart(choice, {labels, other}, prompt) {
+  const count = labels.length + other;
+  if (!count) return choice === 'restart';
+  if (choice !== 'force') throw Error('Review your drafts or choose Force restart.');
+  const answer = await prompt({
+    type:'warning', buttons:['Cancel','Force restart'], defaultId:0, cancelId:0,
+    message:`Force restart and lose ${count} session item${count === 1 ? '' : 's'}?`,
+    detail:['Unsent drafts and local outbox records will be lost. Sent messages will not be recalled.',
+      ...labels.slice(0,10), labels.length > 10 ? `… and ${labels.length - 10} more here.` : '',
+      other ? `${other} in other accounts or modes.` : ''].filter(Boolean).join('\n')
+  });
+  return answer.response === 1;
+}
+
+module.exports = {install, handoff, approveRestart};
