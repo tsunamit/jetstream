@@ -113,7 +113,7 @@ function setMarks(next) {
 function addMark() {
   if (!thread) return;
   const index = pins.indexOf(thread.id);
-  if (index < 0) setMarks([...pins, thread.id]);
+  if (index < 0) { setMarks([...pins, thread.id]); Sounds.play('mark'); }
   say((index < 0 ? 'Marked as ' : 'Already mark ') + (index < 0 ? pins.length : index + 1) + keyHint('pins'), 4000);
 }
 function togglePin() {
@@ -132,8 +132,14 @@ async function jumpPin(index) {
     }
     const item = knownContext(id);
     if (!item) { say('Mark ' + (index + 1) + ' is no longer available.'); return; }
-    await openThread(item, { projectId: item.projectId, focus: 'conversation' });
+    await openMark(item);
   } catch (error) { fail(error); }
+}
+function openMark(item) {
+  const alreadyOpen = thread?.id === item.id && !newThread.active && !referenceTarget;
+  const opening = openThread(item, { projectId: item.projectId, focus: 'conversation' });
+  if (!alreadyOpen) Sounds.play('markSwitch');
+  return opening;
 }
 function marksEditable(id) {
   if (!picker.open || collection !== 'pins') return false;
@@ -416,7 +422,8 @@ async function commitPicker() {
     if(!context){$('preview-text').textContent=pickerLoading?'Still loading this thread.':'This thread is no longer available.';return;}
     origin = null;
     picker.close();
-    openThread(context, {
+    if (collection === 'pins') openMark(context).catch(fail);
+    else openThread(context, {
       projectId: context.projectId, target: collection === 'results' ? item.id : null, focus: 'conversation'
     }).catch(fail);
     if (collection === 'results') {
