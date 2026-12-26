@@ -5,7 +5,8 @@
     'flashstep-1':'Flashstep 1',
     'flashstep-2':'Flashstep 2',
     'flashstep-3':'Flashstep 3',
-    biwa:'Biwa'
+    biwa:'Biwa',
+    straight:'Straight'
   };
   const actions = {
     mark:{label:'Mark a thread', description:'Add the open thread to Marks', sound:'tap'},
