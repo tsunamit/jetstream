@@ -237,6 +237,9 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
   }
   return {
     operations, provider, attachment, invoke, changed,
+    hasOtherDrafts() {
+      return [...sessionDrafts].some(([scope, rows]) => scope !== provider.scope && rows.some(([,text]) => text));
+    },
     useConnection(value) { connection = value; },
     useConfig(value) { userConfig = value; },
     quiesce() { abortReads(); shared.cancelMessages(); }
