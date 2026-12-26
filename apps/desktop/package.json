@@ -51,6 +51,7 @@
     "windows-smoke": "node windows-smoke.cjs",
     "branding-smoke": "node branding-smoke.cjs",
     "web": "node web/server.cjs --watch",
+    "record-demos": "node ../../docs/demos/record.cjs",
     "parity-smoke": "node web/parity-smoke.cjs",
     "web-smoke": "node web/web-smoke.cjs",
     "create-smoke": "node web/create-smoke.cjs",
