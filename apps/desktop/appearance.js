@@ -12,7 +12,7 @@
     const radio = document.querySelector(`#theme-options input[value="${root.dataset.theme}"]`);
     if (radio) radio.checked = true;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = getComputedStyle(root).getPropertyValue('--hl-normal').trim();
+    if (meta) meta.content = getComputedStyle(root).getPropertyValue('--hl-winbar-nc').trim();
   }
   try { apply(localStorage.getItem(key)); } catch { apply(null); }
   window.addEventListener('storage', event => {
