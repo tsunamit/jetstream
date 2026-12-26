@@ -607,7 +607,7 @@ function updateSend() {
 const shortcuts = $('shortcuts'), connection = $('connection');
 let changingConnection = false;
 function updateBlocker() {
-  if (pending || newThread.busy || changingConnection || document.body.inert || document.querySelector('dialog[open]'))
+  if (pending || newThread.busy || changingConnection || document.body.inert || document.querySelector('dialog[open]:not(#mac-update)'))
     return 'Finish the current action before updating.';
   if (draft.value || [...drafts.values()].some(Boolean) || replyEdit.items.size || outgoing.queued)
     return 'Finish or clear your drafts before updating. Drafts only live in this session.';

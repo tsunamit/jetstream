@@ -1,19 +1,80 @@
 const { contextBridge, ipcRenderer } = require('electron');
-if (typeof process !== 'undefined' && process.platform === 'darwin') ipcRenderer.on('alpha:status', (_event, label) => {
+function updateView() {
   const title = document.getElementById('window-titlebar');
-  let button = document.getElementById('alpha-update');
-  if (!button) {
-    button = document.createElement('button');
-    button.id = 'alpha-update';
-    button.type = 'button';
-    button.title = 'Build the latest main from GitHub and restart Jetstream';
-    button.onclick = event => { if (event.isTrusted) ipcRenderer.send('alpha:update'); };
-    document.getElementById('hide-sidebar').before(button);
-  }
-  button.disabled = Boolean(label);
-  button.textContent = label || 'Update from main';
-  title.textContent = label ? 'Jetstream · ' + label : 'Jetstream';
-});
+  const button = document.createElement('button');
+  button.id = 'alpha-update';
+  button.type = 'button';
+  button.dataset.key = '⌘⇧U';
+  button.setAttribute('aria-haspopup','dialog');
+  document.getElementById('hide-sidebar').before(button);
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = 'mac-update.css';
+  document.head.append(css);
+  const view = document.createElement('dialog');
+  view.id = 'mac-update';
+  view.setAttribute('aria-labelledby','update-title');
+  view.innerHTML = `<div class="update-bar"><strong id="update-title">Jetstream / Update</strong><span>main</span></div>
+    <ol></ol><p role="status"></p>
+    <div class="update-bar"><button id="update-action"></button><button id="update-hide"></button></div>`;
+  document.body.append(view);
+  const action = view.querySelector('#update-action');
+  const hide = view.querySelector('#update-hide');
+  const message = view.querySelector('p');
+  let phase;
+  const show = () => {
+    if (document.querySelector('dialog[open]')) return;
+    view.showModal();
+    if (phase === 'idle') ipcRenderer.send('alpha:update', 'build');
+  };
+  button.onclick = event => { if (event.isTrusted) show(); };
+  hide.onclick = () => view.close();
+  const run = () => {
+    if (action.hidden || action.disabled) return;
+    action.disabled = true;
+    ipcRenderer.send('alpha:update', phase === 'ready' ? 'restart' : 'build');
+  };
+  action.onclick = event => { if (event.isTrusted) run(); };
+  window.addEventListener('keydown', event => {
+    if (!event.isTrusted || event.repeat) return;
+    if (event.metaKey && event.shiftKey && event.code === 'KeyU') show();
+    else if (!view.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    else if (event.key === 'q' || event.key === 'Escape') view.close();
+    else if (event.key === 'r') run();
+    else return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  return state => {
+    phase = state.phase;
+    const ready = phase === 'ready', failed = phase === 'failed';
+    const label = ready ? 'Ready to restart · ⌘⇧U' : failed ? 'Update failed' : state.steps.at(-1);
+    title.textContent = label ? 'Jetstream · ' + label : 'Jetstream';
+    button.textContent = ready ? 'Restart available' : failed ? 'Update failed' : phase === 'busy' ? 'Update progress' : 'Update from main';
+    const stages = ['Fetch main', 'Install dependencies', 'Build Jetstream', 'Verify build'];
+    view.querySelector('ol').replaceChildren(...stages.map((name, i) => {
+      const row = document.createElement('li');
+      const done = ready || i < state.steps.length - 1;
+      const current = !done && i === state.steps.length - 1;
+      row.dataset.status = done ? 'done' : current ? 'current' : 'pending';
+      const step = state.steps[i] || name;
+      row.textContent = (done ? '✓  ' : current ? failed ? '×  ' : '›  ' : '·  ') +
+        (done ? step.replace(/…$/, '') : step);
+      return row;
+    }));
+    message.textContent = state.error || (ready ? 'Update ready. Restart Jetstream to apply it.' :
+      state.steps[4] || 'Hide and keep working. Reopen with ⌘⇧U.');
+    message.classList.toggle('error', Boolean(state.error));
+    action.hidden = !ready && !failed;
+    action.disabled = false;
+    action.textContent = ready ? 'r  Restart' : 'r  Retry';
+    hide.textContent = ready ? 'q  Later' : failed ? 'q  Close' : 'q  Hide';
+  };
+}
+if (typeof process !== 'undefined' && process.platform === 'darwin') {
+  let render;
+  ipcRenderer.on('alpha:status', (_event, state) => (render ??= updateView())(state));
+}
 const methods = ['workspaceConfig','saveWorkspaceConfig','workspace','models','createThread','keymaps', 'saveKeymaps', 'status', 'connect', 'setMode', 'forgetKey', 'projects', 'threads', 'messages', 'send', 'activity', 'media', 'openLink', 'copyText'];
 methods.push('stashDrafts', 'cancelMessages');
 methods.push('referenceContext');
