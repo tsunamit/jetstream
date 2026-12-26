@@ -18,6 +18,17 @@ async function environment(home) {
     GIT_TERMINAL_PROMPT:'0', GIT_ASKPASS:'/usr/bin/false'};
 }
 
+async function latestMain(env) {
+  const git = async (...args) => (await exec('/usr/bin/git', ['-c', 'http.followRedirects=false', ...args],
+    {cwd:'/', env, timeout:30000})).stdout.trim();
+  if (await git('ls-remote', '--get-url', origin) !== origin) throw Error('Git rewrites the Jetstream repository URL.');
+  const result = await git('ls-remote', '--exit-code', '--refs', origin, 'refs/heads/main')
+    .catch(() => '');
+  const match = /^([a-f0-9]{40})\trefs\/heads\/main$/.exec(result);
+  if (!match) throw Error('Could not check main. Check your network and GitHub access, then retry.');
+  return match[1];
+}
+
 async function build(stage, env, progress) {
   const run = async (cwd, file, ...args) => (await exec(file, args, {cwd, env, timeout:600000})).stdout.trim();
   const repo = path.join(stage, 'source');
@@ -84,13 +95,17 @@ async function relaunch(target, previous, swap, candidate, original) {
   helper.unref();
 }
 
-async function install({home, target, original, ready, progress, restart = relaunch, prepare = build}) {
+async function install({home, target, original, running, ready, progress, restart = relaunch, prepare = build, lookup = latestMain}) {
   const same = (current, expected) => current?.isDirectory() && current.ino === expected.ino && current.dev === expected.dev;
   const check = async () => {
     if (!same(await fs.lstat(target), original))
       throw Error('The installed app changed. Reopen Jetstream before updating.');
   };
   await check();
+  const env = await environment(home);
+  const latest = await lookup(env);
+  await check();
+  if (latest === running) return 'current';
   await ready(false);
   const stage = await fs.mkdtemp(path.join(path.dirname(target), '.jetstream-'));
   const previous = path.join(stage, bundle);
@@ -101,7 +116,6 @@ async function install({home, target, original, ready, progress, restart = relau
     return !exchanged && !same(staged, original) && (!candidate || same(staged, candidate));
   };
   try {
-    const env = await environment(home);
     const swap = await prepare(stage, env, progress);
     candidate = await fs.lstat(previous);
     await check();

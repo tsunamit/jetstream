@@ -97,6 +97,7 @@ app.whenReady().then(async () => {
     const target = path.join(home, 'Applications/Jetstream.app');
     if (process.execPath === path.join(target, 'Contents/MacOS/Jetstream') && !process.argv.some(arg => arg.startsWith('--user-data-dir='))) {
       const original = await fs.lstat(target);
+      const running = require('./changelog.json').head;
       let state = {phase:'idle', steps:[]};
       let confirm;
       const publish = () => window.webContents.send('alpha:status', state);
@@ -120,11 +121,11 @@ app.whenReady().then(async () => {
           confirm = null;
           return;
         }
-        if (action !== 'build' || !['idle','failed'].includes(state.phase)) return;
+        if (action !== 'build' || !['idle','failed','current'].includes(state.phase)) return;
         state = {phase:'busy', steps:[]};
         publish();
         try {
-          await require('./mac-update.cjs').install({home, target, original,
+          const result = await require('./mac-update.cjs').install({home, target, original, running,
             progress,
             ready: async (freeze, discard) => {
               if (!freeze) return check();
@@ -146,6 +147,10 @@ app.whenReady().then(async () => {
               }
             }
           });
+          if (result === 'current') {
+            state = {phase:'current', steps:[]};
+            return publish();
+          }
           app.quit();
         } catch (error) {
           if (window.isDestroyed()) return;
