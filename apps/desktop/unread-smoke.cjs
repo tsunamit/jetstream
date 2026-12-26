@@ -3,7 +3,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
 (async()=>{
  const profile=await fs.mkdtemp(path.join(os.tmpdir(),'capy-unread-'));let app;
  try{
-  app=await _electron.launch({args:['.','--demo','--user-data-dir='+profile],env:{...process.env,CAPY_API_KEY:''}});const page=await app.firstWindow();
+  app=await _electron.launch({args:['.','--demo','--force-device-scale-factor=2','--user-data-dir='+profile],env:{...process.env,CAPY_API_KEY:''}});const page=await app.firstWindow();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.waitForFunction(()=>typeof readState!=='undefined'&&keyReady&&!messageBusy);
   await app.evaluate(()=>{
    global.receipts=[];global.unreads={a:true,b:true,c:false};global.connections=new Map();global.failWrites=false;global.gateThreads=false;global.gateMessages=false;global.gets=0;
@@ -19,9 +19,13 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     const threadId=parts.at(-1);if(Object.hasOwn(unreads,threadId)){gets++;return Response.json({id:threadId,hasUnreads:unreads[threadId]});}throw Error('Unknown fixture route '+u.pathname);
    };
   });
+  await page.locator('#workspace-actions summary').click();
   await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#remember-key').uncheck();await page.locator('#save-key').click();await page.waitForFunction(()=>!demoMode&&workTree.state.data.threads.length===2);
   const count=()=>app.evaluate(()=>receipts.length);
-  const mark=async action=>{await page.locator('#read-status').click();await page.locator('#mark-'+action).click();await page.waitForFunction(()=>!readState.model.get(thread.id).pending);await page.evaluate(()=>readControls.close());};
+  const mark=async action=>{
+    if(!await page.locator('#read-status').isVisible())await page.getByLabel('Conversation actions',{exact:true}).click();
+    await page.locator('#read-status').click();await page.locator('#mark-'+action).click();await page.waitForFunction(()=>!readState.model.get(thread.id).pending);await page.evaluate(()=>readControls.close());
+  };
   const push=async(id,event,data,cursor)=>app.evaluate((_,{id,event,data,cursor})=>connections.get(id).enqueue(new TextEncoder().encode((cursor?'id: '+cursor+'\n':'')+'event: '+event+'\ndata: '+JSON.stringify(data)+'\n\n')),{id,event,data,cursor});
   const open=async(id,focus='navigator')=>{await page.evaluate(({id,focus})=>openThread(workTree.state.data.threads.find(i=>i.id===id),{focus}),{id,focus});await page.waitForFunction(id=>thread?.id===id&&!messageBusy&&liveStream.state==='streaming',id);};
   const cursor='01J00000000000000000000001';
@@ -53,21 +57,28 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await page.evaluate(()=>{workTree.state.stale=false;workTree.state.updated=Date.now();workTree.render();workTree.focus('a');});
   const sample=async()=>app.evaluate(async({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];if(w.isVisible()||w.isFocused())throw Error('Test window visible');return(await w.capturePage()).toPNG().toString('base64');});
   const indicator=page.locator('[data-id="a"] .work-indicator');
-  assert.match(await indicator.getAttribute('data-frame'),/^[|\/\\-]$/);
+  assert.match(await indicator.getAttribute('data-frame'),/^(?:[0-9]|1[0-4])$/);
   const dimensions=await indicator.boundingBox();
-  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>!WorkingSpinner.stats.running()&&document.querySelector('[data-id="a"] .work-indicator').dataset.frame==='|');
-  const glyphs=['|','/','-','\\'],frames=[];for(const glyph of glyphs){await indicator.evaluate((node,glyph)=>{node.dataset.frame=glyph;},glyph);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));frames.push(await sample());assert.deepEqual(await indicator.boundingBox(),dimensions);}
-  const rect=await indicator.evaluate(n=>{const p=n.parentElement.getBoundingClientRect();return {x:Math.floor(p.x),y:Math.floor(p.y),width:24,height:24};});
+  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>!WorkingSpinner.stats.running()&&document.querySelector('[data-id="a"] .work-indicator').dataset.frame==='0');
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const ticks=[0,4,8,10],frames=[await sample()];
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  for(const tick of ticks.slice(1)){
+    await page.waitForFunction(t=>document.querySelector('[data-id="a"] .work-indicator').dataset.frame===String(t),tick);
+    frames.push(await sample());assert.deepEqual(await indicator.boundingBox(),dimensions);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const rect=await indicator.evaluate(n=>{const p=n.getBoundingClientRect();return {x:Math.floor(p.x),y:Math.floor(p.y),width:16,height:16};});
   const motion=await app.evaluate(({nativeImage,BrowserWindow},{frames,rect})=>{const size=BrowserWindow.getAllWindows()[0].getContentSize(),img=nativeImage.createFromBuffer(Buffer.from(frames[0],'base64')),factor=img.getSize().width/size[0];const r=Object.fromEntries(Object.entries(rect).map(([k,v])=>[k,Math.round(v*factor)]));const bits=frames.map(f=>nativeImage.createFromBuffer(Buffer.from(f,'base64')).crop(r).toBitmap());return bits.slice(1).map(b=>b.reduce((n,v,i)=>n+(Math.abs(v-bits[0][i])>40?1:0),0));},{frames,rect});assert.ok(motion.every(n=>n>50),'Spinner must change visible pixels: '+motion);
   const resumeFrame=await page.evaluate(()=>WorkingSpinner.stats.frames());
   await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForFunction(frame=>WorkingSpinner.stats.running()&&WorkingSpinner.stats.frames()>frame,resumeFrame);
-  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>!WorkingSpinner.stats.running()&&document.querySelector('[data-id="a"] .work-indicator').dataset.frame==='|');
-  await page.waitForTimeout(300);assert.equal(await indicator.getAttribute('data-frame'),'|');
+  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>!WorkingSpinner.stats.running()&&document.querySelector('[data-id="a"] .work-indicator').dataset.frame==='0');
+  await page.waitForTimeout(300);assert.equal(await indicator.getAttribute('data-frame'),'0');
   await page.emulateMedia({reducedMotion:'no-preference'});
   if(process.argv[2]){
     await fs.mkdir(process.argv[2],{recursive:true});await fs.writeFile(path.join(process.argv[2],'working-unread.png'),Buffer.from(frames[0],'base64'));
     const crops=await app.evaluate(({nativeImage,BrowserWindow},{frames,rect})=>{const factor=nativeImage.createFromBuffer(Buffer.from(frames[0],'base64')).getSize().width/BrowserWindow.getAllWindows()[0].getContentSize()[0];const r=Object.fromEntries(Object.entries(rect).map(([k,v])=>[k,Math.round(v*factor)]));return frames.map(f=>nativeImage.createFromBuffer(Buffer.from(f,'base64')).crop(r).toDataURL());},{frames,rect});
-    const sheet=await page.evaluate(async ({crops,glyphs})=>{const canvas=document.createElement('canvas');canvas.width=512;canvas.height=160;const ctx=canvas.getContext('2d');ctx.fillStyle='#1b1d1f';ctx.fillRect(0,0,512,160);ctx.fillStyle='#e7e8e9';ctx.font='13px monospace';for(let i=0;i<crops.length;i++){const image=new Image();image.src=crops[i];await image.decode();ctx.imageSmoothingEnabled=false;ctx.drawImage(image,i*128,10,120,120);ctx.fillText(glyphs[i],i*128+30,150);}return canvas.toDataURL().split(',')[1];},{crops,glyphs});
+    const sheet=await page.evaluate(async ({crops,ticks})=>{const canvas=document.createElement('canvas');canvas.width=512;canvas.height=160;const ctx=canvas.getContext('2d');ctx.fillStyle='#1b1d1f';ctx.fillRect(0,0,512,160);ctx.fillStyle='#e7e8e9';ctx.font='13px monospace';for(let i=0;i<crops.length;i++){const image=new Image();image.src=crops[i];await image.decode();ctx.imageSmoothingEnabled=false;ctx.drawImage(image,i*128,10,120,120);ctx.fillText(ticks[i],i*128+30,150);}return canvas.toDataURL().split(',')[1];},{crops,ticks});
     await fs.writeFile(path.join(process.argv[2],'working-motion-contact.png'),Buffer.from(sheet,'base64'));
   }
   await page.evaluate(()=>showPicker('threads'));assert.equal(await count(),failedCount+1);assert.ok(await page.locator('#picker-list .unread-dot').count()>0);assert.ok(await page.locator('#picker-list .working').count()>0);await page.locator('#close-picker').click();
