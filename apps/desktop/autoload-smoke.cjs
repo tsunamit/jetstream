@@ -42,8 +42,10 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
   assert.equal(reopen.some(c => c.n < 11), false);
   await page.evaluate(() => { clearTimeout(messageTimer); pane = 'conversation'; chatPosition = chatText().text.indexOf('body line 5'); chatAnchor = chatPosition + 7; paintChat(false); transcript.scrollTop = 20; globalThis.fixtureSelection = chatText().text.slice(selectedChat(chatText()).from, selectedChat(chatText()).to); });
   const scroll = await page.evaluate(() => transcript.scrollTop);
-  await app.evaluate(() => { historyExtra = true; }); await page.evaluate(() => scheduleMessages(0));
+  await app.evaluate(() => { historyExtra = true; });
+  await page.evaluate(() => { globalThis.pollWaiting = []; new MutationObserver(() => pollWaiting.push($('message-health').classList.contains('waiting'))).observe($('message-health'), {attributes:true}); scheduleMessages(0); });
   await page.waitForFunction(() => !messageBusy && messageState.items.some(i => i.id === 'body-12'));
+  assert.equal(await page.evaluate(() => pollWaiting.includes(true)), false);
   assert.equal(await page.evaluate(() => transcript.scrollTop), scroll);
   assert.equal(await page.evaluate(() => { const p = chatText(), s = selectedChat(p); return p.text.slice(s.from, s.to); }), await page.evaluate(() => fixtureSelection));
   if (process.argv[2]) {
@@ -58,9 +60,14 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: false }); document.dispatchEvent(new Event('visibilitychange')); });
   await open('other'); const cancelCount = (await app.evaluate(() => historyCalls.filter(c => c.id === 'delayed'))).length;
   await page.waitForTimeout(400); assert.equal((await app.evaluate(() => historyCalls.filter(c => c.id === 'delayed'))).length, cancelCount);
-  await open('cycle'); await page.waitForFunction(() => !messageBusy && $('message-health').textContent.includes('unchanged'));
+  await open('cycle'); await page.waitForFunction(() => !messageBusy && messageState.stalls === 1);
+  assert.equal(await page.locator('#message-health.waiting').count(), 1);
+  assert.equal(await page.locator('#newer').isVisible(), false);
+  await page.waitForFunction(() => !messageBusy && !$('newer').hidden);
+  assert.equal(await page.locator('#message-health.waiting').count(), 0);
+  assert.equal(await page.evaluate(() => messageTimer), null);
   const cycleCount = (await app.evaluate(() => historyCalls.filter(c => c.id === 'cycle'))).length;
-  await page.waitForTimeout(400); assert.equal((await app.evaluate(() => historyCalls.filter(c => c.id === 'cycle'))).length, cycleCount); assert.ok(cycleCount <= 10);
+  await page.waitForTimeout(400); assert.equal((await app.evaluate(() => historyCalls.filter(c => c.id === 'cycle'))).length, cycleCount); assert.equal(cycleCount, 17);
   await open('large'); await page.waitForFunction(() => !messageBusy && $('message-health').textContent.includes('Paused after 200'), null, { timeout: 15000 });
   assert.equal((await app.evaluate(() => historyCalls.filter(c => c.id === 'large'))).length, 200);
   assert.equal(await page.evaluate(() => messageState.next !== null), true);
