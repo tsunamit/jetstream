@@ -255,7 +255,7 @@ function pickerItems(data, contexts) {
   });
   if (['threads', 'captains'].includes(collection)) return RecentViews.recent(contexts.filter(item => collection === 'threads' || item.isCaptain), sent, activeAt).map(item => {
     const at = item.sentAt ?? item.activeAt, label = at && RecentViews.age(at);
-    return {...item, threadId:item.id, title:titleOf(item), age:label && (item.sentAt ? 'you ' : 'active ') + label,
+    return {...item, threadId:item.id, title:titleOf(item), age:item.sentAt || !label ? label : 'active ' + label,
       where:label ? (item.sentAt ? 'your last message ' : 'last activity ') + (label === 'now' ? 'just now' : label + ' ago') : '',
       detail:loadedMessage(item.id) || activity.get(item.id)?.detail || ''};
   });

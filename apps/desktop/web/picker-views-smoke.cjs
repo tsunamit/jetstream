@@ -37,6 +37,11 @@ if (process.argv[2] === '--host') {
     const visit = async id => { await page.evaluate(id => openThread(knownContext(id), {projectId:'p', focus:'conversation'}), id); await page.waitForFunction(id => thread?.id === id && !messageBusy && messageState.started, id); };
     const open = async keys => { await page.locator('#conversation').focus(); await press('Space ' + keys); await page.locator('#picker[open]').waitFor(); await page.waitForFunction(() => !pickerLoading); };
     const ids = () => page.evaluate(() => matches.map(item => item.threadId).join(' '));
+    const checkAges = async () => {
+      const ages = page.locator('#picker-list .picker-age');
+      assert.match(await ages.first().innerText(), /^(now|\d+[mhd])$/);
+      assert.match(await ages.last().innerText(), /^active (now|\d+[mhd])$/);
+    };
     const slots = () => page.locator('#picker-list .picker-slot').allTextContents();
     const kinds = () => page.locator('#picker-list .kind-icon').evaluateAll(nodes => nodes.map(node => node.dataset.kind).join(' '));
     const shot = async name => { if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, name + '.png')}); } };
@@ -47,7 +52,7 @@ if (process.argv[2] === '--host') {
     await visit('c'); await visit('cap'); await visit('a');
     await open('r t'); assert.equal(await ids(), 'cap c a b crew cap2', 'your messages lead and agent messages do not count');
     assert.equal(await kinds(), 'captain thread thread thread thread captain');
-    assert.match(await page.locator('#picker-list .picker-age').first().innerText(), /^you /); assert.match(await page.locator('#preview-text').innerText(), /Ship on Friday/);
+    await checkAges(); assert.match(await page.locator('#preview-text').innerText(), /Ship on Friday/);
     await press('Escape');
     await visit('b'); await page.evaluate(() => { draft.value = 'Try the cache'; updateSend(); $('composer').requestSubmit($('send')); });
     await page.waitForFunction(() => sent.get('b'));
@@ -74,7 +79,7 @@ if (process.argv[2] === '--host') {
     assert.equal(await page.locator('#picker-search').inputValue(), 'rls');
     await press('i'); await page.keyboard.type('?'); assert.equal(await page.locator('#picker-search').inputValue(), '?');
     await press('Escape Escape');
-    await open('r c'); assert.equal(await ids(), 'cap cap2'); await shot('captains'); await press('Escape');
+    await open('r c'); assert.equal(await ids(), 'cap cap2'); await checkAges(); await shot('captains'); await press('Escape');
 
     await page.evaluate(() => traverseHistory(-2)); await at('cap');
     await open('r v'); assert.equal(await ids(), 'b a cap c ', 'the stack ends at the empty start view'); assert.deepEqual((await slots()).slice(0, 4), ['+2', '+1', '●', '−1']);
