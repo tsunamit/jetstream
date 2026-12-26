@@ -9,7 +9,7 @@
 #navigator #threads button.tree-drop-before { box-shadow: inset 0 2px var(--hl-warn); }
 #navigator #threads button.tree-drop-after { box-shadow: inset 0 -2px var(--hl-warn); }
 #threads .tree-moved { color: var(--hl-warn); flex-shrink: 0; }
-[data-theme="orbit"] #navigator #threads button.tree-selected:focus { background: var(--primary); }
+[data-theme$="orbit"] #navigator #threads button.tree-selected:focus { background: var(--primary); }
 #tree-hints {
   position: sticky; bottom: 0; z-index: 3; margin-top: auto; padding: 5px 9px;
   display: flex; flex-wrap: wrap; gap: 0 12px;
@@ -34,7 +34,7 @@
 #tree-menu-list kbd { flex-shrink: 0; }
 #tree-menu-list [aria-disabled="true"] { opacity: .6; cursor: default; }
 #tree-menu-list [aria-selected="true"], #tree-menu-list [aria-selected="true"] kbd { background: var(--hl-select); color: var(--hl-select-fg); }
-[data-theme="orbit"] #tree-menu-list :is([aria-selected="true"], [aria-selected="true"] kbd) { background: var(--primary); color: white; }
+[data-theme$="orbit"] #tree-menu-list :is([aria-selected="true"], [aria-selected="true"] kbd) { background: var(--primary); color: white; }
 #tree-menu footer { display: block; flex-shrink: 0; padding: 5px 12px; border-top: 1px solid var(--hl-border); background: var(--hl-winbar-nc); color: var(--hl-comment); }
 #tree-menu footer p { margin: 0; }
 #tree-menu-learn { color: var(--hl-warn); }

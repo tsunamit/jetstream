@@ -1,7 +1,9 @@
 (() => {
   const key = 'jetstream.theme';
   const themes = [
-    ['orbit', 'Orbit', 'Electric blue · OLED'],
+    ['deep-orbit', 'Deep Orbit', 'Electric blue · Black'],
+    ['orbit', 'Orbit', 'Electric blue · Obsidian'],
+    ['light-orbit', 'Light Orbit', 'Electric blue · Slate'],
     ['oled', 'OLED', 'Mint · True black'],
     ['tokyo-night', 'Tokyo Night', 'Blue · Midnight'],
     ['classic', 'Classic', 'Sage · Charcoal']
