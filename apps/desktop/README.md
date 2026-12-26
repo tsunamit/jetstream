@@ -189,6 +189,8 @@ Run `node central-search-smoke.cjs /path/to/screenshots` for the isolated fake-A
 
 Every collection shares fuzzy search, keyboard selection and a preview. Enter opens a result; Esc cancels without changing your thread or draft. An icon tells Captains (wheel) from threads (speech bubble).
 
+Recent, Captains and Marks open in Normal (Browse) mode: `j` / `k` moves and `/` filters. Other views open in the filter.
+
 Type in the bottom prompt to filter. Use arrows or `Ctrl+n` / `Ctrl+p` to move, or `Ctrl+g` for Normal (Browse) mode and `j` / `k`. Use `i` or `/` to edit the filter again; Esc restores the previous filter. `Ctrl+/` (also `?` in Normal) shows the picker list and active keys. Use `j` / `k` and Enter there to switch, or Esc to return. Leader shortcuts shown there work outside the picker.
 
 | Keys | View |
@@ -206,7 +208,7 @@ Type in the bottom prompt to filter. Use arrows or `Ctrl+n` / `Ctrl+p` to move, 
 
 **View stack.** Newest is on top, with the current view selected. `+1` is one Ctrl+I away and `−1` one Ctrl+O away. Enter moves there and keeps the whole stack.
 
-**Marks.** Inspired by [Harpoon](https://github.com/ThePrimeagen/harpoon) by ThePrimeagen. The list opens in Browse: `dd` cuts, `p` / `P` pastes below / above, `J` / `K` moves, `u` undoes. `/` or `i` filters; reordering waits until the filter is clear. The preview has buttons for the same moves. All keys are remappable. Marks are separate from Capy pins in the tree.
+**Marks.** Inspired by [Harpoon](https://github.com/ThePrimeagen/harpoon) by ThePrimeagen. In Normal, `dd` cuts, `p` / `P` pastes below / above, `J` / `K` moves, `u` undoes. `/` or `i` filters; reordering waits until the filter is clear. The preview has buttons for the same moves. All keys are remappable. Marks are separate from Capy pins in the tree.
 
 Marks and sent times live in this browser or desktop profile, per connected account. They do not sync between devices.
 

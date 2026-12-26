@@ -380,7 +380,7 @@ async function showPicker(next) {
     pickerLoading = !['commands','views'].includes(next) && (!catalog || !demoMode); pickerError = '';
     renderPicker(false);
     if(saved?.id){const index=matches.findIndex(item=>item.id===saved.id);if(index>=0){selected=index;renderPicker();}}
-    if(browsing||next==='pins')browsePicker();else search.focus();
+    if(browsing||['threads','captains','pins'].includes(next))browsePicker();else search.focus();
     if (saved) $('picker-list').scrollTop=saved.scroll;
     if (pickerLoading) {
       const readRevision = typeof readState!=='undefined'?readState.model.version:0;
