@@ -50,7 +50,7 @@ async function read(directory = path.resolve(__dirname, '../../changelog')) {
   }
   const time = entry => entry.date ? Date.parse(entry.date) : entry.hash ? 0 : Infinity;
   entries.sort((a, b) => time(a) === time(b) ? 0 : time(b) - time(a));
-  return {entries, error};
+  return {entries, error, head:history[0]?.hash ?? null};
 }
 async function write() {
   await fs.writeFile(snapshot, JSON.stringify(await read()));

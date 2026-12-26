@@ -25,7 +25,7 @@ function updateView() {
   const show = () => {
     if (document.querySelector('dialog[open]')) return;
     view.showModal();
-    if (phase === 'idle') ipcRenderer.send('alpha:update', 'build');
+    if (phase === 'idle' || phase === 'current') ipcRenderer.send('alpha:update', 'build');
   };
   button.onclick = event => { if (event.isTrusted) show(); };
   hide.onclick = () => view.close();
@@ -48,10 +48,13 @@ function updateView() {
   return state => {
     phase = state.phase;
     const ready = phase === 'ready', failed = phase === 'failed';
-    const label = ready ? 'Ready to restart · ⌘⇧U' : failed ? 'Update failed' : state.steps.at(-1);
+    const latest = phase === 'current';
+    const checking = phase === 'busy' && !state.steps.length;
+    const status = latest ? 'On latest main' : checking ? 'Checking main…' : '';
+    const label = status || (ready ? 'Ready to restart · ⌘⇧U' : failed ? 'Update failed' : state.steps.at(-1));
     title.textContent = label ? 'Jetstream · ' + label : 'Jetstream';
     button.textContent = ready ? 'Restart available' : failed ? 'Update failed' : phase === 'busy' ? 'Update progress' : 'Update from main';
-    const stages = ['Fetch main', 'Install dependencies', 'Build Jetstream', 'Verify build'];
+    const stages = state.steps.length ? ['Fetch main', 'Install dependencies', 'Build Jetstream', 'Verify build'] : [];
     view.querySelector('ol').replaceChildren(...stages.map((name, i) => {
       const row = document.createElement('li');
       const done = ready || i < state.steps.length - 1;
@@ -62,13 +65,13 @@ function updateView() {
         (done ? step.replace(/…$/, '') : step);
       return row;
     }));
-    message.textContent = state.error || (ready ? 'Update ready. Restart Jetstream to apply it.' :
+    message.textContent = state.error || status || (ready ? 'Update ready. Restart Jetstream to apply it.' :
       state.steps[4] || 'Hide and keep working. Reopen with ⌘⇧U.');
     message.classList.toggle('error', Boolean(state.error));
     action.hidden = !ready && !failed;
     action.disabled = false;
     action.textContent = ready ? 'r  Restart' : 'r  Retry';
-    hide.textContent = ready ? 'q  Later' : failed ? 'q  Close' : 'q  Hide';
+    hide.textContent = ready ? 'q  Later' : failed || latest ? 'q  Close' : 'q  Hide';
   };
 }
 if (typeof process !== 'undefined' && process.platform === 'darwin') {
