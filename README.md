@@ -6,9 +6,9 @@
 
 Read, reply, and jump between threads without leaving the keyboard.
 
-<a href="docs/images/hero.mp4"><img src="docs/images/hero.gif" alt="Jumping between marked threads, finding and marking another, replying with Vim keys, opening a Captain's crew, and jumping back to the mark" width="100%"></a>
+<a href="docs/images/hero.mp4"><img src="docs/images/hero.gif" alt="Marking a thread, opening the marks list, jumping between marks with Space 1, 2 and 3, then finding another thread, replying with Vim keys, and jumping back to mark 1" width="100%"></a>
 
-<sub>Real app, sample data. Click for the full-quality video.</sub>
+<sub>Real app, sample data. The large key labels are added to the video. Click for full quality.</sub>
 
 </div>
 
@@ -18,7 +18,7 @@ Read, reply, and jump between threads without leaving the keyboard.
 
 The fastest way back to the threads you use most. `Space` `a` marks one, then `Space` `1`–`4` jumps to it from any project. `Space` `h` opens the list to reorder it.
 
-<img src="docs/images/marks.gif" alt="Marking a thread, jumping between three marks with Space 1, 2 and 3, then moving one to the top of the list" width="100%">
+<img src="docs/images/marks.gif" alt="Marking a thread, jumping between three marks with Space 1, 2 and 3, then opening the list and moving one to the top" width="100%">
 
 <sub>Inspired by <a href="https://github.com/ThePrimeagen/harpoon">Harpoon</a> by ThePrimeagen.</sub>
 
