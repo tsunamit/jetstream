@@ -56,7 +56,7 @@ function scheduleMessages(delay = 100) {
 }
 document.addEventListener('visibilitychange', () => {
   clearTimeout(messageTimer);messageTimer=null;
-  if (document.hidden) { ++messageRequest; messageBusy = false; client.cancelContent().catch(()=>{}); }
+  if (document.hidden) { ++messageRequest; messageBusy = false; $('message-health').classList.remove('waiting'); client.cancelContent().catch(()=>{}); }
   else scheduleMessages();
 });
 const drafts = new Map();
@@ -441,8 +441,12 @@ function displayThread(item, savedMessages) {
   for(const node of $('entries').children)node.classList.remove('jump-target');
   transcript.scrollTop = cachedView?.scroll ?? 0;
   $('earlier').hidden = !messageState.before;
-  $('newer').hidden = !messageState.next;
-  $('message-health').textContent = item ? savedMessages ? 'Cached history · checking for updates…' : 'Loading history toward latest…' : 'Choose a thread. The navigator remains available while loading.';
+  $('newer').hidden = true;
+  if (item) messageStatus(savedMessages ? 'Cached history · checking for updates…' : 'Loading history toward latest…', !savedMessages || Boolean(messageState.next));
+  else {
+    $('message-health').classList.remove('waiting');
+    $('message-health').textContent = 'Choose a thread. The navigator remains available while loading.';
+  }
   $('refresh').disabled = !item;
   draft.disabled = !item;
   composer.switchTo(item?.id, item ? drafts.get(item.id) ?? '' : '');
@@ -460,6 +464,16 @@ function displayThread(item, savedMessages) {
   }
 }
 
+function messageStatus(text, waiting = false) {
+  const health = $('message-health');
+  health.classList.toggle('waiting', waiting);
+  if (health.textContent === text) return;
+  const label = document.createElement('span');
+  label.className = 'sr-only';
+  label.textContent = text;
+  health.replaceChildren(label);
+}
+
 async function loadMessages(older = false, cached = false, pageLimit = 5) {
   if (!thread || messageBusy || older && !messageState.before) return;
   clearTimeout(messageTimer);messageTimer=null;
@@ -469,9 +483,10 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
   const state = Object.assign(new Transcript.Pager(), messageState, {items:[...messageState.items], forwardSeen:[...(messageState.forwardSeen || [])]});
   const initial = !state.started && !cached;
   $('earlier').disabled = true;
-  $('newer').disabled = true;
+  $('newer').hidden = true;
   $('refresh').disabled = false;
-  $('message-health').textContent = cached ? 'Cached history · checking for updates…' : 'Loading history toward latest…';
+  if (older) messageStatus('Loading earlier messages…');
+  else if (!cached && (initial || state.next)) messageStatus('Loading history toward latest…', true);
   let nextDelay = null;
   try {
     let pages = 0, added = 0, stalled = false;
@@ -482,7 +497,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
       if (!older && state.next && state.forwardSeen.includes(signature)) { stalled = true; break; }
       if (seen.has(signature)) { stalled = true; break; }
       seen.add(signature);
-      if (!older && state.next) state.forwardSeen.push(signature);
+      if (!older) state.forwardSeen.push(signature);
       const result = await client.content(id, query);
       if (request !== messageRequest) return;
       const prior = state.items.length;
@@ -510,18 +525,30 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     if (messageCache.size > 30) { const oldest = messageCache.keys().next().value; messageCache.delete(oldest); messageViews.delete(oldest); }
     before = state.before;
     messagePages = state.pages;
-    autoPages = state.next ? autoPages + pages : 0; messageRetries = 0;
-    if (cached) nextDelay = 100;
-    else if (state.next && !stalled && !older && autoPages < 200) nextDelay = 100;
-    else if (!state.next && !older && !cached && !stalled && !demoMode) nextDelay = 15000;
-    const health = $('message-health');
-    if (!cached && !stalled && !state.next) {
-      const complete = document.createElement('span');
-      complete.className = 'sr-only';
-      complete.textContent = 'Loaded through the latest available page.';
-      health.replaceChildren(complete);
+    if (!older && !cached) {
+      autoPages = state.next ? autoPages + pages : 0;
+      messageRetries = 0;
+      stalled ||= state.next && state.forwardSeen.includes(JSON.stringify(state.query('newer')));
+      if (!state.next || stalled) state.forwardSeen = [];
+      if (!state.next) state.stalls = 0;
+      else if (stalled) state.stalls = (state.stalls || 0) + 1;
+      state.caughtUp = !state.next;
+    }
+    if (cached) {
+      state.caughtUp = false;
+      nextDelay = 100;
+    } else if (state.next && autoPages >= 200) {
+      $('message-health').classList.remove('waiting');
+      $('message-health').textContent = 'Paused after 200 pages. More history remains; Reload continues.';
+    } else if (state.next && stalled && !older && state.stalls > 1) {
+      messageStatus('Loading paused. Retry to continue.');
+      $('newer').hidden = false;
+    } else if (state.next) {
+      messageStatus('Loading messages…', true);
+      nextDelay = stalled && !older ? 1000 : 100;
     } else {
-      health.textContent = cached ? 'Cached history · checking for updates…' : stalled ? 'Messages still settling or cursor unchanged. Retry to continue.' : autoPages >= 200 ? 'Paused after 200 pages. More history remains; Refresh continues.' : 'Loading history toward latest… ' + state.pages + ' pages loaded.';
+      messageStatus('Loaded through the latest available page.');
+      if (!demoMode) nextDelay = 15000;
     }
     transcript.scrollTop = older ? oldScroll + transcript.scrollHeight - oldHeight : oldScroll;
     if (!older) window.ConversationBuffer?.tail();
@@ -533,11 +560,10 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
       pendingViewRestore = null;
     }
     if (!navigationTouched && ['conversation','transcript'].includes(document.activeElement.id)) { reconcileChatCursor(); paintChat(false); }
-    if (state.next && seen.has(JSON.stringify(state.query('newer')))) { nextDelay = null; $('message-health').textContent = 'Messages still settling or cursor unchanged. Retry to continue.'; }
-    if(!older)state.caughtUp=!cached&&!state.next&&!stalled;
   } catch (error) {
     if (request === messageRequest) {
-      $('message-health').textContent = 'Loading failed. Loaded messages kept; retry the same direction.';
+      $('message-health').classList.remove('waiting');
+      $('message-health').textContent = older ? 'Loading failed. Try Earlier messages again.' : 'Loading failed. Use Reload to try again.';
       if (!older && ++messageRetries <= 3) {
         const rate = error.message.match(/Retry after ([0-9.]+) seconds/);
         nextDelay = rate ? Number(rate[1]) * 1000 : 1000 * 2 ** (messageRetries - 1);
@@ -549,9 +575,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     if (request === messageRequest) {
       messageBusy = false;
       $('earlier').hidden = !messageState.before;
-      $('newer').hidden = !messageState.next;
       $('earlier').disabled = false;
-      $('newer').disabled = false;
       $('refresh').disabled = false;
       if (typeof liveStream !== 'undefined') liveStream.hydrated();
       if (nextDelay !== null) scheduleMessages(nextDelay);
@@ -651,18 +675,21 @@ $('key-form').onsubmit = async event => {
 projectPicker.onchange = () => selectProject().catch(fail);
 $('more').onclick = () => loadThreads(true).catch(fail);
 $('earlier').onclick = () => loadMessages(true).catch(fail);
-$('newer').onclick = () => loadMessages().catch(fail);
+$('newer').onclick = () => {
+  messageState.stalls = 0;
+  loadMessages().catch(fail);
+};
 async function reloadThread() {
   if (!thread) { say('Open a thread to reload it.'); return; }
   ++messageRequest; messageBusy = false; client.cancelContent().catch(()=>{});
-  autoPages = 0; messageRetries = 0; messageState.forwardSeen = []; clearTimeout(messageTimer);messageTimer=null;
+  autoPages = 0; messageRetries = 0; messageState.forwardSeen = []; messageState.stalls = 0; clearTimeout(messageTimer);messageTimer=null;
   const id = thread.id;
   say('Reloading thread…');
   liveStream.select(thread);
   if (workTree.enabled) workTree.refresh(true).catch(()=>{});
   try {
     await loadMessages();
-    if (thread?.id === id && !messageBusy) say(messageState.caughtUp ? 'Thread reloaded.' : 'Thread reloaded. Still loading newer messages…', 4000);
+    if (thread?.id === id && !messageBusy) say(messageState.caughtUp ? 'Thread reloaded.' : '', 4000);
   } catch (error) { if (thread?.id === id) fail(error); }
 }
 $('refresh').onclick = reloadThread;

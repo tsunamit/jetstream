@@ -24,6 +24,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
      if(id==='t2')return json({items:[item('other','Other conversation')],cursor:null,beforeCursor:null});
      if(before)return json({items:[item('old','Earlier context'),item('u1','Opening question','user')],cursor:null,beforeCursor:null});
      const items=n===0?[item('u1','Opening question','user'),item('a1','First answer'),...Array.from({length:28},(_,i)=>item('tool'+i,'','tool'))]:n===5?[item('u2','Second question','user'),item('a2','Second answer')]:n===6?[item('u3','Third question','user'),item('a3','Third answer'),...(global.extra?[item('a4','Newly committed update')]:[])]:[];
+     if(n===6&&global.recovered)items.push(item('a5','Arrived during retry'));
      return json({items,cursor:global.invalid?42:global.repeated?after||'1':n<6?String(n+1):null,beforeCursor:n===0?'older':String(n)});
     }
     throw Error('Unexpected fixture route');
@@ -35,9 +36,10 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await page.locator('#threads [data-id="t1"]').click();await page.waitForFunction(()=>!navigating&&!messageBusy);
   assert.equal(await page.locator('#entries article').count(),2);
   assert.ok((await app.evaluate(()=>global.messageCalls)).length>=5);
-  assert.equal(await page.locator('#newer').isVisible(),true);
+  assert.equal(await page.locator('#newer').isVisible(),false);
   await shot('continuation.png');
   await page.waitForFunction(()=>messageRetries===1&&!messageBusy);
+  assert.equal(await page.locator('#message-health.waiting').count(),0);
   assert.equal(await page.locator('#entries article').count(),2);
   assert.match(await page.locator('#message-health').innerText(),/failed/);
   await app.evaluate(()=>{global.failPage=null;});
@@ -62,12 +64,26 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   assert.equal(await page.locator('#entries').innerText(),prior);assert.match(await page.locator('#notice').innerText(),/Invalid transcript page/);
   await app.evaluate(()=>{global.invalid=false;});
   await app.evaluate(()=>{global.failPage=null;global.repeated=true;});await page.locator('#refresh').click();await page.waitForFunction(()=>!messageBusy);
-  assert.match(await page.locator('#message-health').innerText(),/unchanged/);assert.equal(await page.locator('#newer').isVisible(),true);
+  assert.equal(await page.locator('#message-health.waiting').count(),1);
+  await page.waitForFunction(()=>!messageBusy&&!$('newer').hidden);
+  assert.equal(await page.locator('#newer').innerText(),'Retry');
+  assert.doesNotMatch(await page.locator('#message-health').innerText(),/cursor|settling/i);
+  await app.evaluate(()=>{global.repeated=false;});
+  await page.locator('#newer').click();await page.waitForFunction(()=>!messageBusy&&messageState.caughtUp);
+  assert.equal(await page.locator('#entries').innerText(),prior);
+  assert.equal(await page.locator('#newer').isVisible(),false);
+  assert.equal(await page.locator('#message-health.waiting').count(),0);
+  await app.evaluate(()=>{global.repeated=true;});
+  await page.locator('#refresh').click();await page.waitForFunction(()=>!messageBusy&&messageState.stalls===1);
+  await app.evaluate(()=>{global.repeated=false;global.recovered=true;});
+  await page.waitForFunction(()=>!messageBusy&&messageState.caughtUp);
+  assert.equal(await page.locator('#message-health.waiting').count(),0);
+  assert.equal(await page.locator('#entries [data-message-id="a5"]').count(),1);
   await app.evaluate(()=>{global.repeated=false;global.delayPage=6;});
   await page.locator('#refresh').click();await page.locator('#threads [data-id="t2"]').click();await page.waitForFunction(()=>!navigating&&!messageBusy);await page.waitForTimeout(300);
   assert.equal(await page.locator('#entries article').count(),1);assert.match(await page.locator('#entries').innerText(),/Other conversation/);
   await page.evaluate(()=>runKeyAction('back'));await page.waitForFunction(()=>!navigating&&!messageBusy);
-  assert.equal(await page.locator('#entries article').count(),8);
+  assert.equal(await page.locator('#entries article').count(),9);
   await page.setViewportSize({width:1400,height:950});await shot('transcript.png');
   console.log('PASS hidden multi-turn DOM: automatic sparse continuation and retry, bounded batches, overlap, refresh, selection, repeated cursor, stale response and history');
  }finally{await app?.close();await fs.rm(profile,{recursive:true,force:true});}
