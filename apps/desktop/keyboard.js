@@ -21,7 +21,7 @@ const keyHandlers = {
   newThread:()=>newThread.open('thread'),newCaptain:()=>newThread.open('captain'),
   newThreadHere:()=>newThread.open('thread'),newCaptainHere:()=>newThread.open('captain'),
   createProject:()=>newThread.pick('project'),createCaptain:()=>newThread.pick('captain'),createModel:()=>newThread.pick('model'),createSize:()=>newThread.pick('size'),
-  back: () => traverseHistory(-1), forward: () => traverseHistory(1),
+  back: () => jumpHistory(-1), forward: () => jumpHistory(1),
   switchPane: () => {const windows=[...($('navigator').hidden?[]:['navigator']),...(newThread.active?['create-buffer']:['conversation',...(draft.disabled?[]:['composer'])])];focusWindow(windows[(windows.indexOf(pane)+1)%windows.length]);},
   windowLeft:()=>moveWindow('h'),windowDown:()=>moveWindow('j'),windowUp:()=>moveWindow('k'),windowRight:()=>moveWindow('l'),
   navigator: () => focusWindow('navigator'), conversation: () => $('conversation').focus(),

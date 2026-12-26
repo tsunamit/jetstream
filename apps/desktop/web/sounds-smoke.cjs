@@ -49,6 +49,23 @@ async function check(name, page, restart) {
   assert.deepEqual(await page.evaluate(() => played.splice(0).map(entry => entry.sound)), Array(4).fill('flick.wav'), name + ': every rapid switch restarts the sound');
   assert.equal(await page.evaluate(() => thread.id), ids[1]);
 
+  const at = () => page.evaluate(() => [thread.id, historyIndex]);
+  const end = await page.evaluate(() => historyIndex);
+  await press('Control+o'); await heard(['flick'], 'going back plays Flick'); assert.deepEqual(await at(), [ids[0], end - 1]);
+  await press('Control+i'); await heard(['flick'], 'going forward plays Flick'); assert.deepEqual(await at(), [ids[1], end]);
+  await press('Control+i'); await heard([], 'going forward at the end is silent'); assert.deepEqual(await at(), [ids[1], end]);
+  await press('Control+o Control+i Control+o Control+i'); await page.waitForTimeout(250);
+  assert.deepEqual(await page.evaluate(() => played.splice(0).map(entry => entry.sound)), Array(4).fill('flick.wav'), name + ': every rapid jump restarts the sound');
+  await page.evaluate(() => showPicker('views')); await page.waitForFunction(() => picker.open && !pickerLoading); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  await heard(['flick'], 'opening from the View stack plays Flick'); assert.deepEqual(await at(), [ids[0], end - 1]);
+  await press('Control+i'); await heard(['flick'], 'returning plays Flick');
+  await page.evaluate(() => openThread(thread, {target:[...$('entries').children].find(node => node.dataset.messageId).dataset.messageId, focus:'conversation'}));
+  await press('Control+o'); await heard(['flick'], 'a jump within the same thread plays Flick'); assert.deepEqual(await at(), [ids[1], end]);
+  await page.evaluate(() => openReference({kind:'file', threadId:thread.id, label:'File'})); await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !referenceDialog); await heard([], 'closing a file is silent');
+  await page.evaluate(() => traverseHistory(-historyIndex)); await press('Control+o'); await heard([], 'going back at the start is silent');
+  await page.evaluate(end => traverseHistory(end - historyIndex), end);
+
   await settings();
   assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight'], ['sound-markSwitch', 'flick', 'None Tap Flick Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight']]);
   if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'sound-settings-' + name + '.png')}); }
@@ -67,6 +84,8 @@ async function check(name, page, restart) {
   await page.locator('.sound-row button').nth(1).click(); await heard(['flick'], 'Preview uses the volume', .5);
   await page.keyboard.press('Escape');
   await press('Space 1'); await heard(['flick'], 'switching uses the volume', .5);
+  await press('Control+o'); await heard(['flick'], 'going back uses the volume', .5);
+  await press('Control+i'); await heard(['flick'], 'going forward uses the volume', .5);
   await page.evaluate(() => setMarks([])); await press('Space a'); await heard(['tap'], 'marking uses the volume', .5);
   await visit(ids[1]); await press('Space a'); await heard(['tap'], 'marking again uses the volume', .5);
   await settings();
@@ -74,6 +93,7 @@ async function check(name, page, restart) {
   assert.equal(await page.locator('.sound-row button').nth(1).isDisabled(), true, 'None has nothing to preview');
   await page.keyboard.press('Escape');
   await press('Space 1'); await heard([], 'None is silent');
+  await press('Control+o'); await heard([], 'None is silent when going back');
 
   page = await restart(); watch(); await ready(page);
   await settings();
@@ -132,7 +152,7 @@ async function checkLockedVolume(context) {
     };
     await check('web', await launchWeb(), async () => { await browser.close(); return launchWeb(); });
     await checkLockedVolume(browser);
-    console.log('PASS sound effects on Mac and web: mark, switch, Marks list, preview, None, volume, repeats and restart');
+    console.log('PASS sound effects on Mac and web: mark, switch, Marks list, back and forward, preview, None, volume, repeats and restart');
   } finally {
     await browser?.close(); await app?.close(); host.kill();
     for (const directory of [macData, webData, webProfile]) fs.rmSync(directory, {recursive:true, force:true});
