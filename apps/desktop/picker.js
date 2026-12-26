@@ -414,7 +414,7 @@ async function commitPicker() {
     const current=item.step===0&&!newThread.active;
     if(!current)origin=null;
     picker.close();
-    if(!current)traverseHistory(item.step).catch(fail);
+    if(!current)jumpHistory(item.step).catch(fail);
     return;
   }
   try {

@@ -402,6 +402,12 @@ async function traverseHistory(delta) {
     return hydration;
   } finally { navigating = false; historyControls(); }
 }
+function jumpHistory(delta) {
+  const moves = Boolean(history[historyIndex + delta]);
+  const opening = traverseHistory(delta);
+  if (moves) Sounds.play('markSwitch');
+  return opening;
+}
 
 
 function displayThread(item, savedMessages) {

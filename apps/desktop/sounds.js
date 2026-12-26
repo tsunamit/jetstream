@@ -10,7 +10,7 @@
   };
   const actions = {
     mark:{label:'Mark a thread', description:'Add the open thread to Marks', sound:'tap'},
-    markSwitch:{label:'Switch to a mark', description:'Jump to a marked thread', sound:'flick'}
+    markSwitch:{label:'Jump between threads', description:'Open a mark, or go back and forward in the view stack', sound:'flick'}
   };
   const key = 'jetstream.sounds', volumeKey = 'jetstream.sound-volume';
   function parse(text) {
