@@ -3,7 +3,7 @@ const path = require('node:path');
 const {capyProvider} = require('./provider-capy.cjs');
 const {ProviderSession, ProviderError, opaque} = require('./provider.cjs');
 const {demo} = require('./demo.cjs');
-const {download, Previews} = require('./media.cjs');
+const {download, isHTML, Previews} = require('./media.cjs');
 const changelog = require('./changelog.cjs');
 const WorkTree = require('./sidebar-state.js');
 const Workspace = require('./workspace.cjs');
@@ -173,9 +173,13 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       return page;
     },
     media: async (id, fileId, action) => {
-      if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','save'].includes(action)) throw Error('Invalid media request.');
+      if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','document','save'].includes(action)) throw Error('Invalid media request.');
       const {file, load} = attachment(id, fileId);
       if (action === 'save') return saveFile({id, fileId, file, load});
+      if (action === 'document') {
+        if (!isHTML(file)) throw Error('This file is not an HTML page.');
+        return {html:new TextDecoder().decode(await load())};
+      }
       if (!/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)) throw Error('This file is not a supported raster image.');
       return previews.get(JSON.stringify([connection.generation, id, file]), action === 'auto-preview', load);
     },

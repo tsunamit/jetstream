@@ -110,7 +110,7 @@ async function render(item, threadId, scope = () => true) {
     box.className = 'attachment';
     const name = document.createElement('a');
     name.textContent = title || file.name || 'Attachment';
-    const target={kind:'attachment',threadId,messageId:item.id,fileId:file.fileId,label:title || file.name || 'Attachment',snapshot,image:/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)};
+    const target={kind:'attachment',threadId,messageId:item.id,fileId:file.fileId,label:title || file.name || 'Attachment',snapshot,html:/^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || ''),image:/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)};
     referenceNavigation.bind(name,target);
     box.append(name);
     if (/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)) {
@@ -146,7 +146,7 @@ async function render(item, threadId, scope = () => true) {
       automaticImages.set(box, () => loadImage(true));
       box.dataset.autoImage = '';
     }
-    box.append(renderButton('Save file…', async (node, valid) => {
+    if (!target.html) box.append(renderButton('Save file…', async (node, valid) => {
       const result = await window.desk.media(threadId, file.fileId, 'save');
       if (!valid()) return;
       node.textContent = result.canceled ? 'Save file…' : 'Saved · save again…';

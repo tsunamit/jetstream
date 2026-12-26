@@ -80,6 +80,31 @@ function bindReference(node, target) {
   node.onkeydown = event => {if(event.key==='Enter'){event.preventDefault();event.stopPropagation();openReference(target).catch(fail);}};
   return node;
 }
+function showPage(dialog,status,html,label) {
+  const frame=document.createElement('iframe');
+  frame.title=label || 'HTML page';
+  frame.setAttribute('sandbox','allow-same-origin');
+  frame.srcdoc=html;
+  frame.onload=()=>{
+    const page=frame.contentDocument;
+    page.addEventListener('click',event=>{
+      const link=event.target.closest?.('a[href],area[href]');
+      if(!link)return;
+      event.preventDefault();
+      const href=link.getAttribute('href');
+      if(href.startsWith('#')){page.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView();return;}
+      if(/^https?:$/.test(link.protocol))desk.openLink(link.href).catch(fail);
+    });
+    page.addEventListener('keydown',event=>{
+      const {key,code,ctrlKey,metaKey,altKey,shiftKey,repeat}=event;
+      if(!dialog.dispatchEvent(new KeyboardEvent('keydown',{key,code,ctrlKey,metaKey,altKey,shiftKey,repeat,bubbles:true,cancelable:true})))event.preventDefault();
+    });
+    status.textContent='';
+    frame.contentWindow.focus();
+  };
+  dialog.classList.add('page-viewer');
+  dialog.append(frame);
+}
 async function showReferenceView(target, preview = false) {
   const restore=preview ? globalThis.imagePreviewReturn?.() : null;
   closeReferenceView();
@@ -107,6 +132,14 @@ async function showReferenceView(target, preview = false) {
     const code=card?.querySelectorAll('.code-block')[target.index]?.querySelector('pre code');
     status.textContent=code ? 'Diagram source · read-only' : 'Source is no longer loaded.';
     if(code){const pre=document.createElement('pre');pre.textContent=code.textContent;richText.scrollable(pre,'Diagram source · scroll with arrow keys');dialog.append(pre);}
+    return;
+  }
+  if (target.html) {
+    status.textContent='Loading page…';
+    try {
+      const {html}=await desk.media(target.threadId,target.fileId,'document');
+      if(valid())showPage(dialog,status,html,target.label);
+    } catch(error) {if(valid())status.textContent='Could not open this page. '+error.message;}
     return;
   }
   const save=document.createElement('button');save.type='button';save.textContent='Save file…';
