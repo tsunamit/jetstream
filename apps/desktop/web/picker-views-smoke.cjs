@@ -51,7 +51,29 @@ if (process.argv[2] === '--host') {
     await press('Escape');
     await visit('b'); await page.evaluate(() => { draft.value = 'Try the cache'; updateSend(); $('composer').requestSubmit($('send')); });
     await page.waitForFunction(() => sent.get('b'));
-    await open('r t'); assert.equal(await ids(), 'b cap c a crew cap2', 'sending moves a thread to the top'); await shot('recent'); await press('Escape');
+    await open('r t'); assert.equal(await ids(), 'b cap c a crew cap2', 'sending moves a thread to the top'); await shot('recent');
+    assert.match(await page.locator('#preview-text').innerText(), /Try the cache/);
+    const layout = () => page.evaluate(() => {
+      const bounds = id => $(id).getBoundingClientRect();
+      const list = bounds('picker-results'), prompt = bounds('picker-prompt'), detail = bounds('picker-detail');
+      return {promptBelow:list.bottom < prompt.top, side:list.right < detail.left && detail.top === list.top && detail.bottom === prompt.bottom,
+        stacked:list.bottom < detail.top && detail.bottom < prompt.top, fits:$('picker').scrollHeight <= $('picker').clientHeight};
+    });
+    assert.deepEqual(await layout(), {promptBelow:true, side:true, stacked:false, fits:true});
+    assert.equal(await page.locator('#picker-tabs').isVisible(), false);
+    await page.keyboard.type('rls');
+    assert.equal(await ids(), 'cap', 'placeholder text does not produce false matches');
+    assert.equal(await page.locator('#picker-list mark').allTextContents().then(chars => chars.join('')), 'Rls');
+    assert.match(await page.locator('#preview-text').innerText(), /Ship on Friday/);
+    await shot('filtered');
+    await press('Control+/'); await page.locator('#picker-help').waitFor(); await shot('help');
+    await press('Escape'); assert.equal(await page.evaluate(() => document.activeElement === search), true);
+    await press('Control+g ? j Enter'); await page.waitForFunction(() => collection === 'captains' && !pickerLoading);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'picker-list');
+    await press('Control+PageUp'); await page.waitForFunction(() => !pickerLoading);
+    assert.equal(await page.locator('#picker-search').inputValue(), 'rls');
+    await press('i'); await page.keyboard.type('?'); assert.equal(await page.locator('#picker-search').inputValue(), '?');
+    await press('Escape Escape');
     await open('r c'); assert.equal(await ids(), 'cap cap2'); await shot('captains'); await press('Escape');
 
     await page.evaluate(() => traverseHistory(-2)); await at('cap');
@@ -81,6 +103,7 @@ if (process.argv[2] === '--host') {
     await page.evaluate(() => { pins = [...pins, 'missing']; }); await open('h'); await press('G Enter');
     assert.match(await page.locator('#preview-text').innerText(), /no longer available/); assert.equal(await page.evaluate(() => picker.open), true); await press('Escape');
     await page.setViewportSize({width:390, height:760}); await open('h'); await shot('marks-narrow');
+    assert.deepEqual(await layout(), {promptBelow:true, side:false, stacked:true, fits:true});
     assert.equal(await page.evaluate(() => $('picker').scrollWidth <= $('picker').clientWidth), true); await press('Escape');
     assert.deepEqual(errors, []);
     console.log('PASS picker views: recent by your message, Captain filter and icons, view stack position and jumps, marks edit, undo, reload, missing threads and narrow layout');

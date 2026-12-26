@@ -58,6 +58,7 @@ Object.assign(keyHandlers, {
 });
 for(const [id,[surface,action]] of Object.entries(navigationActions))keyHandlers[id]=count=>navigationFrames[surface].perform(action,count);
 keyHandlers.pickerBrowseMode=browsePicker;
+keyHandlers.pickerHelp=keyHandlers.pickerBrowseHelp=openPickerHelp;
 const activeEditor = () => newThread.active ? newThread.editor : composer;
 function focusWindow(target) {
   if(newThread.active && target!=='navigator') {newThread.focus();return;}
@@ -276,7 +277,7 @@ document.addEventListener('keydown', event => {
   }
   if(event.key==='Escape'&&layoutView.drag){event.preventDefault();layoutView.finish(true);clearKeySequence();return;}
   if(scope==='separator'){layoutView.key(event);if(event.defaultPrevented){clearKeySequence();return;}}
-  if (dialog && event.key === 'Escape' && !event.repeat) { event.preventDefault(); clearKeySequence(); if(dialog===picker&&cancelPickerQuery())return;dialog.requestClose(); return; }
+  if (dialog && event.key === 'Escape' && !event.repeat) { event.preventDefault(); clearKeySequence(); if(dialog===picker&&(closePickerHelp()||cancelPickerQuery()))return;dialog.requestClose(); return; }
   const passive = dialog && (dialog !== picker || ![search,$('picker-list')].includes(target));
   const selecting = (passive || !dialog && !inComposer && !['navigator','chat'].includes(scope)) && yankable(target);
   if (passive && !selecting) { clearKeySequence(); return; }

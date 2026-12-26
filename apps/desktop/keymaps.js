@@ -60,6 +60,8 @@
     send: ['Queue reply', 'composer', ['<C-Enter>']],
     pickerNext: ['Next picker result', 'picker', ['<Down>', '<C-n>']],
     pickerPrevious: ['Previous picker result', 'picker', ['<Up>', '<C-p>']],
+    pickerHelp: ['Picker: switch or show keys', 'picker', ['<C-/>']],
+    pickerBrowseHelp: ['Picker browse: switch or show keys', 'pickerBrowse', ['?']],
     pickerCollectionNext: ['Picker: next collection', 'picker', ['<C-PageDown>']],
     pickerCollectionPrevious: ['Picker: previous collection', 'picker', ['<C-PageUp>']],
     pickerHalfDown:['Picker: half-page down','picker',['<C-d>']], pickerHalfUp:['Picker: half-page up','picker',['<C-u>']],
@@ -205,7 +207,7 @@
     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
     const bindings = [];
-    const soft = id => (id.startsWith('chatFold') || ['chatMenu','outbox','yankSystem','chatPaste'].includes(id)) && !Object.hasOwn(config.mappings, id);
+    const soft = id => (id.startsWith('chatFold') || ['chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp'].includes(id)) && !Object.hasOwn(config.mappings, id);
     for (const [id, [label, scope]] of Object.entries(actions)) {
       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');

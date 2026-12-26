@@ -159,13 +159,15 @@ Space p f (`<leader>pf`, configurable as Search captains and threads) or the mai
 
 Typing fuzzy-matches titles, Captain names, available codes and project metadata locally. Results with the typed words in the title come first, then words found in other metadata, then scattered-letter matches; the empty-query order breaks ties. Matching crew threads appear with their actual Captain-ID breadcrumb; they stay out of the empty-query top level. Captain rows are deduplicated by ID. Enter opens the actual context/project; browsing previews does not navigate, mark read or change history/drafts. Esc restores the prior focus; Query-from-Browse Esc first restores the prior query/selection. Refresh keeps the selected identity when it still matches.
 
-The preview uses an actual active ask, a known loaded user/assistant message (labeled Loaded message), or known activity. Otherwise it says Latest message not loaded. It does not fetch transcripts on keystrokes or claim global message search. Live Search refreshes the API workspace on opening, displays cached/loading/stale state and reuses authoritative unread state. No credentials, query, snippets or visit history are persisted by Search. Existing collection aliases, global opener, Query/Browse controls, per-collection state and custom unmaps remain available.
+The preview shows the active ask, a loaded message or a local accepted send when available. Otherwise it shows the thread details. It does not fetch transcripts on keystrokes or claim global message search. Live Search refreshes the API workspace on opening, displays loading/stale state and reuses authoritative unread state. No credentials, query, snippets or visit history are persisted by Search. Existing collection aliases, global opener, Query/Browse controls, per-collection state and custom unmaps remain available.
 
 Run `node central-search-smoke.cjs /path/to/screenshots` for the isolated fake-API hidden interaction suite; `npm test` includes hierarchy/ranking and custom-map coverage.
 
 ## Picker views and marks
 
 Every collection shares fuzzy search, keyboard selection and a preview. Enter opens a result; Esc cancels without changing your thread or draft. An icon tells Captains (wheel) from threads (speech bubble).
+
+Type in the bottom prompt to filter. Use arrows or `Ctrl+n` / `Ctrl+p` to move, or `Ctrl+g` for Normal (Browse) mode and `j` / `k`. Use `i` or `/` to edit the filter again; Esc restores the previous filter. `Ctrl+/` (also `?` in Normal) shows the picker list and active keys. Use `j` / `k` and Enter there to switch, or Esc to return. Leader shortcuts shown there work outside the picker.
 
 | Keys | View |
 | --- | --- |
