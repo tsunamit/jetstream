@@ -52,9 +52,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await page.keyboard.press('Control+o');await page.waitForFunction(()=>thread.id==='t1');await settle();
     await link('Captain').click();await page.waitForFunction(()=>thread.id==='c1');await settle();
     assert.equal(await page.evaluate(()=>thread.isCaptain),true);
-    await page.locator('#back').click();await settle();assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Captain');
+    await page.evaluate(()=>runKeyAction('back'));await settle();assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Captain');
     await link('this view').click();await settle();assert.equal(await page.evaluate(()=>updateTarget),'refs-two');
-    await page.locator('#back').click();await settle();
+    await page.evaluate(()=>runKeyAction('back'));await settle();
     await cursor('Proof');await page.keyboard.type('gd');await page.locator('.reference-viewer img').waitFor();
     const objectIndex=await page.evaluate(()=>historyIndex);
     assert.equal(await page.evaluate(()=>history[historyIndex].reference.kind),'attachment');

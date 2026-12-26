@@ -26,7 +26,7 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
     throw Error('Unexpected history fixture route');
    };
   });
-  await page.locator('#connect').click(); await page.locator('#key').fill('capy_' + 'x'.repeat(43)); await page.locator('#save-key').click();
+  await page.locator('#status-connection').click(); await page.locator('#key').fill('capy_' + 'x'.repeat(43)); await page.locator('#save-key').click();
   await page.waitForFunction(() => typeof workTree !== 'undefined' && workTree.state.updated > 0 && !navigating);
   async function open(id) { await page.locator('#threads [data-id="' + id + '"]').click(); await page.waitForFunction(() => !navigating); }
   await open('long');

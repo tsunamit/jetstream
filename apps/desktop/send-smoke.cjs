@@ -19,7 +19,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     throw Error('Unexpected route');
    };
   });
-  await page.evaluate(()=>{$('workspace-actions').open=true;});await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#save-key').click();await page.waitForFunction(()=>typeof liveStream!=='undefined'&&!demoMode&&workTree.loaded&&keyReady);
+  await page.locator('#status-connection').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#save-key').click();await page.waitForFunction(()=>typeof liveStream!=='undefined'&&!demoMode&&workTree.loaded&&keyReady);
   await page.evaluate(()=>openThread(workTree.state.data.threads.find(t=>t.id==='a'),{focus:'composer'}));await page.waitForFunction(()=>liveStream.state==='streaming'&&!messageBusy);
   const push=(event,data,id)=>app.evaluate((_,v)=>connections.get('a').enqueue(new TextEncoder().encode((v.id?'id: '+v.id+'\n':'')+'event: '+v.event+'\ndata: '+JSON.stringify(v.data)+'\n\n')),{event,data,id});
   const send=text=>page.evaluate(text=>{draft.value=text;$('composer').requestSubmit($('send'));},text);
@@ -88,7 +88,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await app.evaluate(()=>posts[5].resolve(Response.json({id:'01J00000000000000000000014',deduped:false})));await page.waitForFunction(()=>!pending);assert.equal(await page.evaluate(()=>draft.value),'');
   await push('turn',{phase:'start'});await push('assistant',{callId:'dropped',text:'Discard me'});await page.waitForFunction(()=>document.querySelector('[data-preview="dropped"]'));
   await push('turn',{phase:'end',outcome:'dropped'});await push('run',{phase:'end'});await page.waitForFunction(()=>!document.querySelector('[data-preview="dropped"]'));
-  await page.evaluate(()=>{$('workspace-actions').open=true;});await page.locator('#connection-mode').selectOption('mock');await page.waitForFunction(()=>typeof liveStream!=='undefined'&&demoMode&&!messageBusy);
+  await page.locator('#status-connection').click();await page.locator('#connection-mode').selectOption('mock');await page.waitForFunction(()=>typeof liveStream!=='undefined'&&demoMode&&!messageBusy);
   assert.equal(await page.evaluate(()=>outgoing.items.size),0,'Account/mode reload isolates pending and accepted sends');
   console.log('PASS deferred POST/history, immediate pending, live delivery/commit before HTTP, dedupe, queue/run/idle, drafts, rejection/uncertainty/same-key retry, malformed receipt, navigation, ended SSE and Mock isolation');
   async function checkWaiting(text) {

@@ -40,7 +40,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   });
   const imageAnchor=await page.evaluate(()=>chatPosition);await page.keyboard.press('Enter');await page.locator('.image-viewer[open]').waitFor();await page.keyboard.press('Escape');
   assert.equal(await page.locator('.image-viewer').count(),0);assert.equal(await page.evaluate(()=>document.activeElement.id),'conversation');assert.equal(await page.evaluate(()=>chatPosition),imageAnchor);
-  await page.locator('#connect').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'key');assert.equal(await page.locator('#connection').getAttribute('aria-labelledby'),'connection-title');assert.match(await page.locator('#mode').innerText(),/Connect/);assert.match(await page.locator('#active-keys').innerText(),/Tab/);
+  await page.locator('#status-connection').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'key');assert.equal(await page.locator('#connection').getAttribute('aria-labelledby'),'connection-title');assert.match(await page.locator('#mode').innerText(),/Connect/);assert.match(await page.locator('#active-keys').innerText(),/Tab/);
   await page.keyboard.press('Escape');
   await page.evaluate(()=>showPicker('results'));await page.locator('#picker-search').fill('off');await page.keyboard.press('Control+g');
   const pickerState=await page.evaluate(()=>({id:matches[selected]?.id,query:search.value,history:history.length,thread:thread.id}));

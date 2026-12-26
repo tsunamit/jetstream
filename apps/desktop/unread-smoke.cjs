@@ -19,7 +19,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     const threadId=parts.at(-1);if(Object.hasOwn(unreads,threadId)){gets++;return Response.json({id:threadId,hasUnreads:unreads[threadId]});}throw Error('Unknown fixture route '+u.pathname);
    };
   });
-  await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#remember-key').uncheck();await page.locator('#save-key').click();await page.waitForFunction(()=>!demoMode&&workTree.state.data.threads.length===2);
+  await page.locator('#status-connection').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#remember-key').uncheck();await page.locator('#save-key').click();await page.waitForFunction(()=>!demoMode&&workTree.state.data.threads.length===2);
   const count=()=>app.evaluate(()=>receipts.length);
   const mark=async action=>{await page.locator('#read-status').click();await page.locator('#mark-'+action).click();await page.waitForFunction(()=>!readState.model.get(thread.id).pending);await page.evaluate(()=>readControls.close());};
   const push=async(id,event,data,cursor)=>app.evaluate((_,{id,event,data,cursor})=>connections.get(id).enqueue(new TextEncoder().encode((cursor?'id: '+cursor+'\n':'')+'event: '+event+'\ndata: '+JSON.stringify(data)+'\n\n')),{id,event,data,cursor});

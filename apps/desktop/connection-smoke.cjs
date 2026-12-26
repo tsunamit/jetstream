@@ -77,7 +77,7 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
     assert.equal(await page.locator('#threads').getByText('Live identity', { exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => history.every(v => !v.item || v.item.title !== 'Live identity')), true);
     await app.evaluate(() => { slowFixture = false; }); await mode('live'); await openLive();
-    await page.locator('#connect').click(); await page.locator('#connection[open]').waitFor(); await shot('secure-connection.png');
+    await page.locator('#status-connection').click(); await page.locator('#connection[open]').waitFor(); await shot('secure-connection.png');
     await page.setViewportSize({ width: 640, height: 600 }); await shot('secure-connection-narrow.png'); await page.setViewportSize({ width: 1140, height: 760 });
     await page.locator('#forget-key').click(); await ready(true);
     assert.equal(await page.evaluate(() => draft.value), 'Mock draft, shared thread ID');

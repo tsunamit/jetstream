@@ -115,7 +115,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     const settledGeometry=await page.evaluate(()=>new Promise((resolve,reject)=>{
       const started=performance.now();let previous='',changed=started;
       function sample(now){
-        const boxes=Object.fromEntries(['.top','main','.thread-head','#transcript','#composer'].map(selector=>{
+        const boxes=Object.fromEntries(['main','.thread-head','#transcript','#composer'].map(selector=>{
           const element=document.querySelector(selector),r=element.getBoundingClientRect();
           return [selector,{x:r.x,y:r.y,width:r.width,height:r.height,clientHeight:element.clientHeight}];
         }));

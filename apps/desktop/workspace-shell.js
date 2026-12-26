@@ -12,9 +12,8 @@
     byId('reply-buffer-mode').textContent = typeof composer === 'undefined' ? '' : composer.mode().toUpperCase();
     byId('reply-buffer-state').textContent = byId('draft').value ? '[+] unsent' : '[empty]';
     if (window.matchMedia?.('(max-width:600px)').matches) {
-      byId('toggle-sidebar').textContent = 'Work tree';
       byId('toggle-sidebar').setAttribute('aria-expanded', String(region?.id === 'navigator' && !dialog));
-    } else if (byId('toggle-sidebar').textContent === 'Work tree' && typeof sidebarToggleHint === 'function') sidebarToggleHint();
+    }
   }
   function setWindow(name) {
     const target = aliases[name] || name;
@@ -49,6 +48,16 @@
       details.querySelector('summary').focus();
     });
   }
+  const menu = byId('workspace-actions');
+  let menuOrigin = null;
+  menu.addEventListener('pointerdown', () => { if (!menu.open) menuOrigin = document.activeElement; }, true);
+  menu.addEventListener('click', event => {
+    if (!menu.open || !event.target.closest('.actions button')) return;
+    const usable = menuOrigin?.isConnected && menuOrigin !== document.body && !menu.contains(menuOrigin);
+    (usable ? menuOrigin : byId('navigator')).focus({preventScroll:true});
+    menuOrigin = null;
+    menu.open = false;
+  }, true);
   window.addEventListener('resize', () => {
     byId('workspace-actions').open = false;
     byId('chat-actions').open = false;

@@ -26,7 +26,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.waitForFunction(()=>thread?.id==='A'&&messageBusy);
   const before=await page.evaluate(()=>{
    commit('B');
-   return {id:thread.id,title:$('title').textContent,focus:document.activeElement.id,empty:!$('entries').children.length,draft:composer.id,back:$('back').disabled,loading:$('message-health').textContent};
+   return {id:thread.id,title:$('title').textContent,focus:document.activeElement.id,empty:!$('entries').children.length,draft:composer.id,back:historyIndex<=0,loading:$('message-health').textContent};
   });
   assert.deepEqual(before,{id:'B',title:'Destination B',focus:'conversation',empty:true,draft:'B',back:false,loading:'Loading history toward latest…'});
   assert.equal(await page.evaluate(()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'j',ctrlKey:true,bubbles:true,cancelable:true}));return composer.focused();}),true);

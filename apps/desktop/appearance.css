@@ -22,9 +22,6 @@
   --accent: var(--hl-select);
   .attachment, .code-block { background: var(--hl-winbar-nc); }
   .attachment button { background: var(--hl-winbar); }
-  .top { color: var(--muted); }
-  .top button:not(:hover,:focus-visible) { border-color: transparent; }
-  .brand { color: #c6d0e3; font-weight: 700; }
   #navigator:not(.workspace-active), #composer:not(.workspace-active) {
     color: var(--muted);
     --ink: #98a4bb;
