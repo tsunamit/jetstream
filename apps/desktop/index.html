@@ -126,6 +126,11 @@
     </section>
     <section aria-labelledby="sounds-title">
       <h3 id="sounds-title">Sound effects</h3>
+      <div class="sound-row">
+        <label for="sound-volume">Volume<small>For all sound effects</small></label>
+        <input id="sound-volume" type="range" min="0" max="100" step="5">
+        <output id="sound-volume-level" for="sound-volume"></output>
+      </div>
       <div id="sound-actions"></div>
       <p id="sound-status" class="muted" role="status">Saved on this device only.</p>
     </section>

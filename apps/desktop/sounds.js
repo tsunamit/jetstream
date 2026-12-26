@@ -12,7 +12,7 @@
     mark:{label:'Mark a thread', description:'Add the open thread to Marks', sound:'tap'},
     markSwitch:{label:'Switch to a mark', description:'Jump to a marked thread', sound:'flick'}
   };
-  const key = 'jetstream.sounds';
+  const key = 'jetstream.sounds', volumeKey = 'jetstream.sound-volume';
   function parse(text) {
     try { const saved = JSON.parse(text || '{}'); return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; }
     catch { return {}; }
@@ -21,17 +21,36 @@
     const id = Object.hasOwn(choices, action) ? choices[action] : actions[action].sound;
     return Object.hasOwn(library, id ?? '') ? id : 'none';
   }
+  function parseVolume(text) {
+    const percent = /^\d{1,3}$/.test(text ?? '') ? Number(text) : 100;
+    return percent <= 100 ? percent : 100;
+  }
   const file = id => 'sounds/' + id + '.wav';
-  const api = {library, actions, key, parse, selected, file};
+  const api = {library, actions, key, volumeKey, parse, parseVolume, selected, file};
   if (typeof module !== 'undefined') { module.exports = api; return; }
 
   const stored = () => { try { return parse(localStorage.getItem(key)); } catch { return {}; } };
-  const players = new Map();
-  let choices = stored();
+  const storedVolume = () => { try { return parseVolume(localStorage.getItem(volumeKey)); } catch { return 100; } };
+  const players = new Map(), gains = new Map();
+  let choices = stored(), volume = storedVolume(), context;
+  function setLevel(player) {
+    const level = volume / 100;
+    player.volume = level;
+    if (player.volume !== level && !gains.has(player)) {
+      context ??= new AudioContext();
+      const gain = context.createGain();
+      context.createMediaElementSource(player).connect(gain).connect(context.destination);
+      gains.set(player, gain);
+    }
+    if (!gains.has(player)) return;
+    gains.get(player).gain.value = level;
+    if (context.state !== 'running') context.resume();
+  }
   async function playSound(id) {
     if (id === 'none') return;
     if (!players.has(id)) players.set(id, new Audio(file(id)));
     const player = players.get(id);
+    setLevel(player);
     player.currentTime = 0;
     try { await player.play(); }
     catch (error) { if (error.name !== 'AbortError') throw error; }
@@ -40,6 +59,16 @@
   root.Sounds = api;
 
   const status = document.getElementById('sound-status');
+  const slider = document.getElementById('sound-volume'), level = document.getElementById('sound-volume-level');
+  const showVolume = () => { slider.value = volume; level.textContent = volume + '%'; slider.setAttribute('aria-valuetext', volume + '%'); };
+  slider.oninput = () => { volume = Number(slider.value); showVolume(); };
+  slider.onchange = () => {
+    try { localStorage.setItem(volumeKey, String(volume)); }
+    catch { status.textContent = 'Storage unavailable. Volume applies to this tab only.'; }
+    const sample = Object.keys(actions).map(action => selected(choices, action)).find(id => id !== 'none') ?? 'tap';
+    playSound(sample).catch(error => { status.textContent = 'Could not play this sound: ' + error.message; });
+  };
+  showVolume();
   const rows = Object.entries(actions).map(([action, {label, description}]) => {
     const row = document.createElement('div'), name = document.createElement('label'), detail = document.createElement('small');
     const select = document.createElement('select'), preview = document.createElement('button');
@@ -60,6 +89,7 @@
     return render;
   });
   window.addEventListener('storage', event => {
+    if (event.key === volumeKey || event.key === null) { volume = parseVolume(event.newValue); showVolume(); }
     if (event.key !== key && event.key !== null) return;
     choices = parse(event.newValue);
     for (const render of rows) render();

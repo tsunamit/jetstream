@@ -8,8 +8,8 @@ immediately and stay in local storage for this browser or desktop profile.
 They do not change the host config or other devices.
 
 **Settings → Sound effects** picks a sound, or None, for each action that can
-have one. Choices also stay in local storage for this browser or desktop
-profile. To add an action or a bundled sound, see
+have one, and sets one volume for all of them. These also stay in local storage
+for this browser or desktop profile. To add an action or a bundled sound, see
 [Sound effects](README.md#sound-effects).
 
 Jetstream reads `~/.config/jetstream/config.json`. Jetstream Dev reads
