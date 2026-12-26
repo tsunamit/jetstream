@@ -20,6 +20,14 @@ Read, reply, and jump between threads without leaving the keyboard.
 
 <img src="docs/images/search.gif" alt="Typing webhook in the finder, moving through three results, and opening one" width="100%">
 
+### Jump straight to your marked threads
+
+The fastest way back to the threads you use most. `Space` `a` marks one, then `Space` `1`–`4` jumps to it from any project. `Space` `h` opens the list to reorder it.
+
+<img src="docs/images/marks.gif" alt="Marking a thread, jumping between three marks with Space 1, 2 and 3, then moving one to the top of the list" width="100%">
+
+<sub>Inspired by <a href="https://github.com/ThePrimeagen/harpoon">Harpoon</a> by ThePrimeagen.</sub>
+
 ### Edit replies in Vim
 
 Motions, text objects, registers, macros, and dot repeat.
