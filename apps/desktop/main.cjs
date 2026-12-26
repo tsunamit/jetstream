@@ -97,36 +97,64 @@ app.whenReady().then(async () => {
     const target = path.join(home, 'Applications/Jetstream.app');
     if (process.execPath === path.join(target, 'Contents/MacOS/Jetstream') && !process.argv.some(arg => arg.startsWith('--user-data-dir='))) {
       const original = await fs.lstat(target);
-      let updating = false;
-      const progress = label => window.webContents.send('alpha:status', label);
-      window.webContents.on('did-finish-load', () => progress(updating ? 'Updating…' : ''));
-      ipcMain.on('alpha:update', async event => {
-        if (updating || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== pageURL) return;
-        updating = true;
-        let step = 'Preparing update…';
+      let state = {phase:'idle', steps:[]};
+      let confirm;
+      const publish = () => window.webContents.send('alpha:status', state);
+      const progress = label => {
+        state = {phase:'busy', steps:[...state.steps, label]};
+        publish();
+      };
+      const check = async () => {
+        const blocked = await window.webContents.executeJavaScript('updateBlocker()');
+        if (blocked) throw Error(blocked);
+        if (connection.source === 'session' || connection.source === 'environment')
+          throw Error('Save your Live connection before updating. A session key cannot survive a restart.');
+        if (desk.hasOtherDrafts()) throw Error('Finish drafts in your other accounts or modes before updating.');
+        if (connection.busy || connection.activeWrites) throw Error('Wait for the active operation to finish.');
+      };
+      window.webContents.on('did-finish-load', publish);
+      ipcMain.on('alpha:update', async (event, action) => {
+        if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== pageURL) return;
+        if (action === 'restart') {
+          confirm?.();
+          confirm = null;
+          return;
+        }
+        if (action !== 'build' || !['idle','failed'].includes(state.phase)) return;
+        state = {phase:'busy', steps:[]};
+        publish();
         try {
           await require('./mac-update.cjs').install({home, target, original,
-            progress: label => progress(step = label),
-            ready: async freeze => {
-              if (connection.source === 'session' || connection.source === 'environment')
-                throw Error('Save your Live connection before updating. A session key cannot survive a restart.');
-              if (freeze) window.setEnabled(false);
-              const blocked = await window.webContents.executeJavaScript('updateBlocker()');
-              if (blocked) throw Error(blocked);
-              if (desk.hasOtherDrafts()) throw Error('Finish drafts in your other accounts or modes before updating.');
-              if (connection.busy || connection.activeWrites) throw Error('Wait for the active operation to finish.');
+            progress,
+            ready: async (freeze, discard) => {
+              if (!freeze) return check();
+              app.once('will-quit', discard);
+              try {
+                state = {...state, phase:'ready'};
+                for (;;) {
+                  await new Promise(resolve => { confirm = resolve; publish(); });
+                  window.setEnabled(false);
+                  try { await check(); break; }
+                  catch (error) {
+                    if (window.isDestroyed()) throw error;
+                    window.setEnabled(true);
+                    state.error = error.message;
+                  }
+                }
+              } finally {
+                app.off('will-quit', discard);
+              }
             }
           });
           app.quit();
         } catch (error) {
-          updating = false;
           if (window.isDestroyed()) return;
           window.setEnabled(true);
-          progress('');
           const detail = error.cmd || error.code
-            ? `${step} failed. Check GitHub access, Node 22.12+, npm, Xcode Command Line Tools and free disk space.`
+            ? 'Check GitHub access, Node 22.12+, npm, Xcode Command Line Tools and free disk space.'
             : error.message;
-          dialog.showMessageBox(window, {type:'error', message:'Jetstream could not update', detail});
+          state = {...state, phase:'failed', error:detail};
+          publish();
         }
       });
     }

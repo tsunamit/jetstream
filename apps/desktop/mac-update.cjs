@@ -1,4 +1,5 @@
-const fs = process.versions.electron ? require('original-fs').promises : require('node:fs/promises');
+const disk = process.versions.electron ? require('original-fs') : require('node:fs');
+const fs = disk.promises;
 const path = require('node:path');
 const {execFile, spawn} = require('node:child_process');
 const {once} = require('node:events');
@@ -47,23 +48,46 @@ async function build(stage, env, progress) {
   return swap;
 }
 
-async function relaunch(target, previous, swap) {
-  const helper = spawn('/bin/sh', ['-c', `
-    while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
-    if ! /usr/bin/open -n "$2"; then
-      "$4" "$2" "$3" && /usr/bin/open -n "$2"
-      /usr/bin/osascript -e 'display alert "Jetstream could not open the new build. Check ~/Applications and its hidden .jetstream- backup folder."'
+const handoff = `
+  while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+  matches() { [ "$(stat -f '%d:%i' "$1")" = "$2" ]; }
+  matches "$2" "$5" && matches "$3" "$6" || exit 1
+  if open -n "$2"; then
+    discard=$6
+  else
+    matches "$2" "$5" && matches "$3" "$6" && "$4" "$2" "$3" || {
+      osascript -e 'display alert "Jetstream could not restore the previous app. Check ~/Applications and its hidden .jetstream- folder."'
+      exit 1
+    }
+    open -n "$2"
+    discard=$5
+    osascript -e 'display alert "Jetstream could not open the new build. The previous app was restored."'
+  fi
+  for attempt in {1..30}; do
+    matches "$3" "$discard" || exit 1
+    users=$(lsof -nP -t +D "$3" 2>&1)
+    if [ "$?" = 1 ] && [ -z "$users" ]; then
+      matches "$3" "$discard" || exit 1
+      rm -rf "$3" && rm -f "$4" "$4.c" && rmdir "$(dirname "$3")"
+      exit $?
     fi
-    /bin/rm -f "$4"
-  `, 'relaunch', String(process.pid), target, previous, swap], {detached:true, stdio:'ignore', cwd:'/'});
+    sleep 1
+  done
+  exit 1
+`;
+
+async function relaunch(target, previous, swap, candidate, original) {
+  const id = stat => `${stat.dev}:${stat.ino}`;
+  const helper = spawn('/bin/bash', ['-c', handoff, 'relaunch', String(process.pid), target, previous, swap,
+    id(candidate), id(original)], {detached:true, stdio:'ignore', cwd:'/', env:{PATH:'/usr/bin:/bin:/usr/sbin:/sbin', HOME:process.env.HOME}});
   await once(helper, 'spawn');
   helper.unref();
 }
 
 async function install({home, target, original, ready, progress, restart = relaunch, prepare = build}) {
+  const same = (current, expected) => current?.isDirectory() && current.ino === expected.ino && current.dev === expected.dev;
   const check = async () => {
-    const current = await fs.lstat(target);
-    if (!current.isDirectory() || current.ino !== original.ino || current.dev !== original.dev)
+    if (!same(await fs.lstat(target), original))
       throw Error('The installed app changed. Reopen Jetstream before updating.');
   };
   await check();
@@ -71,24 +95,34 @@ async function install({home, target, original, ready, progress, restart = relau
   const stage = await fs.mkdtemp(path.join(path.dirname(target), '.jetstream-'));
   const previous = path.join(stage, bundle);
   let exchanged = false;
+  let candidate;
+  const disposable = () => {
+    const staged = disk.lstatSync(previous, {throwIfNoEntry:false});
+    return !exchanged && !same(staged, original) && (!candidate || same(staged, candidate));
+  };
   try {
     const env = await environment(home);
     const swap = await prepare(stage, env, progress);
+    candidate = await fs.lstat(previous);
     await check();
-    await ready(true);
+    await ready(true, () => {
+      if (disposable()) disk.rmSync(stage, {recursive:true, force:true});
+    });
+    await check();
+    if (!same(await fs.lstat(previous), candidate))
+      throw Error('The staged app changed. Try updating again.');
     progress('Restarting…');
     await exec(swap, [target, previous], {env});
     exchanged = true;
-    try { await restart(target, previous, swap); }
+    try { await restart(target, previous, swap, candidate, original); }
     catch (error) {
       await exec(swap, [target, previous], {env});
       exchanged = false;
       throw error;
     }
   } finally {
-    if (!exchanged && (await fs.lstat(previous).catch(() => null))?.ino !== original.ino)
-      await fs.rm(stage, {recursive:true, force:true});
+    if (disposable()) await fs.rm(stage, {recursive:true, force:true});
   }
 }
 
-module.exports = {install};
+module.exports = {install, handoff};

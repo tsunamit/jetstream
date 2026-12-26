@@ -75,7 +75,7 @@ On an Apple Silicon Mac with Node 22.12+, run `npm ci && npm run pack`. This cre
 
 **Local alpha updates.** Install this build once at `~/Applications/Jetstream.app`. In the sidebar, choose **☰ → Update from main**. Jetstream needs GitHub HTTPS access, Xcode Command Line Tools and Node/npm (Homebrew, `/usr/local/bin` or `~/.nvm`). It runs code from `tsunamit/jetstream` main and its locked dependencies as your user. Nothing checks for updates in the background.
 
-The title bar shows progress. Jetstream builds in a clean folder, checks the app identity, architecture and signature, swaps bundles and restarts. Finish drafts and active sends first, and use a saved Live key. Jetstream checks again before restart rather than writing drafts or session keys to disk. Each update keeps a backup. To roll back, quit Jetstream, show hidden files in Finder with ⌘⇧. and move the previous `Jetstream.app` from the newest `~/Applications/.jetstream-*/` folder back into `~/Applications`. Remove older backup folders when you no longer need them.
+Follow the build in the update window. Press `q` or `Esc` to hide it and `⌘⇧U` to reopen it. Once Jetstream verifies the build, click **Restart** or press `r` to apply it. You can choose **Later** and keep working. Quitting instead discards the staged build. Finish drafts and active sends first, and use a saved Live key. Jetstream checks again before restart rather than writing drafts or session keys to disk. If macOS rejects the launch, Jetstream tries to restore the previous app. After a successful launch it removes the old copy once it’s no longer in use.
 
 ### Rename compatibility
 

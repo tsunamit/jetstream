@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
-const {install} = require('./mac-update.cjs');
+const {install, handoff} = require('./mac-update.cjs');
+const {execFile} = require('node:child_process');
+const exec = require('node:util').promisify(execFile);
 
 async function fixture(t) {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'jetstream-test-'));
@@ -51,3 +53,52 @@ test('update refuses to overwrite an app replaced during the build', async t => 
   }}), /installed app changed/);
   assert.deepEqual(await fs.readdir(options.home), ['Jetstream.app', 'Jetstream.app.old']);
 });
+
+test('an app replaced while waiting for Restart is not overwritten', async t => {
+  const options = await fixture(t);
+  await assert.rejects(install({...options, async ready(freeze) {
+    if (!freeze) return;
+    await fs.rename(options.target, options.target + '.old');
+    await fs.mkdir(options.target);
+  }}), /installed app changed/);
+  assert.deepEqual(await fs.readdir(options.home), ['Jetstream.app', 'Jetstream.app.old']);
+});
+
+for (const scenario of ['success', 'launch failure', 'rollback failure', 'busy bundle', 'changed backup']) {
+  test(`detached Mac handoff: ${scenario}`, {skip:process.platform !== 'darwin'}, async t => {
+    const options = await fixture(t);
+    const {home, target, original} = options;
+    const id = stat => `${stat.dev}:${stat.ino}`;
+    let previous, swap, candidate;
+    await install({...options, restart(_, backup, helper, built) {
+      previous = backup;
+      swap = helper;
+      candidate = built;
+    }});
+    await fs.writeFile(path.join(previous,'old'), 'original');
+    if (scenario === 'rollback failure') await fs.unlink(swap);
+    if (scenario === 'changed backup') {
+      await fs.rename(previous, previous + '.old');
+      await fs.mkdir(previous);
+    }
+    const reject = scenario.includes('failure');
+    const script = `
+      open() { echo "$2" >> "$HOME/launches"; ${reject ? 'return 1' : 'return 0'}; }
+      osascript() { :; }
+      ${scenario === 'busy bundle' ? 'lsof() { echo 42; }; sleep() { :; }' : ''}
+      ${handoff}`;
+    const run = exec('/bin/bash', ['-c', script, 'relaunch', '999999', target, previous, swap, id(candidate), id(original)],
+      {env:{HOME:home, PATH:'/usr/bin:/bin:/usr/sbin:/sbin'}, timeout:10000});
+    if (['success','launch failure'].includes(scenario)) {
+      await run;
+      assert.deepEqual(await fs.readdir(home), ['Jetstream.app','launches']);
+      assert.equal(await fs.readFile(path.join(home,'launches'),'utf8'), (target + '\n').repeat(reject ? 2 : 1));
+    } else {
+      await assert.rejects(run, {code:1});
+      assert.ok((await fs.stat(previous)).isDirectory());
+      const saved = scenario === 'changed backup' ? previous + '.old' : previous;
+      assert.equal((await fs.stat(saved)).ino, original.ino);
+    }
+    assert.equal((await fs.stat(target)).ino, scenario === 'launch failure' ? original.ino : candidate.ino);
+  });
+}
