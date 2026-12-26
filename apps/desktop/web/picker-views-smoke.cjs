@@ -66,7 +66,10 @@ if (process.argv[2] === '--host') {
     });
     assert.deepEqual(await layout(), {promptBelow:true, side:true, stacked:false, fits:true});
     assert.equal(await page.locator('#picker-tabs').isVisible(), false);
-    await page.keyboard.type('rls');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'picker-list', 'Recent opens in Normal');
+    await press('j'); assert.equal(await page.evaluate(() => selected), 1); await press('k'); assert.equal(await page.evaluate(() => selected), 0);
+    assert.equal(await page.locator('#picker-search').inputValue(), '');
+    await press('/'); await page.keyboard.type('rls');
     assert.equal(await ids(), 'cap', 'placeholder text does not produce false matches');
     assert.equal(await page.locator('#picker-list mark').allTextContents().then(chars => chars.join('')), 'Rls');
     assert.match(await page.locator('#preview-text').innerText(), /Ship on Friday/);
@@ -79,7 +82,7 @@ if (process.argv[2] === '--host') {
     assert.equal(await page.locator('#picker-search').inputValue(), 'rls');
     await press('i'); await page.keyboard.type('?'); assert.equal(await page.locator('#picker-search').inputValue(), '?');
     await press('Escape Escape');
-    await open('r c'); assert.equal(await ids(), 'cap cap2'); await checkAges(); await shot('captains'); await press('Escape');
+    await open('r c'); assert.equal(await ids(), 'cap cap2'); assert.equal(await page.evaluate(() => document.activeElement.id), 'picker-list', 'Captains opens in Normal'); await press('j'); assert.equal(await page.evaluate(() => selected), 1); await press('k'); await checkAges(); await shot('captains'); await press('Escape');
 
     await page.evaluate(() => traverseHistory(-2)); await at('cap');
     await open('r v'); assert.equal(await ids(), 'b a cap c ', 'the stack ends at the empty start view'); assert.deepEqual((await slots()).slice(0, 4), ['+2', '+1', '●', '−1']);

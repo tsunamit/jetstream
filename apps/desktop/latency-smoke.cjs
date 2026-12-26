@@ -96,9 +96,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.doesNotMatch(await page.locator('#entries').innerText(),/Stale rendered/);assert.equal(await page.locator('#title').innerText(),'Destination C');
   assert.equal(await page.evaluate(()=>document.activeElement.dataset.id),'C');
   await page.evaluate(()=>{clearTimeout(messageTimer);catalog=null;demoMode=false;showPicker('threads');});
-  assert.equal(await page.evaluate(()=>picker.open&&document.activeElement===search),true);
+  assert.equal(await page.evaluate(()=>picker.open&&document.activeElement===$('picker-list')),true);
   assert.match(await page.locator('#picker-count').innerText(),/loading/);
-  await page.keyboard.type('Destination');await page.keyboard.press('Escape');
+  await page.keyboard.type('/Destination');await page.keyboard.press('Escape');await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!picker.open);
   await app.evaluate(()=>{for(const g of gates.filter(g=>g.name==='activity'))g.resolve({error:'late catalog failure'});gates=gates.filter(g=>g.name!=='activity');});
   assert.equal(await page.evaluate(()=>picker.open),false);assert.doesNotMatch(await page.locator('#notice').innerText(),/catalog/);
