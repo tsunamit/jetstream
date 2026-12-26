@@ -63,7 +63,9 @@ Other devices need HTTPS. Over plain `http://<LAN address>` the browser withhold
 - **Add a sound:** put `sounds/<id>.wav` in place and add `<id>:'Name'` to `library`. It appears in every menu.
 - **Add an action:** add an entry to `actions`, then call `Sounds.play('<action>')` where the action happens. It starts at None unless the entry has a `sound`.
 
-A sound plays only when something changes: marking a thread that is already marked, or switching to the thread already open, is silent. Repeats restart the sound instead of stacking it. The bundled sounds are original. `node sounds/generate.cjs` makes them from sine waves.
+A sound plays only when something changes: marking a thread that is already marked, or switching to the thread already open, is silent. Repeats restart the sound instead of stacking it. `node sounds/generate.cjs` makes Tap and Flick from sine waves.
+
+Volume is set in the files, because Safari on iPad ignores volume set by a page. Match new sounds to Tap: its loudest 50 ms measures -24.5 dB, K-weighted.
 
 `xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, Preview, None and a restart in both apps.
 

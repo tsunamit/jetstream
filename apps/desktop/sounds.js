@@ -1,7 +1,10 @@
 (function(root) {
   const library = {
     tap:'Tap',
-    flick:'Flick'
+    flick:'Flick',
+    'flashstep-1':'Flashstep 1',
+    'flashstep-2':'Flashstep 2',
+    'flashstep-3':'Flashstep 3'
   };
   const actions = {
     mark:{label:'Mark a thread', description:'Add the open thread to Marks', sound:'tap'},

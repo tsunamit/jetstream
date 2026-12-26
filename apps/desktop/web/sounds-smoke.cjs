@@ -50,7 +50,7 @@ async function check(name, page, restart) {
   assert.equal(await page.evaluate(() => thread.id), ids[1]);
 
   await settings();
-  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick'], ['sound-markSwitch', 'flick', 'None Tap Flick']]);
+  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Flashstep 1 Flashstep 2 Flashstep 3'], ['sound-markSwitch', 'flick', 'None Tap Flick Flashstep 1 Flashstep 2 Flashstep 3']]);
   if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'sound-settings-' + name + '.png')}); }
   await page.locator('.sound-row button').first().click(); await heard(['tap'], 'Preview plays the selected sound');
   await page.locator('#sound-mark').selectOption('flick'); await page.locator('#sound-markSwitch').selectOption('none');
