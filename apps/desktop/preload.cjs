@@ -1,4 +1,19 @@
 const { contextBridge, ipcRenderer } = require('electron');
+if (typeof process !== 'undefined' && process.platform === 'darwin') ipcRenderer.on('alpha:status', (_event, label) => {
+  const title = document.getElementById('window-titlebar');
+  let button = document.getElementById('alpha-update');
+  if (!button) {
+    button = document.createElement('button');
+    button.id = 'alpha-update';
+    button.type = 'button';
+    button.title = 'Build the latest main from GitHub and restart Jetstream';
+    button.onclick = event => { if (event.isTrusted) ipcRenderer.send('alpha:update'); };
+    document.getElementById('hide-sidebar').before(button);
+  }
+  button.disabled = Boolean(label);
+  button.textContent = label || 'Update from main';
+  title.textContent = label ? 'Jetstream · ' + label : 'Jetstream';
+});
 const methods = ['workspaceConfig','saveWorkspaceConfig','workspace','models','createThread','keymaps', 'saveKeymaps', 'status', 'connect', 'setMode', 'forgetKey', 'projects', 'threads', 'messages', 'send', 'activity', 'media', 'openLink', 'copyText'];
 methods.push('stashDrafts', 'cancelMessages');
 methods.push('referenceContext');

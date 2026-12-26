@@ -92,6 +92,45 @@ app.whenReady().then(async () => {
     webPreferences: { backgroundThrottling: !hiddenTest, preload: dev?.preload ?? path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false }
   });
   if(dev)devAction=dev.attach(window,{scope:()=>provider.scope,busy:()=>connection.busy||connection.activeWrites>0,quiesce:desk.quiesce});
+  if (app.isPackaged && process.platform === 'darwin' && process.arch === 'arm64') {
+    const home = app.getPath('home');
+    const target = path.join(home, 'Applications/Jetstream.app');
+    if (process.execPath === path.join(target, 'Contents/MacOS/Jetstream') && !process.argv.some(arg => arg.startsWith('--user-data-dir='))) {
+      const original = await fs.lstat(target);
+      let updating = false;
+      const progress = label => window.webContents.send('alpha:status', label);
+      window.webContents.on('did-finish-load', () => progress(updating ? 'Updating…' : ''));
+      ipcMain.on('alpha:update', async event => {
+        if (updating || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== pageURL) return;
+        updating = true;
+        let step = 'Preparing update…';
+        try {
+          await require('./mac-update.cjs').install({home, target, original,
+            progress: label => progress(step = label),
+            ready: async freeze => {
+              if (connection.source === 'session' || connection.source === 'environment')
+                throw Error('Save your Live connection before updating. A session key cannot survive a restart.');
+              if (freeze) window.setEnabled(false);
+              const blocked = await window.webContents.executeJavaScript('updateBlocker()');
+              if (blocked) throw Error(blocked);
+              if (desk.hasOtherDrafts()) throw Error('Finish drafts in your other accounts or modes before updating.');
+              if (connection.busy || connection.activeWrites) throw Error('Wait for the active operation to finish.');
+            }
+          });
+          app.quit();
+        } catch (error) {
+          updating = false;
+          if (window.isDestroyed()) return;
+          window.setEnabled(true);
+          progress('');
+          const detail = error.cmd || error.code
+            ? `${step} failed. Check GitHub access, Node 22.12+, npm, Xcode Command Line Tools and free disk space.`
+            : error.message;
+          dialog.showMessageBox(window, {type:'error', message:'Jetstream could not update', detail});
+        }
+      });
+    }
+  }
   const zoomMenu = {label:'View',submenu:[
     {id:'zoom-in',label:'Zoom In',accelerator:'CommandOrControl+=',click:()=>changeZoom('in')},
     {id:'zoom-out',label:'Zoom Out',accelerator:'CommandOrControl+-',click:()=>changeZoom('out')},
