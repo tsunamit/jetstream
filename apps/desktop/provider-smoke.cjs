@@ -47,7 +47,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
         throw Error('Unexpected fixture route');
       };
     });
-    await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#remember-key').uncheck();await page.locator('#save-key').click();
+    await page.locator('#status-connection').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#remember-key').uncheck();await page.locator('#save-key').click();
     await page.waitForFunction(()=>typeof providerInfo!=='undefined'&&providerInfo?.id==='capy'&&!changingConnection&&keyReady&&workTree.loaded);
     await page.locator('#threads [data-id="t1"]').click();await page.waitForFunction(()=>!navigating&&!messageBusy&&thread?.id==='t1');
     assert.equal(await page.evaluate(()=>draft.value),'');

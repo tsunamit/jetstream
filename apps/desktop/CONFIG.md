@@ -1,6 +1,8 @@
 # Editable settings
 
-Open **Settings → Appearance → Theme** to switch between Orbit (default),
+Open Settings with `Space v s` or **☰ → Settings**.
+
+**Settings → Appearance → Theme** lets you switch between Orbit (default),
 OLED, Tokyo Night and Classic (the original palette). Theme changes apply
 immediately and stay in local storage for this browser or desktop profile.
 They do not change the host config or other devices.

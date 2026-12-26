@@ -14,6 +14,7 @@ const keyHandlers = {
   toggleSidebar:()=>toggleSidebar(),
   changelog:()=>changelogView.open(),
   usage:()=>usageView.open(),
+  appSettings:()=>$('open-settings').click(),connection:()=>$('connect').click(),
   reloadThread:()=>reloadThread(),
   toggleToolActivity:()=>toggleToolActivity(),
   markRead:()=>readState.explicit('read'),markUnread:()=>readState.explicit('unread'),
@@ -125,17 +126,16 @@ function renderKeyHints() {
   toolActivityHints();
   document.querySelectorAll('.image-hint').forEach(node => { node.textContent = globalThis.imagePreviewHint(); });
   $('keymaps-button').textContent = keyConfigIssue ? 'Keymaps (repair)' : 'Keymaps';
-  for (const [id, action, label] of [['back','back','Back'], ['forward','forward','Forward'], ['find','resultsGlobal','Recent results'], ['send','send','Queue reply'], ['keymaps-button','settings','Keymaps']]) {
+  for (const [id, action, label] of [['find','resultsGlobal','Recent results'], ['send','send','Queue reply'], ['keymaps-button','settings','Keymaps']]) {
     $(id).title = label + keyHint(action);
   }
-  $('find').textContent = 'Jump' + keyHint('centralSearch');
   $('find').title = 'Search captains and threads' + keyHint('centralSearch');
-  $('help').title = 'Shortcuts' + keyHint('help');
-  $('help').textContent = (mappingLabel('help') ? mappingLabel('help') + ' ' : '') + 'Shortcuts';
+  for (const [id, action] of [['new-thread-menu-button','newThread'], ['new-captain-menu-button','newCaptain'], ['open-usage','usage'], ['open-settings','appSettings'], ['connect','connection'], ['help','help'], ['hide-sidebar','toggleSidebar']]) {
+    $(id).title = Keymaps.actions[action][0] + keyHint(action);
+    $(id).dataset.key = primaryMappingLabel(action);
+  }
   $('edit-reply').title = 'Edit reply' + keyHint('reply');
   $('new-thread-button').title = 'New thread' + keyHint('newThread');
-  $('new-thread-top-button').title = 'New thread' + keyHint('newThread');
-  $('new-captain-top-button').title = 'New Captain' + keyHint('newCaptain');
   newThread.hints();
   $('refresh').title = 'Reload this thread from Capy and reconnect live updates' + keyHint('reloadThread');
   $('chat-select').title = 'Select text' + keyHint('chatVisual');

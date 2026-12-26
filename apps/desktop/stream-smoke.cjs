@@ -32,7 +32,7 @@ const assert=require('node:assert/strict');
    };
   });
   assert.equal((await app.evaluate(()=>calls)).length,0);
-  await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#save-key').click();
+  await page.locator('#status-connection').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#save-key').click();
   await page.waitForFunction(()=>!demoMode&&workTree.loaded&&keyReady);
   const push=async(id,event,data,cursor)=>app.evaluate((_,{id,event,data,cursor})=>{
    const text=(cursor?'id: '+cursor+'\r\n':'')+'event: '+event+'\r\ndata: '+JSON.stringify(data)+'\r\n\r\n';
@@ -122,7 +122,7 @@ const assert=require('node:assert/strict');
   await push('c','error',{code:'forbidden',message:'Private server payload'});
   await page.waitForFunction(()=>liveStream.state==='access');assert.ok(!(await page.locator('body').innerText()).includes('Private server payload'));
   const beforeAccess=(await app.evaluate(()=>calls)).length;await page.waitForTimeout(250);assert.equal((await app.evaluate(()=>calls)).length,beforeAccess);
-  await page.locator('#connection-mode').selectOption('mock');await page.waitForFunction(()=>demoMode&&thread?.id==='t1'&&!messageBusy);
+  await page.locator('#status-connection').click();await page.locator('#connection-mode').selectOption('mock');await page.waitForFunction(()=>demoMode&&thread?.id==='t1'&&!messageBusy);
   const mockCalls=(await app.evaluate(()=>calls)).length;await page.waitForTimeout(200);assert.equal((await app.evaluate(()=>calls)).length,mockCalls);assert.equal(await app.evaluate(()=>connections.size),0);
   assert.equal(await page.locator('#entries').getByText('Live preview 🦦',{exact:true}).count(),0);
   await page.evaluate(async()=>{const c=Keymaps.defaults(true);c.leader=',';c.mappings.toggleSidebar=['<leader>z'];await saveKeymaps(c);});
@@ -131,7 +131,7 @@ const assert=require('node:assert/strict');
   await page.setViewportSize({width:640,height:600});assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight),false);
   await shot('sidebar-hidden.png');assert.deepEqual(errors,[]);
   await app.close();app=await launch();page=await app.firstWindow();await page.waitForFunction(()=>typeof keyReady!=='undefined'&&keyReady&&typeof liveStream!=='undefined');
-  assert.equal(await page.locator('#navigator').isHidden(),true);assert.match(await page.locator('#toggle-sidebar').innerText(),/z/);
+  assert.equal(await page.locator('#navigator').isHidden(),true);assert.match(await page.locator('#toggle-sidebar').getAttribute('title'),/z/);
   console.log('PASS main fetch SSE → bounded IPC → renderer; replay, commits, reconnect cursor, send, access loss, A/B/C, Mock, sidebar and hidden restart');
  } finally {await app?.close();await fs.rm(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

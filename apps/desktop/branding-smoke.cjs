@@ -18,7 +18,7 @@ const path = require('node:path');
         await page.waitForFunction(()=>!navigating && document.querySelector('#entries').innerText.length>50);
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         assert.equal(await page.title(),dev?'Jetstream Dev':'Jetstream');
-        assert.equal((await page.locator('.brand').innerText()).trim(),dev?'▰ Jetstream Dev':'▰ Jetstream');
+        assert.equal(await page.locator('#window-titlebar').textContent(),dev?'Jetstream Dev':'Jetstream');
         const proof = await app.evaluate(async ({app,BrowserWindow}) => {
           const window = BrowserWindow.getAllWindows()[0], image = await window.capturePage(), bytes = image.toBitmap();
           return {name:app.getName(),title:window.getTitle(),visible:window.isVisible(),focused:window.isFocused(),userData:app.getPath('userData'),sessionData:app.getPath('sessionData'),colors:new Set(Array.from({length:bytes.length/4},(_,i)=>bytes.readUInt32LE(i*4))).size,png:image.toPNG().toString('base64')};

@@ -14,6 +14,8 @@
     toggleToolActivity: ['Show / hide public tool activity', 'navigation', ['<leader>vt']],
     changelog: ['Changelog', 'navigation', ['<leader>vc']],
     usage: ['Usage: subscriptions, cloud and devices', 'navigation', ['<leader>vu']],
+    appSettings: ['Settings: theme and sounds', 'navigation', ['<leader>vs']],
+    connection: ['Connection: Mock or Live, and API key', 'navigation', []],
     yankSystem: ['Yank to system clipboard', 'navigation', ['<leader>y']],
     reloadThread: ['Reload thread', 'navigation', ['<leader>tr']],
     outbox: ['Unsent messages: unsend, edit, retry', 'navigation', ['<leader>u']],
@@ -260,7 +262,7 @@
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',changelog:'View',usage:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',changelog:'View',usage:'View',appSettings:'View',connection:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];

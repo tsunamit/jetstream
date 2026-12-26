@@ -182,7 +182,7 @@ const newThread = {
     $('create-submit').disabled=$('create-submit-back').disabled=$('create-close').disabled=this.busy;
   },
   hints(){
-    for(const [id,name] of [['new-thread-top-button','create'],['new-captain-top-button','captainCreation']])$(id).disabled=!capability(name).supported;
+    for(const [id,name] of [['new-thread-menu-button','create'],['new-captain-menu-button','captainCreation']])$(id).disabled=!capability(name).supported;
     this.render();
   },
   choices(id){
@@ -362,6 +362,6 @@ $('create-picker').onclose=()=>{if(!$('create-picker').open)newThread.pickerClos
 $('create-submit').onclick=()=>newThread.submit(true);
 $('create-submit-back').onclick=()=>newThread.submit(false);
 $('create-close').onclick=()=>newThread.close();
-for(const id of ['new-thread-button','new-thread-top-button'])$(id).onclick=()=>newThread.open('thread');
-$('new-captain-top-button').onclick=()=>newThread.open('captain');
+for(const id of ['new-thread-button','new-thread-menu-button'])$(id).onclick=()=>newThread.open('thread');
+$('new-captain-menu-button').onclick=()=>newThread.open('captain');
 desk.status().then(status=>{if(document.readyState!=='complete')return new Promise(resolve=>addEventListener('load',()=>resolve(status),{once:true}));return status;}).then(status=>newThread.restore(status.drafts)).catch(fail);

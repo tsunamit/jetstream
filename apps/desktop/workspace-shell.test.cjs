@@ -65,3 +65,17 @@ test('moving focus within an action menu does not close it before a click', () =
   menu.events.focusout({relatedTarget:nodes.conversation});
   assert.equal(menu.open, false);
 });
+
+test('menu items return focus only when they were chosen from the open menu', () => {
+  const {nodes} = shell();
+  const menu = nodes['workspace-actions'], focused = [];
+  nodes.navigator.focus = () => focused.push('navigator');
+  const event = {target:{closest:() => ({})}};
+  menu.open = false;
+  menu.events.click(event);
+  assert.deepEqual(focused, []);
+  menu.open = true;
+  menu.events.click(event);
+  assert.deepEqual(focused, ['navigator']);
+  assert.equal(menu.open, false);
+});

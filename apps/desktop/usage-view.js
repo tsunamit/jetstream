@@ -67,4 +67,4 @@ usageView.dialog.addEventListener('keydown', event => usageView.key(event));
 usageView.dialog.addEventListener('close', () => { clearInterval(usageView.timer); usageView.timer = null; ++usageView.request; });
 $('close-usage').onclick = () => usageView.dialog.close();
 $('refresh-usage').onclick = () => { usageView.board.focus({preventScroll:true}); usageView.refresh(); };
-$('open-usage').onclick = () => { $('workspace-actions').open = false; usageView.open(); };
+$('open-usage').onclick = () => usageView.open();

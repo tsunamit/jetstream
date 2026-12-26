@@ -29,7 +29,7 @@ async function check(name, page, restart) {
     await page.waitForTimeout(250);
     assert.deepEqual(await page.evaluate(() => played.splice(0)), expected.map(sound => ({sound:sound + '.wav', started:true})), name + ': ' + message);
   };
-  const settings = async () => { await page.locator('#open-settings').click(); await page.locator('#app-settings[open]').waitFor(); };
+  const settings = async () => { await (async()=>{ if (await page.evaluate(() => innerWidth <= 600)) await page.locator('#toggle-sidebar').click(); await page.locator('#workspace-actions > summary').click(); })(); await page.locator('#open-settings').click(); await page.locator('#app-settings[open]').waitFor(); };
   const visit = id => page.evaluate(async id => { catalog ??= await client.activity(); await openThread(knownContext(id), {focus:'conversation'}); }, id);
 
   watch(); await ready(page);

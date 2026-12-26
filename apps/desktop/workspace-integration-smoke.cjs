@@ -85,7 +85,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     await page.locator('#command-prefix:not([hidden])').waitFor();
     await shot('04-discover-production-mock');
     await page.keyboard.press('Escape');
-    await page.locator('#command-entry').click();
+    await page.locator('#workspace-actions>summary').click();await page.locator('#command-entry').click();
     await page.locator('#picker[open]').waitFor();
     await page.locator('#picker-search').fill('sidebar');
     assert.match(await page.locator('#preview-title').textContent(),/sidebar/i);

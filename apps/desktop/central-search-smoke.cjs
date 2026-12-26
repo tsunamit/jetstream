@@ -22,7 +22,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     throw Error('Unexpected route '+u.pathname);
    };
   });
-  await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#remember-key').uncheck();await page.locator('#save-key').click();
+  await page.locator('#status-connection').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#remember-key').uncheck();await page.locator('#save-key').click();
   await page.waitForFunction(()=>!demoMode&&workTree.state.data.threads.some(i=>i.id==='new')&&!navigating&&!messageBusy);
   await page.evaluate(()=>openThread(workTree.state.data.threads.find(i=>i.id==='ask'),{focus:'conversation'}));await page.waitForFunction(()=>thread?.id==='ask'&&!navigating&&!messageBusy);
   await page.locator('#conversation').focus();await page.keyboard.press('i');await page.locator('#draft .cm-content').fill('Preserve this draft');await page.keyboard.press('Escape');
@@ -55,7 +55,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await page.locator('#find').click();await page.waitForFunction(()=>!pickerLoading);await app.evaluate(()=>global.offline=true);await page.evaluate(()=>showPicker('centralSearch'));assert.match(await page.locator('#picker-count').innerText(),/stale/);await page.keyboard.press('Escape');
   await page.locator('#keymaps-button').click();await page.locator('#map-centralSearch').fill('<leader>sf');await page.locator('#keymaps-form').evaluate(f=>f.requestSubmit());
   await page.waitForFunction(()=>document.getElementById('keymaps-error').textContent.startsWith('Saved.'));
-  assert.match(await page.locator('#find').innerText(),/s f/);
+  assert.match(await page.locator('#find').getAttribute('title'),/s f/);
   assert.deepEqual(errors,[]);console.log('PASS central API hierarchy, attention, query/browse, preview safety, delayed cancel, refresh identity, open context, stale cache, remap and hidden rendering');
  }finally{await app?.close();await fs.rm(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
