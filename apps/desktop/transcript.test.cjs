@@ -26,6 +26,15 @@ test('repeated and cyclic forward cursors stop a batch but remain retryable',()=
  assert.equal(p.accept({items:[],cursor:'c',beforeCursor:null},{after:'c'}),false);
  assert.deepEqual(p.query('newer'),{after:'c'});
 });
+test('an unchanged forward cursor waits until the API moves on',()=>{
+ const p=new Pager();p.accept({items:[item('u','user')],cursor:'c',beforeCursor:null},{});
+ assert.equal(p.waiting,false);
+ p.accept({items:[],cursor:'c',beforeCursor:null},p.query('newer'));
+ assert.equal(p.waiting,true);
+ p.accept({items:[item('a')],cursor:null,beforeCursor:null},p.query('newer'));
+ assert.equal(p.waiting,false);
+ assert.deepEqual(p.items.map(i=>i.id),['u','a']);
+});
 test('an edited message replaces the branch after the original and keeps older or unrelated messages',()=>{
  const {live}=require('./transcript.js');
  const edit=(id,editOf)=>({...item(id,'user'),editOf});

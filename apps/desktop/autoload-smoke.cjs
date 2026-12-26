@@ -58,7 +58,7 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: false }); document.dispatchEvent(new Event('visibilitychange')); });
   await open('other'); const cancelCount = (await app.evaluate(() => historyCalls.filter(c => c.id === 'delayed'))).length;
   await page.waitForTimeout(400); assert.equal((await app.evaluate(() => historyCalls.filter(c => c.id === 'delayed'))).length, cancelCount);
-  await open('cycle'); await page.waitForFunction(() => !messageBusy && $('message-health').textContent.includes('unchanged'));
+  await open('cycle'); await page.waitForFunction(() => !messageBusy && $('message-health').textContent.includes('could not be loaded'));
   const cycleCount = (await app.evaluate(() => historyCalls.filter(c => c.id === 'cycle'))).length;
   await page.waitForTimeout(400); assert.equal((await app.evaluate(() => historyCalls.filter(c => c.id === 'cycle'))).length, cycleCount); assert.ok(cycleCount <= 10);
   await open('large'); await page.waitForFunction(() => !messageBusy && $('message-health').textContent.includes('Paused after 200'), null, { timeout: 15000 });
