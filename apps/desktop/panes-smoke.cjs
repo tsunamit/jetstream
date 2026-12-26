@@ -95,7 +95,7 @@ const path = require('node:path');
     const saved = await state();
     await page.getByRole('button',{name:/Review the command palette/}).click();
     await page.waitForFunction(() => !navigating && thread.id === 't2');
-    await page.locator('#back').click(); await page.waitForFunction(() => !navigating && thread.id === 't1');
+    await page.evaluate(()=>runKeyAction('back')); await page.waitForFunction(() => !navigating && thread.id === 't1');
     assert.equal((await state()).chatPosition,saved.chatPosition);
     assert.equal((await state()).value,saved.value);
     assert.equal((await state()).composerMode,'normal');

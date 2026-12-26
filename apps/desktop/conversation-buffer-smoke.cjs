@@ -38,7 +38,7 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
         throw Error('Unimplemented fixture route '+u.pathname);
       };
     });
-    await page.locator('#connect').click();
+    await page.locator('#status-connection').click();
     await page.locator('#key').fill('capy_' + 'x'.repeat(43));
     await page.locator('#save-key').click();
     await page.waitForFunction(() => !demoMode && workTree.loaded && keyReady);

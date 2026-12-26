@@ -2,9 +2,8 @@ let sidebarVisible = true;
 try {sidebarVisible=localStorage.getItem('sidebar-visible')!=='false';} catch {}
 function sidebarToggleHint() {
   let hint='';try {hint=primaryMappingLabel('toggleSidebar');} catch {}
-  $('toggle-sidebar').textContent=(sidebarVisible?'Hide':'Show')+' sidebar'+(hint?' · '+hint:'');
   $('toggle-sidebar').setAttribute('aria-expanded',String(sidebarVisible));
-  $('toggle-sidebar').title='Show/hide sidebar. Window left reveals it; cycle windows skips it when hidden.';
+  $('toggle-sidebar').title='Show sidebar'+(hint?' · '+hint:'');
 }
 function toggleSidebar(show = !sidebarVisible, focus = true) {
   const wasInside=$('navigator').contains(document.activeElement);
@@ -165,6 +164,7 @@ const workTree = {
 let lastNavigatorId = null;
 toggleSidebar(sidebarVisible,false);
 $('toggle-sidebar').onclick=()=>toggleSidebar();
+$('hide-sidebar').onclick=()=>toggleSidebar(false);
 document.addEventListener('focusin',event=>{const id=event.target.closest('#threads button')?.dataset.id;if(id)lastNavigatorId=id;});
 function renderFilterSummary() {
   const c=workTree.config,filtered=workTree.enabled ? c.text||c.status!=='all'||c.project!=='current'||c.archive||c.sections.length!==2 : navigatorQuery;

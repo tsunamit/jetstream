@@ -10,7 +10,7 @@ const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', 
 const root = path.join(__dirname, '..');
 const port = 4400 + Math.floor(Math.random() * 400);
 const base = 'http://127.0.0.1:' + port + '/';
-const parts = ['.top', '#navigator', '#tree-winbar', '#projects', '#threads', '#conversation-winbar', '#transcript', '#composer', '#statusline', '#workspace-message'];
+const parts = ['#navigator', '#tree-winbar', '#projects', '#threads', '#conversation-winbar', '#transcript', '#composer', '#statusline', '#workspace-message'];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const ready = async page => {

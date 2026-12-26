@@ -71,7 +71,7 @@ const path=require('node:path');
       const png=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString('base64'));
       await fs.writeFile(path.join(out,`viewport-${size.join('x')}.png`),Buffer.from(png,'base64'));
       await page.evaluate(()=>{document.querySelector('#connection-state').textContent='DEMO';document.querySelector('#title').textContent='Tighten the release checklist';document.querySelector('#notice').textContent='';keyboardMode();});
-      await page.evaluate(()=>{draft.value='A multiline reply stays in its own pane.\nThe statusline remains visible.';transcript.scrollTop=0;document.querySelector('.top').scrollTop=0;document.querySelector('.thread-head').scrollTop=0;document.querySelector('#composer').scrollTop=0;});
+      await page.evaluate(()=>{draft.value='A multiline reply stays in its own pane.\nThe statusline remains visible.';transcript.scrollTop=0;document.querySelector('.thread-head').scrollTop=0;document.querySelector('#composer').scrollTop=0;});
       await settle();await root();
       const normal=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString('base64'));
       await fs.writeFile(path.join(out,`normal-${size.join('x')}.png`),Buffer.from(normal,'base64'));
@@ -80,6 +80,6 @@ const path=require('node:path');
     async function settle(){await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));}
     async function root(){await settle();const state=await page.evaluate(()=>({height:document.documentElement.scrollHeight,client:document.documentElement.clientHeight,width:document.documentElement.scrollWidth,viewport:innerWidth,top:document.scrollingElement.scrollTop,left:document.scrollingElement.scrollLeft,body:document.body.scrollTop,bodyHeight:document.body.scrollHeight,bodyClient:document.body.clientHeight}));assert.equal(state.height,state.client,JSON.stringify(state));assert.equal(state.bodyHeight,state.bodyClient,JSON.stringify(state));assert.equal(state.width,state.viewport);assert.equal(state.top,0);assert.equal(state.left,0);assert.equal(state.body,0);}
     async function inside(selector){assert.ok(await page.locator(selector).evaluate(n=>{const r=n.getBoundingClientRect(),d=n.closest('dialog').getBoundingClientRect();return r.top>=d.top && r.bottom<=d.bottom && r.top>=0 && r.bottom<=innerHeight;}),selector+' reachable inside dialog');}
-    async function shell(){return page.evaluate(()=>['.top','#statusline'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();if(r.top<0||r.bottom>innerHeight+.1)throw Error(s+' outside viewport');return [r.top,r.bottom];}));}
+    async function shell(){return page.evaluate(()=>['#conversation-winbar','#statusline'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();if(r.top<0||r.bottom>innerHeight+.1)throw Error(s+' outside viewport');return [r.top,r.bottom];}));}
   } finally {await app?.close();await fs.rm(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

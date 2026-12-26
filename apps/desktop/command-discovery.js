@@ -9,18 +9,8 @@
   entry.id='command-entry';
   entry.type='button';
   entry.textContent='Commands';
-  let entryOrigin=null;
-  entry.onpointerdown=()=>{entryOrigin=document.activeElement;};
-  entry.onclick=()=>{
-    const previous=document.activeElement;
-    if(previous===entry) {
-      const target=entryOrigin?.isConnected && !['text','dialog'].includes(effectiveScope(entryOrigin).scope)?entryOrigin:newThread.active?newThread.editor.view.contentDOM:pane==='composer'?composer.view.contentDOM:$(pane==='navigator'?'navigator':'conversation');
-      target.focus({preventScroll:true});
-    }
-    entryOrigin=null;
-    showPicker('commands');
-  };
-  $('find').before(entry);
+  entry.onclick=()=>showPicker('commands');
+  $('open-usage').before(entry);
   const tab=document.createElement('button');
   tab.type='button';
   tab.dataset.picker='commands';
@@ -51,6 +41,7 @@
   }
   function refresh() {
     entry.title=Keymaps.actions.commands[0]+keyHint('commands');
+    entry.dataset.key=primaryMappingLabel('commands');
     tab.title=entry.title;
   }
   root.CommandDiscovery={hide,schedule,refresh};

@@ -36,7 +36,7 @@ const out=process.argv[2];
     throw Error('Unexpected fixture path '+u.pathname);
    };
   });
-  await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#key-form').evaluate(f=>f.requestSubmit(document.getElementById('save-key')));
+  await page.locator('#status-connection').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#key-form').evaluate(f=>f.requestSubmit(document.getElementById('save-key')));
   await page.waitForFunction(()=>workTree.state.updated>0&&!navigating);
  }
  async function shot(name){if(!out)return;await fs.mkdir(out,{recursive:true});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const png=await app.evaluate(async({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];if(w.isVisible()||w.isFocused())throw Error('Test became visible');return(await w.capturePage()).toPNG().toString('base64');});await fs.writeFile(path.join(out,name),Buffer.from(png,'base64'));}
@@ -87,7 +87,7 @@ const out=process.argv[2];
   assert.equal(posts.length,2);assert.equal(posts[1].body.requestId,failed.requestId);
   assert.deepEqual(posts[1].body.model,{modelId:'catalog-sol',reasoningMode:'high',modes:{fast:true}});assert.equal(posts[1].body.machineSize,'medium');assert.equal(posts[1].body.projectId,'p2');
   assert.equal(await page.locator('#projects').inputValue(),'p2');assert.ok(await page.locator('#threads [data-id^="created-"]').count());
-  await page.locator('#back').click();await page.getByRole('heading',{name:'Inspect the signed bundle'}).waitFor();await page.locator('#forward').click();await page.getByRole('heading',{name:'Review streaming lifecycle'}).waitFor();
+  await page.evaluate(()=>runKeyAction('back'));await page.getByRole('heading',{name:'Inspect the signed bundle'}).waitFor();await page.evaluate(()=>runKeyAction('forward'));await page.getByRole('heading',{name:'Review streaming lifecycle'}).waitFor();
   await page.locator('#new-thread-button').click();await page.waitForFunction(()=>newThread.ready);assert.equal(await page.locator('#new-model').inputValue(),'catalog-sol');assert.equal(await page.locator('#new-reasoning').inputValue(),'high');assert.equal(await page.locator('#new-size').inputValue(),'medium');
   await page.locator('#new-model').selectOption('catalog-fable');await page.locator('#new-reasoning').selectOption('max');await page.locator('[data-mode="pro"]').check();await page.locator('[data-mode="ultrafast"]').check();assert.equal(await page.locator('[data-mode="fast"]').isDisabled(),true);
   await page.locator('#new-prompt').fill('Second independent request');await page.locator('#new-submit').click();await page.waitForFunction(()=>!newThread.busy&&!navigating&&!workTree.busy);

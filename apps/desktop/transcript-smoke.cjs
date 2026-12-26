@@ -29,7 +29,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     throw Error('Unexpected fixture route');
    };
   });
-  await page.locator('#connect').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#key-form').evaluate(f=>f.requestSubmit(document.getElementById('save-key')));
+  await page.locator('#status-connection').click();await page.locator('#key').fill('capy_'+'x'.repeat(43));await page.locator('#key-form').evaluate(f=>f.requestSubmit(document.getElementById('save-key')));
   await page.waitForFunction(()=>!navigating&&workTree.loaded);
   await app.evaluate(()=>{global.failPage=6;});
   await page.locator('#threads [data-id="t1"]').click();await page.waitForFunction(()=>!navigating&&!messageBusy);
@@ -66,7 +66,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await app.evaluate(()=>{global.repeated=false;global.delayPage=6;});
   await page.locator('#refresh').click();await page.locator('#threads [data-id="t2"]').click();await page.waitForFunction(()=>!navigating&&!messageBusy);await page.waitForTimeout(300);
   assert.equal(await page.locator('#entries article').count(),1);assert.match(await page.locator('#entries').innerText(),/Other conversation/);
-  await page.locator('#back').click();await page.waitForFunction(()=>!navigating&&!messageBusy);
+  await page.evaluate(()=>runKeyAction('back'));await page.waitForFunction(()=>!navigating&&!messageBusy);
   assert.equal(await page.locator('#entries article').count(),8);
   await page.setViewportSize({width:1400,height:950});await shot('transcript.png');
   console.log('PASS hidden multi-turn DOM: automatic sparse continuation and retry, bounded batches, overlap, refresh, selection, repeated cursor, stale response and history');

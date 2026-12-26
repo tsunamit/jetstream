@@ -90,7 +90,7 @@ const path = require('node:path');
     const saved = await page.evaluate(() => chatPosition);
     await page.getByRole('button',{name:/Review the command palette/}).click();
     await page.waitForFunction(() => thread.id === 't2' && !navigating);
-    await page.locator('#back').click(); await page.waitForFunction(() => thread.id === 't1' && !navigating);
+    await page.evaluate(()=>runKeyAction('back')); await page.waitForFunction(() => thread.id === 't1' && !navigating);
     assert.ok(await page.evaluate(() => chatText().pieces.some(p => p.start <= chatPosition && p.end > chatPosition)));
     assert.ok(await page.evaluate(() => chatPosition) <= saved);
     assert.equal(await page.evaluate(() => chatText().text.slice(chatPosition,chatPosition + 5)),'Omega');

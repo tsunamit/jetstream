@@ -313,8 +313,6 @@ function captureView() {
 }
 
 function historyControls() {
-  $('back').disabled = historyIndex <= 0;
-  $('forward').disabled = historyIndex >= history.length - 1;
   projectPicker.disabled = !projectPicker.options.length;
 }
 
@@ -405,8 +403,6 @@ async function traverseHistory(delta) {
   } finally { navigating = false; historyControls(); }
 }
 
-$('back').onclick = () => traverseHistory(-1).catch(fail);
-$('forward').onclick = () => traverseHistory(1).catch(fail);
 
 function displayThread(item, savedMessages) {
   document.querySelector('.image-viewer')?.close();
@@ -624,10 +620,12 @@ async function changeConnection(action) {
   } catch (error) { $('connection-mode').value = demoMode ? 'mock' : 'live'; if (thread) liveStream.select(thread); throw error; }
   finally { document.body.inert = false; changingConnection = false; }
 }
-$('connection-mode').onchange = () => changeConnection(() => desk.setMode($('connection-mode').value)).catch(fail);
+$('connection-mode').onchange = () => { $('key-error').textContent = ''; changeConnection(() => desk.setMode($('connection-mode').value)).catch(error => { if (connection.open) $('key-error').textContent = error.message; else fail(error); }); };
 $('forget-key').onclick = () => changeConnection(() => desk.forgetKey()).catch(error => $('key-error').textContent = error.message);
 $('help').onclick = () => { clearKeySequence(); shortcuts.showModal(); };
 $('connect').onclick = () => { clearKeySequence(); $('key-error').textContent = ''; connection.showModal(); $('key').focus(); };
+$('status-connection').onmousedown = event => event.preventDefault();
+$('status-connection').onclick = () => $('connect').click();
 $('close-connect').onclick = () => connection.close();
 connection.onclose = () => { $('key').value = ''; };
 $('key-form').onsubmit = async event => {
@@ -702,7 +700,6 @@ desk.status().then(async status => {
   $('saved-key-status').textContent = status.saved ? 'A saved key is available. Mock keeps it dormant.' : 'No saved key. Environment credentials are never saved automatically.';
   if (status.warning) $('saved-key-status').textContent += ' ' + status.warning;
   $('forget-key').disabled = !status.saved && !status.connected;
-  $('connect').textContent = demoMode ? 'Connect live' : 'Connect';
   $('connection-state').textContent = demoMode ? 'DEMO · SAMPLE DATA' : status.connected ? 'CONNECTED' + (status.source === 'session' ? ' · SESSION ONLY' : status.source === 'environment' ? ' · ENV' : '') : 'OFFLINE';
   if (status.dev && await devReload.restore(status)) return;
   if (status.connected) await projects();

@@ -58,7 +58,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     assert.equal(await page.evaluate(()=>commandRuns),1,'Enter dispatches the registry handler exactly once');
     assert.equal(await page.evaluate(()=>picker.open),false);
     await page.evaluate(()=>focusWindow('conversation'));
-    await page.locator('#command-entry').click();await page.locator('#picker[open]').waitFor();
+    await page.locator('#workspace-actions>summary').click();await page.locator('#command-entry').click();await page.locator('#picker[open]').waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(()=>document.activeElement===$('conversation')),true,'Mouse entry cancels back to the originating window');
     await page.locator('#keymaps-button').click();

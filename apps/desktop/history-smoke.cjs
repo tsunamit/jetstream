@@ -14,14 +14,14 @@ const path = require('node:path');
     const state = () => page.evaluate(() => ({ index: historyIndex, length: history.length, id: thread?.id, target: updateTarget, scroll: transcript.scrollTop, focus: document.activeElement.id, pane }));
     const settled = () => page.waitForFunction(() => !navigating && historyIndex >= 0);
     const key = async chord => { await page.keyboard.press(chord); await settled(); };
-    const back = async () => { await page.locator('#back').click(); await settled(); };
-    const forward = async () => { await page.locator('#forward').click(); await settled(); };
+    const back = async () => { await page.evaluate(()=>runKeyAction('back')); await settled(); };
+    const forward = async () => { await page.evaluate(()=>runKeyAction('forward')); await settled(); };
     await page.getByRole('heading', { name: 'Tighten the release checklist' }).waitFor();
     await settled();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1140, 600));
     assert.equal((await state()).length, 1);
-    assert.equal(await page.locator('#back').isDisabled(), true);
-    assert.equal(await page.locator('#forward').isDisabled(), true);
+    assert.equal(await page.evaluate(()=>historyIndex<=0), true);
+    assert.equal(await page.evaluate(()=>historyIndex>=history.length-1), true);
     await page.locator('#conversation').focus();
     await key('Control+o');
     assert.equal((await state()).index, 0);
@@ -101,7 +101,7 @@ const path = require('node:path');
     }
     await key('Alt+ArrowRight');
     assert.equal((await state()).id, 't2');
-    assert.equal(await page.locator('#forward').isDisabled(), true);
+    assert.equal(await page.evaluate(()=>historyIndex>=history.length-1), true);
     await key('Control+i');
     assert.equal((await state()).id, 't2');
     const tab = await page.evaluate(() => {
@@ -115,12 +115,12 @@ const path = require('node:path');
     assert.notEqual((await state()).focus, focusBeforeTab);
     assert.equal((await state()).id, 't2');
 
-    await page.locator('#help').click();
+    await page.locator('#workspace-actions>summary').click(); await page.locator('#help').click();
     await key('Control+o');
     assert.equal((await state()).id, 't2');
     await page.keyboard.press('Escape');
     await page.evaluate(() => { $('connect').hidden = false; });
-    await page.locator('#connect').click();
+    await page.locator('#status-connection').click();
     await page.locator('#key').fill('not-a-real-key');
     for (const chord of ['Control+o', 'Control+i', 'Alt+ArrowLeft']) await key(chord);
     assert.equal((await state()).id, 't2');
@@ -130,7 +130,7 @@ const path = require('node:path');
     await back();
     await page.getByRole('button', { name: /Clean up onboarding copy/ }).click();
     await settled();
-    assert.equal(await page.locator('#forward').isDisabled(), true);
+    assert.equal(await page.evaluate(()=>historyIndex>=history.length-1), true);
     assert.equal((await state()).length, 3);
     await page.getByRole('button', { name: /Clean up onboarding copy/ }).click();
     await settled();
@@ -165,7 +165,7 @@ const path = require('node:path');
       await fs.writeFile(path.join(process.argv[2], '06-view-history.png'), Buffer.from(png, 'base64'));
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(640, 600));
       await page.waitForFunction(() => innerWidth === 640);
-      for (const id of ['back', 'forward', 'find', 'help']) {
+      for (const id of ['workspace-actions', 'find']) {
         const bounds = await page.locator('#' + id).boundingBox();
         assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 640, id + ' must remain visible at minimum width');
       }
