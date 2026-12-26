@@ -55,6 +55,7 @@
     "web-smoke": "node web/web-smoke.cjs",
     "create-smoke": "node web/create-smoke.cjs",
     "links-smoke": "node web/links-smoke.cjs",
+    "html-smoke": "node web/html-smoke.cjs",
     "agent-phase-smoke": "node web/agent-phase-smoke.cjs",
     "yank-smoke": "node web/yank-smoke.cjs",
     "changelog-smoke": "node web/changelog-smoke.cjs",
