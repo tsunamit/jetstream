@@ -77,7 +77,9 @@ On an Apple Silicon Mac with Node 22.12+, run `npm ci && npm run pack`. This cre
 
 **Local alpha updates.** Install this build once at `~/Applications/Jetstream.app`. In the sidebar, choose **☰ → Update from main**. Jetstream needs GitHub HTTPS access, Xcode Command Line Tools and Node/npm (Homebrew, `/usr/local/bin` or `~/.nvm`). It runs code from `tsunamit/jetstream` main and its locked dependencies as your user. Nothing checks for updates in the background.
 
-Follow the build in the update window. Press `q` or `Esc` to hide it and `⌘⇧U` to reopen it. Once Jetstream verifies the build, click **Restart** or press `r` to apply it. You can choose **Later** and keep working. Quitting instead discards the staged build. Finish drafts and active sends first, and use a saved Live key. Jetstream checks again before restart rather than writing drafts or session keys to disk. If macOS rejects the launch, Jetstream tries to restore the previous app. After a successful launch it removes the old copy once it’s no longer in use.
+Follow the build in the update window. Press `q` or `Esc` to hide it and `⌘⇧U` to reopen it. Once Jetstream verifies the build, click **Restart** or press `r` to apply it. You can choose **Later** and keep working. Quitting instead discards the staged build.
+
+Drafts don't block the build. Open a draft row to review it, then return with `⌘⇧U`. Other accounts and modes show only a count. Switch back to review those drafts. **Force restart** (`f`) asks for confirmation before losing session drafts and local outbox records across all accounts. Cancel is the default. Active sends still need to finish, and Live requires a saved key. If macOS rejects the launch, Jetstream tries to restore the previous app. After a successful launch it removes the old copy once it’s no longer in use.
 
 ### Rename compatibility
 

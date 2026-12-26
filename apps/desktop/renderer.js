@@ -606,10 +606,49 @@ function updateSend() {
 
 const shortcuts = $('shortcuts'), connection = $('connection');
 let changingConnection = false;
-function updateBlocker() {
-  if (pending || newThread.busy || changingConnection || document.body.inert || document.querySelector('dialog[open]:not(#mac-update)'))
+function updateDrafts() {
+  const rows = new Map(drafts);
+  if (thread) rows.set(thread.id, draft.value);
+  const items = new Map([...newThread.items(), ...history.map(view => view.item), thread].filter(Boolean).map(item => [item.id,item]));
+  const saved = new Map([...outgoing.items.values()].map(entry => [entry.saved,entry]));
+  const prior = new Map([...replyEdit.items].map(([id,edit]) => [edit.saved,id]));
+  const result = [];
+  for (const [key,text] of rows) {
+    if (!text?.trim()) continue;
+    const creation = newThread.drafts.find(item => item.key === key);
+    if (creation) {
+      const kind = creation.kind === 'captain' ? 'New Captain' : 'New thread';
+      result.push({label:kind + ' · ' + newThread.projectName(creation.projectId), open:() => newThread.show(creation)});
+      continue;
+    }
+    const entry = saved.get(key);
+    const id = entry?.threadId ?? prior.get(key) ?? key;
+    const item = items.get(id);
+    const kind = entry ? entry.receiptId ? 'Outbox' : 'Unconfirmed send' : prior.has(key) ? 'Saved reply' : replyEdit.items.has(id) ? 'Edit' : 'Reply';
+    const label = kind + ' · ' + (item?.code || item?.title || item?.name || (/^[\w-]+$/.test(id) ? id : 'Unavailable'));
+    result.push({label, open:item && (() => openThread(item,{projectId:item.projectId,focus:'draft'}).catch(fail))});
+  }
+  return result;
+}
+function reviewUpdateDrafts() {
+  const rows = updateDrafts();
+  const list = $('update-drafts');
+  list.replaceChildren(...rows.map(({label,open}) => {
+    const row = document.createElement(open ? 'button' : 'div');
+    row.textContent = open ? label : label + ' — reopen the original project or check access.';
+    if (open) row.onclick = event => {
+      if (!event.isTrusted || changingConnection || newThread.busy) return;
+      $('mac-update').close();
+      open();
+    };
+    return row;
+  }));
+  return rows.map(row => row.label);
+}
+function updateBlocker(includeDrafts = true) {
+  if (pending || outgoing.queued || newThread.busy || changingConnection || document.body.inert || document.querySelector('dialog[open]:not(#mac-update)'))
     return 'Finish the current action before updating.';
-  if (draft.value || [...drafts.values()].some(Boolean) || replyEdit.items.size || outgoing.queued)
+  if (includeDrafts && updateDrafts().length)
     return 'Finish or clear your drafts before updating. Drafts only live in this session.';
   return '';
 }

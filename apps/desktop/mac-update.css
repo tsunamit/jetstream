@@ -23,4 +23,9 @@
 #mac-update button { white-space: pre; border: 0; padding: .4em 1ch; }
 #mac-update #update-action { color: var(--hl-select-fg); background: var(--hl-select); }
 #mac-update #update-hide { margin-left: auto; }
+#mac-update #update-drafts { max-height: 30vh; overflow: auto; margin: 0 1ch 1em; }
+#mac-update #update-drafts:empty { display: none; }
+#mac-update #update-drafts > * { display: block; text-align: left; white-space: normal; overflow-wrap: anywhere; padding: .4em 1ch; }
+#mac-update #update-drafts button:focus { background: var(--hl-cursorline); color: var(--hl-info); }
+#mac-update #update-force { color: var(--hl-error); }
 #mac-update button:hover { text-decoration: underline; }

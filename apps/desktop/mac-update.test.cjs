@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
-const {install, handoff} = require('./mac-update.cjs');
+const {install, handoff, approveRestart} = require('./mac-update.cjs');
 const {execFile} = require('node:child_process');
 const exec = require('node:util').promisify(execFile);
 
@@ -23,6 +23,21 @@ async function fixture(t) {
     }
   };
 }
+
+test('only explicit confirmation allows a restart with session drafts', async () => {
+  const drafts = {labels:['Reply · JET-123'], other:2};
+  assert.equal(await approveRestart('restart', {labels:[], other:0}), true);
+  await assert.rejects(approveRestart('restart', drafts), /Review your drafts/);
+  for (const response of [0,1,-1]) {
+    assert.equal(await approveRestart('force', drafts, options => {
+      assert.equal(options.buttons[options.defaultId], 'Cancel');
+      assert.equal(options.buttons[options.cancelId], 'Cancel');
+      assert.match(options.message, /3 session items/);
+      assert.match(options.detail, /JET-123\n2 in other accounts/);
+      return {response};
+    }), response === 1);
+  }
+});
 
 test('matching main skips restart guards, staging and build; lookup errors never trigger a build', async t => {
   const options = await fixture(t);

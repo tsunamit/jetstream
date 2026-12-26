@@ -24,6 +24,17 @@ function fixture(t, {calls = {}, ...options} = {}) {
   return {desk, connection, published, calls, emit:(...args) => emit(...args)};
 }
 
+test('update counts only nonblank drafts outside the current scope', async t => {
+  const {desk, connection} = fixture(t);
+  desk.operations.stashDrafts([['a',''],['b',' \n'],['c','private']]);
+  assert.equal(desk.otherDraftCount(), 0);
+  connection.demo = false;
+  connection.key = 'another';
+  desk.changed();
+  assert.equal(desk.otherDraftCount(), 1);
+  assert.deepEqual(desk.operations.status().drafts, []);
+});
+
 test('a retried send reaches the provider once and rejects a reused ID with different text', async t => {
   const {desk, calls} = fixture(t);
   const [first, second] = await Promise.all([desk.invoke('send', ['t1', 'Hello', key]), desk.invoke('send', ['t1', 'Hello', key])]);

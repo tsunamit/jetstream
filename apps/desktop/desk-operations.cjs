@@ -237,8 +237,12 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
   }
   return {
     operations, provider, attachment, invoke, changed,
-    hasOtherDrafts() {
-      return [...sessionDrafts].some(([scope, rows]) => scope !== provider.scope && rows.some(([,text]) => text));
+    otherDraftCount() {
+      let count = 0;
+      for (const [scope, rows] of sessionDrafts) {
+        if (scope !== provider.scope) count += rows.filter(([,text]) => text.trim()).length;
+      }
+      return count;
     },
     useConnection(value) { connection = value; },
     useConfig(value) { userConfig = value; },

@@ -98,6 +98,7 @@ app.whenReady().then(async () => {
     if (process.execPath === path.join(target, 'Contents/MacOS/Jetstream') && !process.argv.some(arg => arg.startsWith('--user-data-dir='))) {
       const original = await fs.lstat(target);
       const running = require('./changelog.json').head;
+      const {install, approveRestart} = require('./mac-update.cjs');
       let state = {phase:'idle', steps:[]};
       let confirm;
       const publish = () => window.webContents.send('alpha:status', state);
@@ -106,18 +107,23 @@ app.whenReady().then(async () => {
         publish();
       };
       const check = async () => {
-        const blocked = await window.webContents.executeJavaScript('updateBlocker()');
+        const blocked = await window.webContents.executeJavaScript('updateBlocker(false)');
         if (blocked) throw Error(blocked);
         if (connection.source === 'session' || connection.source === 'environment')
           throw Error('Save your Live connection before updating. A session key cannot survive a restart.');
-        if (desk.hasOtherDrafts()) throw Error('Finish drafts in your other accounts or modes before updating.');
         if (connection.busy || connection.activeWrites) throw Error('Wait for the active operation to finish.');
+      };
+      const review = async () => {
+        const labels = await window.webContents.executeJavaScript('reviewUpdateDrafts()');
+        const other = desk.otherDraftCount();
+        state = {...state, count:labels.length + other, other};
+        return {labels, other, scope:desk.provider.scope};
       };
       window.webContents.on('did-finish-load', publish);
       ipcMain.on('alpha:update', async (event, action) => {
         if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== pageURL) return;
-        if (action === 'restart') {
-          confirm?.();
+        if (['restart','force','refresh'].includes(action)) {
+          confirm?.(action);
           confirm = null;
           return;
         }
@@ -125,7 +131,7 @@ app.whenReady().then(async () => {
         state = {phase:'busy', steps:[]};
         publish();
         try {
-          const result = await require('./mac-update.cjs').install({home, target, original, running,
+          const result = await install({home, target, original, running,
             progress,
             ready: async (freeze, discard) => {
               if (!freeze) return check();
@@ -133,9 +139,19 @@ app.whenReady().then(async () => {
               try {
                 state = {...state, phase:'ready'};
                 for (;;) {
-                  await new Promise(resolve => { confirm = resolve; publish(); });
-                  window.setEnabled(false);
-                  try { await check(); break; }
+                  await review();
+                  const choice = await new Promise(resolve => { confirm = resolve; publish(); });
+                  state.error = '';
+                  if (choice === 'refresh') continue;
+                  try {
+                    await check();
+                    const before = await review();
+                    if (!await approveRestart(choice, before, options => dialog.showMessageBox(window, options))) continue;
+                    window.setEnabled(false);
+                    if (JSON.stringify(await review()) !== JSON.stringify(before)) throw Error('Drafts changed. Review them again.');
+                    await check();
+                    break;
+                  }
                   catch (error) {
                     if (window.isDestroyed()) throw error;
                     window.setEnabled(true);
