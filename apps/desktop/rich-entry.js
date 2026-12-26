@@ -43,6 +43,41 @@ function button(label, action, scope = () => true) {
   return node;
 }
 
+const fileKinds = file => ({
+  html:/^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || ''),
+  image:/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType),
+  audio:/^audio\/[a-z0-9.+-]+$/i.test(file.mediaType || '')
+});
+let playing = null;
+function stopAudio() {
+  const current = playing;
+  playing = null;
+  current?.audio?.pause();
+  if (current) current.node.textContent = 'Play';
+}
+function playButton(threadId, fileId, scope) {
+  let data;
+  return button('Play', async (node, valid) => {
+    const stopping = playing?.node === node;
+    stopAudio();
+    if (stopping) return;
+    const current = playing = {node};
+    try {
+      data ??= (await window.desk.media(threadId, fileId, 'audio')).data;
+      if (playing !== current || !valid()) return;
+      const audio = current.audio = new Audio(data);
+      audio.onended = () => { if (playing === current) stopAudio(); };
+      audio.ontimeupdate = () => { if (playing === current && !node.isConnected) stopAudio(); };
+      await audio.play();
+      if (playing === current) node.textContent = 'Stop';
+    } catch (error) {
+      if (playing !== current) return;
+      playing = null;
+      throw error;
+    }
+  }, scope);
+}
+
 const automaticImages = new WeakMap();
 const imageObserver = new IntersectionObserver(entries => {
   for (const entry of entries) if (entry.isIntersecting) {
@@ -76,7 +111,7 @@ async function render(item, threadId, scope = () => true) {
     const target = ReferenceTargets.resolve(href,context);
     if(target?.kind==='attachment') {
       const file=item.attachments.find(row=>row.file.fileId===target.fileId).file;
-      return {...target,threadId,messageId:item.id,image:/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)};
+      return {...target,threadId,messageId:item.id,...fileKinds(file)};
     }
     return target;
   };
@@ -110,7 +145,7 @@ async function render(item, threadId, scope = () => true) {
     box.className = 'attachment';
     const name = document.createElement('a');
     name.textContent = title || file.name || 'Attachment';
-    const target={kind:'attachment',threadId,messageId:item.id,fileId:file.fileId,label:title || file.name || 'Attachment',snapshot,html:/^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || ''),image:/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)};
+    const target={kind:'attachment',threadId,messageId:item.id,fileId:file.fileId,label:title || file.name || 'Attachment',snapshot,...fileKinds(file)};
     referenceNavigation.bind(name,target);
     box.append(name);
     if (/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)) {
@@ -146,7 +181,8 @@ async function render(item, threadId, scope = () => true) {
       automaticImages.set(box, () => loadImage(true));
       box.dataset.autoImage = '';
     }
-    if (!target.html) box.append(renderButton('Save file…', async (node, valid) => {
+    if (target.audio) box.append(playButton(threadId, file.fileId, scope));
+    box.append(renderButton('Save file…', async (node, valid) => {
       const result = await window.desk.media(threadId, file.fileId, 'save');
       if (!valid()) return;
       node.textContent = result.canceled ? 'Save file…' : 'Saved · save again…';
