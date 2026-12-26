@@ -22,3 +22,7 @@ test('a saved choice wins, and None or a removed sound stays silent', () => {
 test('unreadable saved choices fall back to the defaults', () => {
   for (const text of [null, '', '{', '[]', 'null', '3']) assert.deepEqual(Sounds.parse(text), {});
 });
+test('volume defaults to 100% and keeps a saved level from 0 to 100', () => {
+  for (const text of [null, '', 'loud', '-5', '101', '50.5', '{}']) assert.equal(Sounds.parseVolume(text), 100);
+  assert.deepEqual(['0', '35', '100'].map(Sounds.parseVolume), [0, 35, 100]);
+});

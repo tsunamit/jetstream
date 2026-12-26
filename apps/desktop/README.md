@@ -58,16 +58,18 @@ Other devices need HTTPS. Over plain `http://<LAN address>` the browser withhold
 
 ## Sound effects
 
-**Settings → Sound effects** lists each action that can have a sound. Choices are saved per device, like the theme. Everything is set up at the top of `sounds.js`:
+**Settings → Sound effects** has one volume slider for every sound, and lists each action that can have one. Choices are saved per device, like the theme. Everything is set up at the top of `sounds.js`:
 
 - **Add a sound:** put `sounds/<id>.wav` in place and add `<id>:'Name'` to `library`. It appears in every menu.
 - **Add an action:** add an entry to `actions`, then call `Sounds.play('<action>')` where the action happens. It starts at None unless the entry has a `sound`.
 
 A sound plays only when something changes: marking a thread that is already marked, or switching to the thread already open, is silent. Repeats restart the sound instead of stacking it. `node sounds/generate.cjs` makes Tap and Flick from sine waves.
 
-Volume is set in the files, because Safari on iPad ignores volume set by a page. Match new sounds to Tap: its loudest 50 ms measures -24.5 dB, K-weighted.
+**Volume:** 100% plays each file as it is, and 0% is silent. Releasing the slider, or pressing an arrow key on it, plays a sound at the new level. Sounds played through `Sounds.play` follow it with no extra work. Safari on iPhone ignores `audio.volume`, so when a browser ignores it, `sounds.js` sets the level with a Web Audio gain node instead.
 
-`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, Preview, None and a restart in both apps.
+Loudness between sounds is balanced in the files. Match new sounds to Tap: its loudest 50 ms measures -24.5 dB, K-weighted.
+
+`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, Preview, None, volume and a restart in both apps.
 
 ## macOS standalone preview
 

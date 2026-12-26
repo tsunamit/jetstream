@@ -16,7 +16,7 @@ async function ready(page) {
     window.played = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function() {
-      const entry = {sound:this.src.split('/').at(-1), started:false}; played.push(entry);
+      const entry = {sound:this.src.split('/').at(-1), volume:this.volume, started:false}; played.push(entry);
       return play.call(this).then(() => { entry.started = true; });
     };
   });
@@ -25,9 +25,9 @@ async function check(name, page, restart) {
   const errors = [];
   const watch = () => { page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message)); page.on('console', message => { if (['error', 'warning'].includes(message.type()) && /sound|media|security policy/i.test(message.text())) errors.push(message.text()); }); };
   const press = async keys => { await page.locator('#conversation').focus(); for (const key of keys.split(' ')) await page.keyboard.press(key); };
-  const heard = async (expected, message) => {
+  const heard = async (expected, message, volume = 1) => {
     await page.waitForTimeout(250);
-    assert.deepEqual(await page.evaluate(() => played.splice(0)), expected.map(sound => ({sound:sound + '.wav', started:true})), name + ': ' + message);
+    assert.deepEqual(await page.evaluate(() => played.splice(0)), expected.map(sound => ({sound:sound + '.wav', volume, started:true})), name + ': ' + message);
   };
   const settings = async () => { await (async()=>{ if (await page.evaluate(() => innerWidth <= 600)) await page.locator('#toggle-sidebar').click(); await page.locator('#workspace-actions > summary').click(); })(); await page.locator('#open-settings').click(); await page.locator('#app-settings[open]').waitFor(); };
   const visit = id => page.evaluate(async id => { catalog ??= await client.activity(); await openThread(knownContext(id), {focus:'conversation'}); }, id);
@@ -53,6 +53,23 @@ async function check(name, page, restart) {
   assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight'], ['sound-markSwitch', 'flick', 'None Tap Flick Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight']]);
   if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'sound-settings-' + name + '.png')}); }
   await page.locator('.sound-row button').first().click(); await heard(['tap'], 'Preview plays the selected sound');
+  const volume = () => page.evaluate(() => [Number($('sound-volume').value), $('sound-volume-level').textContent, localStorage.getItem(Sounds.volumeKey)]);
+  assert.deepEqual(await volume(), [100, '100%', null], name + ': volume starts at 100%');
+  await page.locator('#sound-volume').focus();
+  await page.keyboard.press('ArrowLeft'); await heard(['tap'], 'an arrow key plays the new level', .95);
+  await page.keyboard.press('Home'); await heard(['tap'], '0% mutes', 0); assert.deepEqual(await volume(), [0, '0%', '0']);
+  await page.locator('.sound-row button').first().click(); await heard(['tap'], 'Preview is muted at 0%', 0);
+  const track = await page.locator('#sound-volume').boundingBox();
+  await page.mouse.move(track.x + track.width * .2, track.y + track.height / 2); await page.mouse.down();
+  await page.mouse.move(track.x + track.width / 2, track.y + track.height / 2, {steps:5}); await heard([], 'dragging is silent');
+  await page.mouse.up(); await heard(['tap'], 'releasing the slider plays the new level', .5); assert.deepEqual(await volume(), [50, '50%', '50']);
+  if (shots) await page.screenshot({path:path.join(shots, 'sound-volume-' + name + '.png')});
+  await page.locator('.sound-row button').nth(1).click(); await heard(['flick'], 'Preview uses the volume', .5);
+  await page.keyboard.press('Escape');
+  await press('Space 1'); await heard(['flick'], 'switching uses the volume', .5);
+  await page.evaluate(() => setMarks([])); await press('Space a'); await heard(['tap'], 'marking uses the volume', .5);
+  await visit(ids[1]); await press('Space a'); await heard(['tap'], 'marking again uses the volume', .5);
+  await settings();
   await page.locator('#sound-mark').selectOption('flick'); await page.locator('#sound-markSwitch').selectOption('none');
   assert.equal(await page.locator('.sound-row button').nth(1).isDisabled(), true, 'None has nothing to preview');
   await page.keyboard.press('Escape');
@@ -61,8 +78,9 @@ async function check(name, page, restart) {
   page = await restart(); watch(); await ready(page);
   await settings();
   assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => node.value)), ['flick', 'none'], name + ': choices survive a restart');
+  assert.deepEqual(await page.evaluate(() => [$('sound-volume').value, $('sound-volume-level').textContent]), ['50', '50%'], name + ': volume survives a restart');
   await page.keyboard.press('Escape');
-  await page.evaluate(() => setMarks([])); await visit(ids[1]); await press('Space a'); await heard(['flick'], 'the saved mark sound plays after a restart');
+  await page.evaluate(() => setMarks([])); await visit(ids[1]); await press('Space a'); await heard(['flick'], 'the saved mark sound plays after a restart', .5);
   await visit(ids[0]); await press('Space 1'); await heard([], 'saved None stays silent after a restart'); assert.equal(await page.evaluate(() => thread.id), ids[1]);
   await page.setViewportSize({width:390, height:760}).catch(() => {});
   if (name === 'web') {
@@ -71,6 +89,23 @@ async function check(name, page, restart) {
     if (shots) await page.screenshot({path:path.join(shots, 'sound-settings-narrow.png')});
   }
   assert.deepEqual(errors, []);
+}
+async function checkLockedVolume(context) {
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'volume', {get:() => 1, set() {}});
+    window.gains = [];
+    const createGain = AudioContext.prototype.createGain;
+    AudioContext.prototype.createGain = function() { const gain = createGain.call(this); gains.push(gain); return gain; };
+  });
+  await page.goto(base); await ready(page);
+  await page.locator('#workspace-actions > summary').click(); await page.locator('#open-settings').click();
+  const levels = async () => { await page.waitForTimeout(250); return page.evaluate(() => [played.splice(0).map(entry => entry.started), gains.map(gain => [gain.gain.value, gain.context.state])]); };
+  await page.locator('#sound-volume').focus();
+  await page.keyboard.press('End'); assert.deepEqual(await levels(), [[true], []], 'a locked volume needs no gain at 100%');
+  await page.keyboard.press('Home'); assert.deepEqual(await levels(), [[true], [[0, 'running']]], 'a locked volume is silent at 0%');
+  await page.keyboard.press('ArrowRight'); assert.deepEqual((await levels())[1].map(([level, state]) => [level.toFixed(2), state]), [['0.05', 'running']], 'a locked volume follows the slider');
+  await page.close();
 }
 (async () => {
   assert(executablePath, 'Set CHROMIUM_PATH to a Chromium binary.');
@@ -96,7 +131,8 @@ async function check(name, page, restart) {
       const page = browser.pages()[0]; await page.goto(base); return page;
     };
     await check('web', await launchWeb(), async () => { await browser.close(); return launchWeb(); });
-    console.log('PASS sound effects on Mac and web: mark, switch, Marks list, preview, None, repeats and restart');
+    await checkLockedVolume(browser);
+    console.log('PASS sound effects on Mac and web: mark, switch, Marks list, preview, None, volume, repeats and restart');
   } finally {
     await browser?.close(); await app?.close(); host.kill();
     for (const directory of [macData, webData, webProfile]) fs.rmSync(directory, {recursive:true, force:true});
