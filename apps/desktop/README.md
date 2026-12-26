@@ -55,6 +55,17 @@ Other devices need HTTPS. Over plain `http://<LAN address>` the browser withhold
 
 `npm run web-smoke -- /path/to/screenshots` starts an isolated Mock host and drives Chromium (`CHROMIUM_PATH` if not at a standard path): j/k vs Enter, Ctrl-P/N in tree and picker, Space p f, Ctrl-[, Insert typing, drafts across thread switches and reloads, a Mock send, iPad platform detection, request guards, and keydown-to-paint timings.
 
+## Sound effects
+
+**Settings → Sound effects** lists each action that can have a sound. Choices are saved per device, like the theme. Everything is set up at the top of `sounds.js`:
+
+- **Add a sound:** put `sounds/<id>.wav` in place and add `<id>:'Name'` to `library`. It appears in every menu.
+- **Add an action:** add an entry to `actions`, then call `Sounds.play('<action>')` where the action happens. It starts at None unless the entry has a `sound`.
+
+A sound plays only when something changes: marking a thread that is already marked, or switching to the thread already open, is silent. Repeats restart the sound instead of stacking it. The bundled sounds are original. `node sounds/generate.cjs` makes them from sine waves.
+
+`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, Preview, None and a restart in both apps.
+
 ## macOS standalone preview
 
 On an Apple Silicon Mac with Node 22.12+, run `npm ci && npm run pack`. This creates and ad-hoc signs `dist/Jetstream-darwin-arm64/Jetstream.app`. First launch starts in Mock; later launches restore the selected mode from `connection.json` under Electron userData. Live startup validates its credential before showing connected data. This is a local preview, not notarized or published. `--demo` always overrides to Mock; otherwise `--live` or `CAPY_API_KEY` overrides to Live. At startup, environment takes precedence over a saved key but is never saved automatically. A manually entered key becomes the active session credential. Do not package over a running session’s bundle: package in fresh staging and exchange whole bundles, retaining the old one until that session exits.

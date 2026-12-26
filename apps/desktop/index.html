@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Jetstream</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="activity.css">
@@ -44,6 +44,7 @@
   <script defer src="new-thread.js"></script>
   <script defer src="central-search.js"></script>
   <script defer src="recent-views.js"></script>
+  <script defer src="sounds.js"></script>
   <script defer src="picker.js"></script>
   <script defer src="panes.js"></script>
   <script defer src="reference-view.js"></script>
@@ -131,6 +132,11 @@
         <div id="theme-options"></div>
       </fieldset>
       <p id="theme-storage" class="muted" role="status">Saved on this device only.</p>
+    </section>
+    <section aria-labelledby="sounds-title">
+      <h3 id="sounds-title">Sound effects</h3>
+      <div id="sound-actions"></div>
+      <p id="sound-status" class="muted" role="status">Saved on this device only.</p>
     </section>
     <nav aria-label="Other settings">
       <button id="settings-keymaps">Keymaps and layout →</button>

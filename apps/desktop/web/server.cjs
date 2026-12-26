@@ -56,16 +56,17 @@ const desk = createDesk({
 const {provider} = desk;
 const pageId = value => /^[a-f0-9-]{36}$/.test(value) ? value : '';
 
-const types = {'.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.json':'application/manifest+json', '.html':'text/html; charset=utf-8', '.woff2':'font/woff2'};
+const types = {'.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.json':'application/manifest+json', '.html':'text/html; charset=utf-8', '.woff2':'font/woff2', '.wav':'audio/wav'};
 const security = {'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer', 'X-Frame-Options':'DENY', 'Cross-Origin-Opener-Policy':'same-origin'};
 function staticPath(pathname) {
   const name = decodeURIComponent(pathname.slice(1));
   if (/^web\/(desk\.js|web\.css|manifest\.webmanifest|icon\.svg|fonts\/[a-z0-9-]+\.woff2)$/.test(name)) return path.join(__dirname, name.slice(4));
   if (/^assets\/[a-z0-9-]+\.png$/.test(name)) return path.join(root, name);
+  if (/^sounds\/[a-z0-9-]+\.wav$/.test(name)) return path.join(root, name);
   if (/^[a-z0-9-]+(\.bundle)?\.(js|css)$/.test(name) && !name.endsWith('-entry.js') && !name.startsWith('dev-')) return path.join(root, name);
   return null;
 }
-const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'";
+const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'";
 async function page() {
   const html = await fsp.readFile(path.join(root, 'index.html'), 'utf8');
   return html
@@ -134,6 +135,12 @@ async function handle(request, response) {
     const bytes = await fsp.readFile(file);
     const etag = '"' + createHash('sha1').update(bytes).digest('base64url') + '"';
     if (request.headers['if-none-match'] === etag) { response.writeHead(304, {...security, ETag:etag, 'Cache-Control':'no-cache'}); return response.end(); }
+    const range = path.extname(file) === '.wav' && /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
+    if (range) {
+      const start = Number(range[1]), end = Math.min(range[2] ? Number(range[2]) : Infinity, bytes.length - 1);
+      if (start > end) return send(416, '', {'Content-Range':'bytes */' + bytes.length});
+      return send(206, request.method === 'HEAD' ? undefined : bytes.subarray(start, end + 1), {'Content-Type':types['.wav'], 'Content-Range':'bytes ' + start + '-' + end + '/' + bytes.length, 'Accept-Ranges':'bytes', ETag:etag, 'Cache-Control':'no-cache'});
+    }
     return send(200, request.method === 'HEAD' ? undefined : bytes, {'Content-Type':types[path.extname(file)] || 'application/octet-stream', ETag:etag, 'Cache-Control':'no-cache'});
   } catch { return send(404, 'Not found'); }
 }

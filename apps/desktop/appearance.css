@@ -94,6 +94,10 @@
 .palette i:last-child { background: var(--hl-warn); }
 [data-theme="orbit"] > .palette i:first-child { background: var(--primary); }
 #theme-options [data-theme="classic"] { --hl-select: #a8c7b0; --hl-info: #a6c7e8; --hl-warn: #e3c482; }
+.sound-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.sound-row label { flex: 1; min-width: 0; margin: 0; color: var(--ink); }
+.sound-row small { display: block; color: var(--muted); }
+.sound-row select { width: 14ch; margin: 0; }
 #app-settings { --panel-highlight: var(--hl-winbar); }
 #app-settings nav { display: flex; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; }
 @media(max-width:680px) {
