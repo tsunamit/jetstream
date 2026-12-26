@@ -57,6 +57,7 @@ function saveName(name) {
   if (!/\.(txt|md|csv|json|pdf|png|jpe?g|gif|webp|zip)$/i.test(safe)) throw new Error('This file type cannot be saved in this preview.');
   return safe;
 }
+const isHTML = file => /^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || '');
 class Previews {
   constructor() { this.cache = new Map(); this.pending = new Map(); this.active = 0; this.queue = []; this.bytes = 0; this.reset(); }
   reset(clear = false) {
@@ -96,4 +97,4 @@ class Previews {
     }
   }
 }
-module.exports = {download, rasterType, safeURL, saveName, Previews};
+module.exports = {download, rasterType, safeURL, saveName, isHTML, Previews};
