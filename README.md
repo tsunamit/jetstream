@@ -6,19 +6,13 @@
 
 Read, reply, and jump between threads without leaving the keyboard.
 
-<a href="docs/images/hero.mp4"><img src="docs/images/hero.gif" alt="Finding a thread, editing a reply with Vim keys, sending it, and moving through a Captain's crew" width="100%"></a>
+<a href="docs/images/hero.mp4"><img src="docs/images/hero.gif" alt="Jumping between marked threads, finding and marking another, replying with Vim keys, opening a Captain's crew, and jumping back to the mark" width="100%"></a>
 
 <sub>Real app, sample data. Click for the full-quality video.</sub>
 
 </div>
 
 ## Your muscle memory works here
-
-### Fuzzy find any thread
-
-`Space` `p` `f` searches every project. `Ctrl` + `n` / `p` moves, `Enter` opens.
-
-<img src="docs/images/search.gif" alt="Typing webhook in the finder, moving through three results, and opening one" width="100%">
 
 ### Jump straight to your marked threads
 
@@ -27,6 +21,12 @@ The fastest way back to the threads you use most. `Space` `a` marks one, then `S
 <img src="docs/images/marks.gif" alt="Marking a thread, jumping between three marks with Space 1, 2 and 3, then moving one to the top of the list" width="100%">
 
 <sub>Inspired by <a href="https://github.com/ThePrimeagen/harpoon">Harpoon</a> by ThePrimeagen.</sub>
+
+### Fuzzy find any thread
+
+`Space` `p` `f` searches every project. `Ctrl` + `n` / `p` moves, `Enter` opens.
+
+<img src="docs/images/search.gif" alt="Typing webhook in the finder, moving through three results, and opening one" width="100%">
 
 ### Edit replies in Vim
 
