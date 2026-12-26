@@ -54,10 +54,11 @@ function rasterType(bytes) {
 
 function saveName(name) {
   const safe = String(name || 'attachment').replace(/[^a-zA-Z0-9._ -]/g, '_').replace(/^\.+/, '').slice(-120);
-  if (!/\.(txt|md|csv|json|pdf|png|jpe?g|gif|webp|zip)$/i.test(safe)) throw new Error('This file type cannot be saved in this preview.');
+  if (!/\.(txt|md|csv|json|log|html?|pdf|docx|xlsx|pptx|png|jpe?g|gif|webp|zip|wav|mp3|m4a|aac|ogg|flac|mp4|mov|webm)$/i.test(safe)) throw new Error('This file type cannot be saved in this preview.');
   return safe;
 }
 const isHTML = file => /^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || '');
+const isAudio = file => /^audio\/[a-z0-9.+-]+$/i.test(file.mediaType || '');
 class Previews {
   constructor() { this.cache = new Map(); this.pending = new Map(); this.active = 0; this.queue = []; this.bytes = 0; this.reset(); }
   reset(clear = false) {
@@ -97,4 +98,4 @@ class Previews {
     }
   }
 }
-module.exports = {download, rasterType, safeURL, saveName, isHTML, Previews};
+module.exports = {download, rasterType, safeURL, saveName, isHTML, isAudio, Previews};

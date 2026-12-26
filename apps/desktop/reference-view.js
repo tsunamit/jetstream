@@ -99,7 +99,7 @@ function showPage(dialog,status,html,label) {
       const {key,code,ctrlKey,metaKey,altKey,shiftKey,repeat}=event;
       if(!dialog.dispatchEvent(new KeyboardEvent('keydown',{key,code,ctrlKey,metaKey,altKey,shiftKey,repeat,bubbles:true,cancelable:true})))event.preventDefault();
     });
-    status.textContent='';
+    status.textContent=page.scripts.length?'Scripts are off here. For the full page, save the file and open it in your browser.':'';
     frame.contentWindow.focus();
   };
   dialog.classList.add('page-viewer');
@@ -134,6 +134,9 @@ async function showReferenceView(target, preview = false) {
     if(code){const pre=document.createElement('pre');pre.textContent=code.textContent;richText.scrollable(pre,'Diagram source · scroll with arrow keys');dialog.append(pre);}
     return;
   }
+  const save=document.createElement('button');save.type='button';save.textContent='Save file…';
+  save.onclick=async()=>{save.disabled=true;try{const result=await desk.media(target.threadId,target.fileId,'save');if(valid())status.textContent=result.canceled?'Save canceled.':'Saved.';}catch(error){if(valid())status.textContent='Could not save this file. '+error.message;}finally{save.disabled=false;}};
+  dialog.append(save);
   if (target.html) {
     status.textContent='Loading page…';
     try {
@@ -142,9 +145,18 @@ async function showReferenceView(target, preview = false) {
     } catch(error) {if(valid())status.textContent='Could not open this page. '+error.message;}
     return;
   }
-  const save=document.createElement('button');save.type='button';save.textContent='Save file…';
-  save.onclick=async()=>{save.disabled=true;try{const result=await desk.media(target.threadId,target.fileId,'save');if(valid())status.textContent=result.canceled?'Save canceled.':'Saved.';}catch{if(valid())status.textContent='File unavailable. Close and retry.';}finally{save.disabled=false;}};
-  dialog.append(save);
+  if (target.audio) {
+    status.textContent='Loading audio…';
+    try {
+      const {data}=await desk.media(target.threadId,target.fileId,'audio');
+      if(!valid())return;
+      const audio=document.createElement('audio');audio.controls=true;audio.src=data;
+      audio.onerror=()=>{status.textContent='This audio format cannot be played here. Save the file to open it in another app.';};
+      dialog.append(audio);status.textContent='';
+      audio.play().catch(()=>{});
+    } catch(error) {if(valid())status.textContent='Could not play this file. '+error.message;}
+    return;
+  }
   if (!target.image) {status.textContent='This file cannot be navigated internally. Use Save file to open it in another app.';return;}
   status.textContent='Loading image…';
   try {

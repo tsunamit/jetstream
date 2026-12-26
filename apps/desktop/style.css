@@ -139,6 +139,7 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 .reference-viewer { max-width:min(960px,90vw); }
 .reference-viewer.page-viewer[open] { width:min(1280px,96vw); max-width:none; height:92vh; max-height:none; display:flex; flex-direction:column; gap:8px; overflow:hidden; }
 .page-viewer > h2, .page-viewer > p { margin:0; }
+.reference-viewer audio { display:block; width:100%; margin-top:12px; }
 .page-viewer > p:empty { display:none; }
 .page-viewer iframe { flex:1; min-height:0; width:100%; border:0; background:#fff; }
 .reference-viewer pre { white-space:pre-wrap; text-align:left; max-height:65vh; overflow:auto; }

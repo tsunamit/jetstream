@@ -43,7 +43,8 @@ test('preview automatic byte budget and data URL cache remain bounded', async ()
 test('rejects unsafe URL schemes, credentials, ports and save extensions', () => {
   for (const url of ['file:///etc/passwd','javascript:alert(1)','data:text/html,test','http://example.com','https://user:secret@example.com','https://example.com:8443']) assert.throws(() => safeURL(url));
   assert.equal(safeURL('https://example.com/image.png').hostname, 'example.com');
-  for (const name of ['file.html','file.svg','run.desktop','run.exe','test.sh']) assert.throws(() => saveName(name));
+  for (const name of ['file.svg','run.desktop','run.exe','test.sh']) assert.throws(() => saveName(name));
+  for (const name of ['page.html','sound.wav','bundle.zip']) assert.equal(saveName(name), name);
   assert.equal(saveName('../../release.txt'), '_.._release.txt');
   assert.throws(() => rasterType(Buffer.from('<svg onload="bad()"/>')));
   assert.equal(rasterType(Buffer.from([137,80,78,71,13,10,26,10])), 'image/png');
