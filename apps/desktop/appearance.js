@@ -2,7 +2,7 @@
   const key = 'jetstream.theme';
   const themes = [
     ['deep-orbit', 'Deep Orbit', 'Electric blue · Black'],
-    ['orbit', 'Orbit', 'Electric blue · Navy'],
+    ['orbit', 'Orbit', 'Electric blue · Obsidian'],
     ['light-orbit', 'Light Orbit', 'Electric blue · Slate'],
     ['oled', 'OLED', 'Mint · True black'],
     ['tokyo-night', 'Tokyo Night', 'Blue · Midnight'],

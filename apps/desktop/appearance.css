@@ -25,17 +25,17 @@
   --orbit-composer: #081127;
 }
 [data-theme="orbit"] {
-  --hl-normal: #0f1524;
-  --hl-normal-nc: #0c111e;
-  --hl-winbar-nc: #172036;
-  --hl-winbar: #202c4a;
-  --hl-border: #33405f;
-  --hl-cursorline: #1a2a50;
-  --hl-comment: #a3b0ca;
-  --orbit-dim: #94a2bd;
-  --orbit-current-row: #1c2745;
-  --orbit-message-dim: #172442;
-  --orbit-composer: #142042;
+  --hl-normal: #121317;
+  --hl-normal-nc: #0d0e11;
+  --hl-winbar-nc: #1b1d22;
+  --hl-winbar: #262931;
+  --hl-border: #383c46;
+  --hl-cursorline: #1d2539;
+  --hl-comment: #a4aab6;
+  --orbit-dim: #959ca9;
+  --orbit-current-row: #21252f;
+  --orbit-message-dim: #1a2030;
+  --orbit-composer: #161b28;
 }
 [data-theme="light-orbit"] {
   --hl-normal: #1d2333;
