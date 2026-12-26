@@ -195,7 +195,7 @@ Type in the bottom prompt to filter. Use arrows or `Ctrl+n` / `Ctrl+p` to move, 
 
 **View stack.** Newest is on top, with the current view selected. `+1` is one Ctrl+I away and `−1` one Ctrl+O away. Enter moves there and keeps the whole stack.
 
-**Marks.** The list opens in Browse: `dd` cuts, `p` / `P` pastes below / above, `J` / `K` moves, `u` undoes. `/` or `i` filters; reordering waits until the filter is clear. The preview has buttons for the same moves. All keys are remappable. Marks are separate from Capy pins in the tree.
+**Marks.** Inspired by [Harpoon](https://github.com/ThePrimeagen/harpoon) by ThePrimeagen. The list opens in Browse: `dd` cuts, `p` / `P` pastes below / above, `J` / `K` moves, `u` undoes. `/` or `i` filters; reordering waits until the filter is clear. The preview has buttons for the same moves. All keys are remappable. Marks are separate from Capy pins in the tree.
 
 Marks and sent times live in this browser or desktop profile, per connected account. They do not sync between devices.
 
