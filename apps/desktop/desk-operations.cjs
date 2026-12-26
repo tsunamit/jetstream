@@ -1,0 +1,237 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const {capyProvider} = require('./provider-capy.cjs');
+const {ProviderSession, ProviderError, opaque} = require('./provider.cjs');
+const {demo} = require('./demo.cjs');
+const {download, Previews} = require('./media.cjs');
+const changelog = require('./changelog.cjs');
+const WorkTree = require('./sidebar-state.js');
+const Workspace = require('./workspace.cjs');
+const ConversationSettings = require('./conversation-settings.js');
+
+const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
+const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
+const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','rate-limited'];
+const redact = message => message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]');
+
+function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider}) {
+  const provider = new ProviderSession();
+  const previews = new Previews();
+  const fixture = demo();
+  const attachments = new Map(), creates = new Map(), sends = new Map(), sessionDrafts = new Map();
+  let connection, userConfig, workspaceRead;
+  let readController = new AbortController(), transcriptController = new AbortController();
+  let configWrite = Promise.resolve();
+
+  const treePath = () => path.join(directory, 'workspace-' + (provider.adapter?.id === 'capy' ? Workspace.scope(connection.key, connection.demo) : provider.scope) + '.json');
+  function remember(id, items) {
+    for (const attachment of Array.isArray(items) ? items : []) {
+      const file = attachment?.file;
+      if (typeof file?.fileId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(file.fileId)) attachments.set(id + ':' + file.fileId, file);
+    }
+  }
+  function abortReads() {
+    provider.stop();
+    previews.reset(true);
+    readController.abort(); readController = new AbortController();
+    workspaceRead = null;
+  }
+  function changed() {
+    onChange();
+    abortReads();
+    const generation = provider.generation + 1;
+    const emit = (batch, page) => {
+      if (provider.generation !== generation) return;
+      for (const frame of batch.events) if (frame.event === 'transcript') remember(batch.id, frame.data.attachments);
+      publish({...batch, context:provider.scope}, page);
+    };
+    const adapter = createAdapter({key:connection.key, mock:connection.demo, fixture, signal:() => readController.signal, transcriptSignal:() => transcriptController.signal, emit});
+    provider.use(adapter, Workspace.scope(connection.key, connection.demo));
+    creates.clear(); sends.clear(); attachments.clear();
+    return connection.status();
+  }
+  async function createOnce(method, capability, input) {
+    if (!provider.describe().capabilities[capability]?.supported) return provider.call(method, input);
+    if (!input || JSON.stringify(input).length > 34000) throw Error('Invalid creation request.');
+    const fingerprint = JSON.stringify([method, input]), prior = creates.get(input.requestId);
+    if (prior) { if (prior.fingerprint !== fingerprint) throw Error('Request ID already belongs to different options.'); return prior.promise; }
+    if (creates.size > 100) throw Error('Creation limit for this session reached. ' + restart + ' to continue.');
+    const promise = provider.call(method, input);
+    creates.set(input.requestId, {fingerprint, promise});
+    try { return await promise; } catch (error) { creates.delete(input.requestId); throw error; }
+  }
+  function attachment(id, fileId) {
+    const generation = connection.generation, mock = connection.demo;
+    const file = attachments.get(id + ':' + fileId);
+    if (!file) throw Error('Open the message carrying this attachment first.');
+    if (Number(file.sizeBytes) > 12 * 1024 * 1024) throw Error('File exceeds 12 MiB.');
+    const load = async (signal = readController.signal) => {
+      if (generation !== connection.generation) throw Error('Connection changed.');
+      if (mock) {
+        if (fileId === 'demo-image') return fs.readFile(path.join(__dirname, 'assets/release-preview.png'));
+        if (fileId === 'demo-checklist') return Buffer.from('Release checklist\n1. Open the packaged app\n2. Run the smoke tests\n3. Confirm rollback steps\n');
+        throw Error('Sample attachment unavailable.');
+      }
+      const ticket = await provider.call('attachment', id, fileId, signal);
+      const bytes = await download(ticket.url, {signal});
+      if (generation !== connection.generation) throw Error('Connection changed.');
+      return bytes;
+    };
+    return {file, load};
+  }
+
+  const shared = {
+    providerInfo: () => provider.describe(),
+    changelog: () => changelog.read(),
+    conversationMetadata: async id => {
+      if (!opaque(id)) throw Error('Invalid conversation ID.');
+      return provider.call('metadata', id);
+    },
+    capacity: () => provider.call('capacity'),
+    usage: () => provider.call('usage'),
+    hostStats: () => require('./host-stats.cjs').read(),
+    providerLimits: service => require('./provider-limits.cjs').limits(service),
+    referenceContext: (kind, id) => provider.call('context', kind, id),
+    threadReadState: async id => {
+      if (!opaque(id)) throw Error('Invalid conversation ID.');
+      const result = await provider.call('readState', id);
+      if (result.id !== id || typeof result.hasUnreads !== 'boolean') throw Error('Read state unavailable.');
+      return {id, hasUnreads:result.hasUnreads};
+    },
+    threadReceipt: async input => {
+      if (!input || Object.keys(input).some(key => !['id','action','eventId'].includes(key)) || !opaque(input.id) || !['read','unread'].includes(input.action) || input.action === 'read' && !opaque(input.eventId)) throw Error('Invalid read receipt.');
+      const result = await provider.call('receipt', input.id, input.action, input.eventId);
+      if (result.id !== input.id || typeof result.hasUnreads !== 'boolean') throw Error('Read state unavailable.');
+      return {id:result.id, hasUnreads:result.hasUnreads};
+    },
+    userConfig: () => userConfig.snapshot(),
+    reloadConfig: () => userConfig.load(),
+    saveConfig: (section, value, revision) => userConfig.update(section, value, revision),
+    migrateToolActivity: value => userConfig.migrateToolActivity(value),
+    layoutState: () => ({config:userConfig.config.layout, error:userConfig.error}),
+    saveLayout: (value, revision) => userConfig.update('layout', value, revision).config.layout,
+    keymaps: () => ({config:userConfig.config.keymaps, error:userConfig.error, repairConfig:null, path:userConfig.file, mac:userConfig.mac}),
+    saveKeymaps: (config, revision) => userConfig.update('keymaps', config, revision),
+    streamAck: (token, sequence, page) => {
+      if (typeof token !== 'string' || !Number.isSafeInteger(sequence)) throw Error('Invalid stream acknowledgment.');
+      provider.ack(token, sequence, page);
+    },
+    stream: (input, page) => {
+      if (input === null) { provider.stop(page); return; }
+      if (!input || Object.keys(input).some(key => !['id','token'].includes(key))) throw Error('Invalid stream request.');
+      provider.stream(input, page);
+    },
+    threadAction: input => provider.call('manage', input),
+    workspaceConfig: async () => {
+      try {
+        if ((await fs.stat(treePath())).size > WorkTree.maxBytes) throw Error('Configuration is too large.');
+        return {config:WorkTree.config(JSON.parse(await fs.readFile(treePath(), 'utf8')))};
+      } catch (error) { return {config:WorkTree.defaults(), error:error.code === 'ENOENT' ? '' : 'Saved work-tree settings were not changed: ' + error.message}; }
+    },
+    saveWorkspaceConfig: async value => {
+      const config = WorkTree.config(value), destination = treePath();
+      configWrite = configWrite.catch(() => {}).then(async () => {
+        await fs.mkdir(directory, {recursive:true});
+        await fs.writeFile(destination + '.tmp', JSON.stringify(config), {mode:0o600});
+        await fs.rename(destination + '.tmp', destination);
+      });
+      await configWrite;
+    },
+    workspace: () => {
+      if (!workspaceRead) {
+        const read = provider.call('workspace').finally(() => { if (workspaceRead === read) workspaceRead = null; });
+        workspaceRead = read;
+      }
+      return workspaceRead;
+    },
+    models: () => provider.call('models'),
+    creationOptions: () => provider.call('creationOptions'),
+    createThread: input => createOnce('create', 'create', input),
+    createCaptain: input => createOnce('createCaptain', 'captainCreation', input),
+    activity: async () => {
+      const data = await shared.workspace();
+      if (connection.demo) return data;
+      return {...data, activity:[...data.threads, ...data.captains].filter(row => row.status === 'working' || row.needsYou || row.owed).map(row => ({id:row.id, threadId:row.id, kind:row.needsYou || row.owed ? 'needs' : 'running', title:row.title || row.name || 'Untitled', detail:'Current API status · ' + WorkTree.status(row), minutes:Math.max(0, (Date.now() - Date.parse(row.lastActivityAt || row.updatedAt)) / 60000)}))};
+    },
+    status: () => ({...connection.status(), provider:provider.describe(), drafts:sessionDrafts.get(provider.scope) || [], dev:null}),
+    stashDrafts: value => {
+      if (!Array.isArray(value) || value.length > 100 || JSON.stringify(value).length > 3000000 || value.some(row => !Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string' || row[0].length > 256 || typeof row[1] !== 'string' || row[1].length > 30000)) throw Error('Invalid drafts.');
+      sessionDrafts.set(provider.scope, value);
+    },
+    connect: async (candidate, save = true) => { await connection.connect(candidate, save); return changed(); },
+    setMode: async mode => { const result = await connection.mode(mode); if (!result.needsKey) changed(); return result; },
+    forgetKey: async () => { await connection.forget(); return changed(); },
+    projects: () => provider.call('projects'),
+    cancelMessages: () => { transcriptController.abort(); transcriptController = new AbortController(); previews.reset(); },
+    threads: (id, cursor) => provider.call('threads', id, cursor),
+    messages: async (id, query) => {
+      const generation = connection.generation;
+      const signal = AbortSignal.any([readController.signal, transcriptController.signal]);
+      const page = await provider.call('messages', id, query);
+      if (generation !== connection.generation || signal.aborted) throw Error('Connection or destination changed.');
+      for (const item of page.items) remember(id, item.attachments);
+      return page;
+    },
+    media: async (id, fileId, action) => {
+      if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','save'].includes(action)) throw Error('Invalid media request.');
+      const {file, load} = attachment(id, fileId);
+      if (action === 'save') return saveFile({id, fileId, file, load});
+      if (!/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)) throw Error('This file is not a supported raster image.');
+      return previews.get(JSON.stringify([connection.generation, id, file]), action === 'auto-preview', load);
+    },
+    messageAction: input => provider.call('messageAction', input),
+    send: (id, text, clientKey, model, editOf) => {
+      if (typeof text !== 'string' || !text.trim() || text.length > 30000 || typeof clientKey !== 'string' || !/^[a-f0-9-]{36}$/.test(clientKey)) throw Error('Invalid message.');
+      if (!opaque(id)) throw Error('Invalid conversation ID.');
+      if (editOf != null && !opaque(editOf)) throw Error('Invalid message to edit.');
+      const fingerprint = JSON.stringify([id, text.trim(), model, editOf]), prior = sends.get(clientKey);
+      if (prior) { if (prior.fingerprint !== fingerprint) throw Error('Message ID already belongs to different text.'); return prior.promise; }
+      if (sends.size >= 1000) throw Error('Send limit for this session reached. ' + restart + ' to continue.');
+      const generation = connection.generation;
+      const promise = (async () => {
+        if (model) { const catalog = await shared.models(); model = ConversationSettings.selection(model, catalog.items); }
+        if (generation !== connection.generation) throw Error('Connection changed.');
+        const receipt = await provider.call('send', id, text.trim(), clientKey, model, editOf);
+        if (generation !== connection.generation) throw Error('Connection changed.');
+        if (!receipt || typeof receipt.id !== 'string' || !opaque(receipt.id) || typeof receipt.deduped !== 'boolean') throw Error('Invalid send receipt. Delivery is uncertain; retry with the same message ID.');
+        return receipt;
+      })();
+      sends.set(clientKey, {fingerprint, promise});
+      promise.catch(() => { sends.delete(clientKey); });
+      return promise;
+    }
+  };
+  const operations = {...shared, ...platform(shared)};
+
+  async function invoke(name, args, page) {
+    try {
+      const handler = Object.hasOwn(operations, name) && operations[name];
+      if (!handler || !Array.isArray(args)) throw Error('Unknown operation.');
+      args = [...args];
+      const context = args.at(-1)?.providerContext;
+      if (context) {
+        args.pop();
+        if (context.scope !== provider.scope || context.generation !== provider.generation) throw new ProviderError('stale', 'Provider or account changed. Reload this view.');
+      }
+      if (name === 'stream') args = [args[0], page];
+      if (name === 'streamAck') args = [args[0], args[1], page];
+      if (connection.busy && !connectionSafe.includes(name)) throw Error('Connection change in progress.');
+      const write = writes.includes(name) || name === 'media' && args[2] === 'save';
+      if (write) connection.activeWrites++;
+      try {
+        const value = await handler(...args);
+        if (context && context.generation !== provider.generation) throw new ProviderError('stale', 'Provider or account changed. Reload this view.');
+        return {value};
+      } finally { if (write) connection.activeWrites--; }
+    } catch (error) {
+      return {error:redact(error instanceof Error ? error.message : 'Request failed.'), code:errorCodes.includes(error?.code) ? error.code : 'provider'};
+    }
+  }
+  return {
+    operations, provider, attachment, invoke, changed,
+    useConnection(value) { connection = value; },
+    useConfig(value) { userConfig = value; },
+    quiesce() { abortReads(); shared.cancelMessages(); }
+  };
+}
+module.exports = {createDesk, redact};

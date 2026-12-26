@@ -36,7 +36,7 @@ Mock mode uses sample data and makes no API calls, even with a saved credential.
 
 ## Web client (desktop browsers and iPad)
 
-The same renderer runs in a browser. `web/server.cjs` is a small Node host that replaces Electron's preload/IPC bridge: `web/desk.js` exposes the same `window.desk` surface over same-origin HTTP POST, and provider streams, config changes and source updates arrive over one Server-Sent Events connection. Provider, API, dedupe, validation and keymap code are the existing modules; nothing in the Mac app changes.
+The same renderer runs in a browser. `web/server.cjs` is a small Node host that replaces Electron's preload/IPC bridge: `web/desk.js` exposes the same `window.desk` surface over same-origin HTTP POST, and provider streams, config changes and source updates arrive over one Server-Sent Events connection. Both hosts get their operations (load, send, create, read status, settings) from `desk-operations.cjs`; `main.cjs` and `web/server.cjs` add only what depends on their platform. `npm run parity-smoke` checks that both apps lay out the same.
 
 ```sh
 npm ci && npm run build
