@@ -18,7 +18,6 @@ function toggleSidebar(show = !sidebarVisible, focus = true) {
 function treeWorkSlot() {
   const slot=document.createElement('span');
   slot.className='tree-work-slot';
-  slot.setAttribute('aria-hidden','true');
   return slot;
 }
 function workIndicator(button,item,fresh = true,key = 'tree:'+button.dataset.id) {
