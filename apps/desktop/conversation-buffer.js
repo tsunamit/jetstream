@@ -31,7 +31,7 @@
   const distance = () => adapter.viewport.scrollHeight - adapter.viewport.scrollTop - adapter.viewport.clientHeight;
   const record = () => { seen = {id:adapter.id(), scope:scope(), top:adapter.viewport.scrollTop, height:adapter.viewport.scrollHeight, client:adapter.viewport.clientHeight}; };
   const toTail = () => { adapter.viewport.scrollTop = adapter.viewport.scrollHeight; record(); };
-  const isOpen = (saved, key) => saved.folds.get(key) ?? saved.expanded;
+  const isOpen = (saved, fold) => saved.folds.get(fold.dataset.foldKey) ?? (saved.expanded || fold.dataset.defaultOpen === 'true');
   const setText = (node, value) => {
     if (node.firstChild) { if (node.firstChild.data !== value) node.firstChild.data = value; }
     else node.append(value);
@@ -73,8 +73,8 @@
     restore(value) {
       seen = null;
       state.restore(scope(), adapter?.id(), value);
-      for (const fold of adapter?.entries.querySelectorAll('.conversation-fold') ?? []) {
-        paintFold(fold, isOpen(current(), fold.dataset.foldKey));
+      for (const fold of adapter?.folds?.() ?? []) {
+        paintFold(fold, isOpen(current(), fold));
       }
       api.group();
       api.status();
@@ -85,6 +85,7 @@
       fold.className = 'conversation-fold';
       const key = item.callId || item.id || item.clientKey || JSON.stringify(item);
       fold.dataset.foldKey = key;
+      if (item.open) fold.dataset.defaultOpen = 'true';
       const ownerScope = scope();
       const saved = state.thread(ownerScope, threadId);
       const summary = document.createElement('summary');
@@ -96,7 +97,7 @@
       summary.append(name, detail);
       summary.title = (item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) + ' · ' : '') + 'Collapsed output is excluded from conversation search. Expand to search its contents.';
       fold.append(summary, body);
-      paintFold(fold, isOpen(saved, key));
+      paintFold(fold, isOpen(saved, fold));
       const remember = () => {
         body.hidden = !fold.open;
         detail.hidden = fold.open;
@@ -168,7 +169,10 @@
       change(() => {
         current().folds.clear();
         current().expanded = open;
-        for (const fold of adapter.entries.querySelectorAll('.conversation-fold')) paintFold(fold, open);
+        for (const fold of adapter.folds?.() ?? []) {
+          paintFold(fold, open);
+          if (fold.dataset.defaultOpen) current().folds.set(fold.dataset.foldKey, open);
+        }
         api.group();
       });
     },
