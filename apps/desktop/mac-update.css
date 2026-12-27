@@ -19,6 +19,7 @@
 #mac-update li { white-space: pre-wrap; padding: .25em 2ch; }
 #mac-update [data-status=current] { color: var(--hl-info); background: var(--hl-cursorline); }
 #mac-update p { margin: 1em 2ch; }
+#mac-update [role=status] { white-space: pre-line; }
 #mac-update .error { color: var(--hl-error); }
 #mac-update button { white-space: pre; border: 0; padding: .4em 1ch; }
 #mac-update #update-action { color: var(--hl-select-fg); background: var(--hl-select); }

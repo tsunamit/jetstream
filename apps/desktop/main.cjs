@@ -101,6 +101,8 @@ app.whenReady().then(async () => {
       const {install, approveRestart} = require('./mac-update.cjs');
       let state = {phase:'idle', steps:[]};
       let confirm;
+      let pendingCheck;
+      let decide;
       const publish = () => window.webContents.send('alpha:status', state);
       const progress = label => {
         state = {phase:'busy', steps:[...state.steps, label]};
@@ -127,12 +129,32 @@ app.whenReady().then(async () => {
           confirm = null;
           return;
         }
-        if (action !== 'build' || !['idle','failed','current'].includes(state.phase)) return;
-        state = {phase:'busy', steps:[]};
+        if (action === 'cancel' && ['checking','available'].includes(state.phase)) {
+          pendingCheck.abort();
+          decide?.(false);
+          decide = null;
+          state = {phase:'idle', steps:[]};
+          return publish();
+        }
+        if (action === 'continue' && state.phase === 'available') {
+          state = {phase:'busy', steps:[]};
+          decide(true);
+          decide = null;
+          return publish();
+        }
+        if (action !== 'check' || !['idle','failed','current'].includes(state.phase)) return;
+        const controller = pendingCheck = new AbortController();
+        state = {phase:'checking', steps:[]};
         publish();
         try {
           const result = await install({home, target, original, running,
-            progress,
+            progress, signal:controller.signal,
+            approve: latest => new Promise(resolve => {
+              if (controller.signal.aborted) return resolve(false);
+              decide = resolve;
+              state = {phase:'available', steps:[], latest};
+              publish();
+            }),
             ready: async (freeze, discard) => {
               if (!freeze) return check();
               app.once('will-quit', discard);
@@ -163,13 +185,14 @@ app.whenReady().then(async () => {
               }
             }
           });
-          if (result === 'current') {
-            state = {phase:'current', steps:[]};
+          if (controller.signal.aborted) return;
+          if (result) {
+            state = {...result, steps:[]};
             return publish();
           }
           app.quit();
         } catch (error) {
-          if (window.isDestroyed()) return;
+          if (controller.signal.aborted || window.isDestroyed()) return;
           window.setEnabled(true);
           const detail = error.cmd || error.code
             ? 'Check GitHub access, Node 22.12+, npm, Xcode Command Line Tools and free disk space.'
