@@ -74,7 +74,7 @@ require('node:readline').createInterface({input:process.stdin}).on('line', line 
       const all = await rows(), seen = [...all.slice(0, 6), ...all.slice(8), ...all.slice(6, 8)];
       assert.deepEqual(seen.slice(0, 9), [['5h','65% left',65], ['week','8% left!',8], ['Fable week','60% left',60], ['5h','72% left',72], ['week','41% left',41], ['limit','unknown',null], ['credits','$62.40 of $100.00 left',62], ['machine minutes','11K of 150K left!',7], ['review credits','850 of 1,250 left',68]]);
       assert.deepEqual(seen.slice(9, 11).map(row => row[0]), ['RAM','disk']);
-      assert.ok(seen.slice(9, 11).every(row => / free!?$/.test(row[1]) && row[2] > 0), 'This computer is measured');
+      assert.ok(seen.slice(9, 11).every(row => row[1].replace('!', '') === row[2] + '% used' && row[2] > 0), 'This computer is measured');
       assert.deepEqual(seen.slice(11, 15), [['RAM','unknown',null], ['disk','unknown',null], ['RAM','unknown',null], ['disk','unknown',null]]);
       assert.deepEqual(seen.slice(15), [['Claude Opus 5.6','78% · 81.2M tokens',78], ['GPT-6.2 Sol','22% · 22.4M tokens',22]]);
       assert.match(await page.locator('#usage-board').innerText(), /machines \$3\.10/);

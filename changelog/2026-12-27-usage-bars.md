@@ -1,1 +1,1 @@
-Claude session and weekly limits show again, and usage bars are all drawn to the same scale.
+Claude limits show again, usage bars line up, and RAM and disk bars now fill with used space.

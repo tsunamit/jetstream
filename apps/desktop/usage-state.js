@@ -54,9 +54,13 @@
   }
   function machine(stats) {
     const {memory, disk} = stats || {};
+    const used = (label, {total, free}, size) => {
+      const percent = Math.max(0, Math.min(100, (total - free) / total * 100));
+      return {label, percent, value:Math.round(percent) + '% used', note:size(total - free) + ' of ' + size(total) + ' · ' + size(free) + ' free', low:percent >= 90, share:true};
+    };
     return [
-      memory ? gauge('RAM', memory.free, memory.total, binary(memory.free) + ' free', binary(memory.total - memory.free) + ' of ' + binary(memory.total) + ' in use') : unknown('RAM'),
-      disk ? gauge('disk', disk.free, disk.total, bytes(disk.free) + ' free', bytes(disk.total - disk.free) + ' of ' + bytes(disk.total) + ' in use') : unknown('disk')
+      memory ? used('RAM', memory, binary) : unknown('RAM'),
+      disk ? used('disk', disk, bytes) : unknown('disk')
     ];
   }
   function devices(host, docks) {
