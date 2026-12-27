@@ -16,8 +16,8 @@ async function ready(page) {
     window.played = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function() {
-      const entry = {sound:this.src.split('/').at(-1), volume:this.volume, started:false}; played.push(entry); window.openAtPlay = thread?.id;
-      return play.call(this).then(() => { entry.started = true; });
+      const entry = {sound:this.src.split('/').at(-1), volume:this.volume, started:false}; played.push(entry); window.openAtPlay = thread?.id; window.titleAtPlay = $('picker-title').textContent;
+      return play.call(this).then(() => { entry.started = true; }, error => { entry.cut = error.name === 'AbortError'; throw error; });
     };
   });
 }
@@ -27,9 +27,9 @@ async function check(name, page, restart) {
   const press = async keys => { await page.locator('#conversation').focus(); for (const key of keys.split(' ')) await page.keyboard.press(key); };
   const heard = async (expected, message, volume = 1) => {
     await page.waitForTimeout(250);
-    assert.deepEqual(await page.evaluate(() => played.splice(0)), expected.map(sound => ({sound:sound + '.wav', volume, started:true})), name + ': ' + message);
+    assert.deepEqual(await page.evaluate(() => played.splice(0).filter(entry => !entry.cut)), expected.map(sound => ({sound:sound + '.wav', volume, started:true})), name + ': ' + message);
   };
-  const settings = async () => { await (async()=>{ if (await page.evaluate(() => innerWidth <= 600)) await page.locator('#toggle-sidebar').click(); await page.locator('#workspace-actions > summary').click(); })(); await page.locator('#open-settings').click(); await page.locator('#app-settings[open]').waitFor(); };
+  const settings = async () => { await (async()=>{ if (await page.evaluate(() => innerWidth <= 600)) await page.locator('#toggle-sidebar').click(); await page.locator('#workspace-actions > summary').click(); })(); await page.locator('#open-settings').click(); await page.locator('#app-settings[open]').waitFor(); await page.waitForTimeout(250); await page.evaluate(() => played.splice(0)); };
   const visit = id => page.evaluate(async id => { catalog ??= await client.activity(); await openThread(knownContext(id), {focus:'conversation'}); }, id);
 
   watch(); await ready(page);
@@ -43,7 +43,8 @@ async function check(name, page, restart) {
   assert.equal(await page.evaluate(() => openAtPlay), ids[1], name + ': the switch sound is requested before the marked thread is drawn');
   await press('Space 1'); await heard([], 'switching to the open thread is silent');
   await press('Space 4'); await heard([], 'an empty mark is silent');
-  await press('Space h'); await page.waitForFunction(() => picker.open && !pickerLoading); await page.keyboard.press('j'); await page.keyboard.press('Enter');
+  await press('Space h'); await page.waitForFunction(() => picker.open && !pickerLoading); await heard(['lift'], 'opening Marks plays Lift'); await page.keyboard.press('j'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(250); assert.deepEqual(await page.evaluate(() => played.map(entry => entry.sound)), ['flick.wav'], name + ': the close sound is never requested when a mark opens');
   await heard(['flick'], 'opening from the Marks list plays Flick'); assert.equal(await page.evaluate(() => thread.id), ids[1]);
   for (const key of ['1', '2', '1', '2']) await press('Space ' + key);
   await page.waitForTimeout(250);
@@ -59,7 +60,7 @@ async function check(name, page, restart) {
   await press('Control+i'); await heard(['bump'], 'going forward at the end plays Bump'); await toasted('Nothing newer to jump to'); assert.deepEqual(await at(), [ids[1], end]);
   await press('Control+o Control+i Control+o Control+i'); await page.waitForTimeout(250);
   assert.deepEqual(await page.evaluate(() => played.splice(0).map(entry => entry.sound)), Array(4).fill('flick.wav'), name + ': every rapid jump restarts the sound');
-  await page.evaluate(() => showPicker('views')); await page.waitForFunction(() => picker.open && !pickerLoading); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  await page.evaluate(() => showPicker('views')); await page.waitForFunction(() => picker.open && !pickerLoading); await heard(['lift'], 'opening the View stack plays Lift'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   await heard(['flick'], 'opening from the View stack plays Flick'); assert.deepEqual(await at(), [ids[0], end - 1]);
   await press('Control+i'); await heard(['flick'], 'returning plays Flick');
   await page.evaluate(() => openThread(thread, {target:[...$('entries').children].find(node => node.dataset.messageId).dataset.messageId, focus:'conversation'}));
@@ -85,10 +86,11 @@ async function check(name, page, restart) {
   }
   await page.emulateMedia({reducedMotion:null}); await page.waitForTimeout(250); await page.evaluate(() => played.splice(0));
   await page.evaluate(end => traverseHistory(end - historyIndex), end);
+  await checkMenus(name, page, {press, heard, ids});
 
   await settings();
-  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter'], ['sound-markSwitch', 'flick', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter'], ['sound-jumpEnd', 'bump', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter']]);
-  if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'sound-settings-' + name + '.png')}); }
+  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle'], ['sound-markSwitch', 'flick', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle'], ['sound-jumpEnd', 'bump', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle'], ['sound-menuOpen', 'lift', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle'], ['sound-menuClose', 'settle', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle']]);
+  if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.locator('#sound-actions').scrollIntoViewIfNeeded(); await page.screenshot({path:path.join(shots, 'sound-settings-' + name + '.png')}); }
   await page.locator('.sound-row button').first().click(); await heard(['tap'], 'Preview plays the selected sound');
   const volume = () => page.evaluate(() => [Number($('sound-volume').value), $('sound-volume-level').textContent, localStorage.getItem(Sounds.volumeKey)]);
   assert.deepEqual(await volume(), [100, '100%', null], name + ': volume starts at 100%');
@@ -106,6 +108,7 @@ async function check(name, page, restart) {
   await press('Space 1'); await heard(['flick'], 'switching uses the volume', .5);
   await press('Control+o'); await heard(['flick'], 'going back uses the volume', .5);
   await press('Control+i'); await heard(['flick'], 'going forward uses the volume', .5);
+  await press('Space h'); await heard(['lift'], 'opening a menu uses the volume', .5); await page.keyboard.press('Escape'); await heard(['settle'], 'closing a menu uses the volume', .5);
   await page.evaluate(() => setMarks([])); await press('Space a'); await heard(['tap'], 'marking uses the volume', .5);
   await visit(ids[1]); await press('Space a'); await heard(['tap'], 'marking again uses the volume', .5);
   await settings();
@@ -115,9 +118,9 @@ async function check(name, page, restart) {
   await press('Space 1'); await heard([], 'None is silent');
   await press('Control+o'); await heard([], 'None is silent when going back');
 
-  page = await restart(); watch(); await ready(page);
+  page = await restart(); watch(); await ready(page); await checkStartup(name, page);
   await settings();
-  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => node.value)), ['flick', 'none', 'bump'], name + ': choices survive a restart');
+  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => node.value)), ['flick', 'none', 'bump', 'lift', 'settle'], name + ': choices survive a restart');
   assert.deepEqual(await page.evaluate(() => [$('sound-volume').value, $('sound-volume-level').textContent]), ['50', '50%'], name + ': volume survives a restart');
   await page.keyboard.press('Escape');
   await page.evaluate(() => setMarks([])); await visit(ids[1]); await press('Space a'); await heard(['flick'], 'the saved mark sound plays after a restart', .5);
@@ -130,6 +133,71 @@ async function check(name, page, restart) {
   }
   assert.deepEqual(errors, []);
 }
+async function checkMenus(name, page, {press, heard, ids}) {
+  const key = value => page.keyboard.press(value), sidebar = page.locator('#workspace-actions > summary'), chat = page.locator('#chat-actions > summary');
+  const loaded = () => page.waitForFunction(() => picker.open && !pickerLoading), titleAtPlay = () => page.evaluate(() => titleAtPlay);
+  await page.evaluate(() => played.splice(0));
+  for (const collection of ['commands', 'centralSearch', 'threads', 'captains', 'views', 'running', 'needs', 'pins']) {
+    await page.locator('#conversation').focus(); await page.evaluate(collection => { showPicker(collection); }, collection); await loaded();
+    await heard(['lift'], 'opening ' + collection + ' plays Lift once');
+    await page.evaluate(() => renderPicker()); await heard([], 'redrawing ' + collection + ' is silent');
+    while (await page.evaluate(() => picker.open)) await key('Escape');
+    await heard(['settle'], 'Esc plays Settle once');
+  }
+  await page.evaluate(() => { picker.close(); $('workspace-actions').open = false; treeMenu.finish(null); workTree.render(); }); await heard([], 'closing closed menus is silent');
+  await press('Space h'); await loaded(); assert.equal(await titleAtPlay(), 'Marks', name + ': the last menu was Marks'); await heard(['lift'], 'Marks opens');
+  await key('Control+PageDown'); await loaded(); assert.equal(await titleAtPlay(), 'Marks', name + ': the sound is requested before the next picker is drawn'); await heard(['lift'], 'moving to another picker plays only Lift');
+  await page.evaluate(() => showPicker(collection)); await heard([], 'choosing the picker already shown is silent');
+  await page.locator('#close-picker').click(); await page.evaluate(() => picker.close()); await heard(['settle'], 'the Close button plays Settle');
+  const other = await page.evaluate(ids => ids.find(id => id !== thread.id), ids), before = await page.evaluate(() => thread.id);
+  await press('Space r t'); await loaded(); await heard(['lift'], 'Recent opens');
+  await page.evaluate(id => { selected = matches.findIndex(item => item.threadId === id); }, other); await key('Enter');
+  await heard(['settle'], 'opening a thread with no sound of its own plays Settle'); assert.deepEqual(await page.evaluate(() => [thread.id, openAtPlay]), [other, before], name + ': the close sound is requested before the thread is drawn');
+  await press('Space 1'); await press('Space 2'); await page.evaluate(id => openThread(knownContext(id), {focus:'conversation'}), other); await page.waitForTimeout(250); await page.evaluate(() => played.splice(0));
+  await press('Space p p'); await loaded(); await heard(['lift'], 'Commands opens');
+  await page.locator('#picker-search').fill('pins'); await page.evaluate(() => { selected = matches.findIndex(item => item.id === 'pins'); }); await key('Enter'); await loaded();
+  await heard(['lift'], 'a command that opens another menu plays only Lift'); await key('Escape'); await heard(['settle'], 'and Esc plays Settle');
+
+  await sidebar.click(); await heard(['lift'], 'clicking the sidebar menu plays Lift');
+  await sidebar.click(); await heard(['settle'], 'clicking it again plays Settle');
+  await sidebar.click(); await heard(['lift'], 'it opens again'); await key('Escape'); await heard(['settle'], 'Esc closes the sidebar menu');
+  await sidebar.click(); await heard(['lift'], 'it opens again'); await page.locator('#transcript').click({position:{x:5, y:5}}); await heard(['settle'], 'clicking outside plays Settle');
+  await sidebar.click(); await heard(['lift'], 'it opens again'); await chat.click({delay:120}); assert.equal(await page.evaluate(() => $('chat-actions').open && !$('workspace-actions').open), true);
+  await heard(['lift'], 'clicking from one menu to another plays only Lift');
+  await page.locator('#find').click({delay:120}); await loaded(); await heard(['lift'], 'clicking Find with a menu open plays only Lift'); await page.waitForTimeout(50);
+  while (await page.evaluate(() => picker.open)) await key('Escape');
+  await heard(['settle'], 'closing Search plays Settle');
+  await sidebar.click(); await heard(['lift'], 'it opens again'); await page.locator('#help').click(); await heard(['settle'], 'a menu item that opens a dialog plays Settle'); await key('Escape'); await heard([], 'closing a dialog is silent');
+  await sidebar.click(); await heard(['lift'], 'it opens again'); await page.locator('#refresh').hover(); await page.mouse.down(); await heard([], 'a press on a button waits'); await page.mouse.up(); await heard(['settle'], 'and the release plays Settle once');
+
+  await page.locator('.message-menu').last().click(); await heard(['lift'], 'the message menu plays Lift'); await key('Escape'); await heard(['settle'], 'and Esc plays Settle');
+  await page.evaluate(() => workTree.refresh(true));
+  const row = page.locator('#threads button[data-id="' + ids[0] + '"]');
+  await row.click({button:'right'}); await heard(['lift'], 'right-clicking a thread plays Lift');
+  await page.mouse.click(2, 2); assert.equal(await page.evaluate(() => treeMenu.dialog.open), false); await heard(['settle'], 'clicking outside plays Settle');
+  await row.click({button:'right'}); await heard(['lift'], 'it opens again'); await page.locator('#tree-menu-query').fill('Change sort'); await key('Enter'); await page.locator('#tree-menu-title', {hasText:'Sort threads'}).waitFor();
+  await heard(['lift'], 'opening its Sort menu plays only Lift'); await key('Escape'); await heard(['settle'], 'and Esc plays Settle');
+  await page.evaluate(() => { newThread.open('thread'); }); await page.waitForFunction(() => newThread.ready); await heard([], 'a new-thread draft is silent');
+  await page.locator('#create-fields [data-field=project]').click(); await heard(['lift'], 'draft options play Lift'); await key('Escape'); await heard(['settle'], 'and Esc plays Settle');
+  await page.evaluate(() => newThread.close(true)); await page.waitForTimeout(100); await page.evaluate(() => played.splice(0));
+
+  for (const value of ['Escape', 'Space h', 'Escape', 'Space h', 'Escape']) for (const part of value.split(' ')) await key(part);
+  await page.evaluate(() => { for (let i = 0; i < 3; i++) { showPicker('pins'); picker.close(); } }); await page.waitForTimeout(250);
+  assert.equal((await page.evaluate(() => played.splice(0).filter(entry => !entry.cut))).at(-1).sound, 'settle.wav', name + ': rapid open and close ends on Settle');
+
+  await page.evaluate(() => { for (const [action, value] of [['markSwitch', 'none'], ['menuOpen', 'none']]) { $('sound-' + action).value = value; $('sound-' + action).onchange(); } });
+  await press('Space h'); await loaded(); await heard([], 'None is silent when opening'); await key('Control+PageDown'); await loaded(); await heard([], 'None is silent between menus');
+  await key('Control+PageUp'); await loaded(); await page.evaluate(() => { selected = pins.findIndex(id => id !== thread.id); }); await key('Enter'); await heard(['settle'], 'a choice whose own sound is None plays Settle');
+  await page.evaluate(() => { localStorage.removeItem(Sounds.key); window.dispatchEvent(new StorageEvent('storage', {key:Sounds.key, newValue:null})); });
+  await page.evaluate(() => { $('sound-menuClose').value = 'none'; $('sound-menuClose').onchange(); });
+  await press('Space h'); await loaded(); await key('Escape'); await heard(['lift'], 'None is silent when closing');
+  await page.evaluate(() => { localStorage.removeItem(Sounds.key); window.dispatchEvent(new StorageEvent('storage', {key:Sounds.key, newValue:null})); });
+}
+async function checkStartup(name, page) {
+  await page.addInitScript(() => { window.startupSounds = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function() { startupSounds.push(this.src); return play.call(this); }; });
+  await page.reload(); await ready(page); await page.waitForTimeout(500);
+  assert.deepEqual(await page.evaluate(() => startupSounds), [], name + ': startup is silent');
+}
 async function checkLockedVolume(context) {
   const page = await context.newPage();
   await page.addInitScript(() => {
@@ -139,7 +207,7 @@ async function checkLockedVolume(context) {
     AudioContext.prototype.createGain = function() { const gain = createGain.call(this); gains.push(gain); return gain; };
   });
   await page.goto(base); await ready(page);
-  await page.locator('#workspace-actions > summary').click(); await page.locator('#open-settings').click();
+  await page.evaluate(() => $('open-settings').click());
   const levels = async () => { await page.waitForTimeout(250); return page.evaluate(() => [played.splice(0).map(entry => entry.started), gains.map(gain => [gain.gain.value, gain.context.state])]); };
   await page.locator('#sound-volume').focus();
   await page.keyboard.press('End'); assert.deepEqual(await levels(), [[true], []], 'a locked volume needs no gain at 100%');
@@ -172,7 +240,7 @@ async function checkLockedVolume(context) {
     };
     await check('web', await launchWeb(), async () => { await browser.close(); return launchWeb(); });
     await checkLockedVolume(browser);
-    console.log('PASS sound effects on Mac and web: mark, switch, Marks list, back and forward, preview, None, volume, repeats and restart');
+    console.log('PASS sound effects on Mac and web: mark, switch, menus, Marks list, back and forward, preview, None, volume, repeats and restart');
   } finally {
     await browser?.close(); await app?.close(); host.kill();
     for (const directory of [macData, webData, webProfile]) fs.rmSync(directory, {recursive:true, force:true});

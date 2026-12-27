@@ -8,13 +8,18 @@
     'flashstep-3':'Flashstep 3',
     biwa:'Biwa',
     straight:'Straight',
-    chutter:'Chutter'
+    chutter:'Chutter',
+    lift:'Lift',
+    settle:'Settle'
   };
   const actions = {
     mark:{label:'Mark a thread', description:'Add the open thread to Marks', sound:'tap'},
     markSwitch:{label:'Jump between threads', description:'Open a mark, or go back and forward in the view stack', sound:'flick'},
-    jumpEnd:{label:'Nothing to jump to', description:'Go back or forward past the end of the view stack', sound:'bump'}
+    jumpEnd:{label:'Nothing to jump to', description:'Go back or forward past the end of the view stack', sound:'bump'},
+    menuOpen:{label:'Open a menu', description:'Pickers, ☰, ⋯ and right-click menus', sound:'lift'},
+    menuClose:{label:'Close a menu', description:'Silent when your choice plays its own sound', sound:'settle'}
   };
+  const menus = '#picker, #create-picker, #tree-menu, #workspace-actions, #chat-actions';
   const key = 'jetstream.sounds', volumeKey = 'jetstream.sound-volume';
   function parse(text) {
     try { const saved = JSON.parse(text || '{}'); return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; }
@@ -58,8 +63,33 @@
     try { await player.play(); }
     catch (error) { if (error.name !== 'AbortError') throw error; }
   }
-  api.play = action => { playSound(selected(choices, action)).catch(error => console.warn('Sound effect: ' + error.message)); };
+  const openMenus = new Set();
+  let closing, pressing = false, closeWaiting = false;
+  api.play = action => {
+    const id = selected(choices, action);
+    if (id !== 'none' || action === 'menuOpen') { closing?.pause(); closing = null; closeWaiting = false; }
+    playSound(id).catch(error => console.warn('Sound effect: ' + error.message));
+    if (action === 'menuClose') closing = players.get(id);
+  };
   root.Sounds = api;
+
+  function playClose() { if (closeWaiting) { closeWaiting = false; api.play('menuClose'); } }
+  function menuChanged(menu, open) {
+    if (!menu.matches(menus) || open === openMenus.has(menu)) return;
+    if (open) { openMenus.add(menu); api.play('menuOpen'); return; }
+    openMenus.delete(menu);
+    if (openMenus.size) return;
+    closeWaiting = true;
+    if (!pressing) queueMicrotask(playClose);
+  }
+  document.addEventListener('beforetoggle', event => menuChanged(event.target, event.newState === 'open'), true);
+  new MutationObserver(records => { for (const {target} of records) menuChanged(target, target.open); })
+    .observe(document.body, {subtree:true, attributes:true, attributeFilter:['open']});
+  window.addEventListener('pointerdown', event => { pressing = Boolean(event.target.closest('button, summary')); }, true);
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => {
+    pressing = false;
+    if (closeWaiting) setTimeout(playClose);
+  }, true);
 
   const status = document.getElementById('sound-status');
   const slider = document.getElementById('sound-volume'), level = document.getElementById('sound-volume-level');
