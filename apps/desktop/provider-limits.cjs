@@ -5,8 +5,10 @@ const percent = value => Number.isFinite(value) ? Math.max(0, Math.min(100, Math
 function parseClaude(text) {
   const windows = [];
   for (const line of String(text).split('\n')) {
-    const match = /^\s*Current (session|week)(?: \(([^)]{1,60})\))?:\s*(\d+(?:\.\d+)?)% used(?:\s*·\s*resets (.{1,80}))?\s*$/.exec(line);
-    if (match) windows.push({label:match[1] === 'session' ? '5h' : 'week', left:percent(Number(match[3])), resets:match[4]?.trim() || null, scope:match[2] && match[2] !== 'all models' ? match[2] : null});
+    const match = /^\s*Current (session|week)(?: \(([^)]{1,60})\))?:\s*(\d+(?:\.\d+)?)% used(\s*·.*)?\s*$/.exec(line);
+    if (!match) continue;
+    const resets = match[4]?.split('·').map(part => /^\s*resets (.{1,80}?)\s*$/i.exec(part)?.[1]).find(Boolean);
+    windows.push({label:match[1] === 'session' ? '5h' : 'week', left:percent(Number(match[3])), resets:resets || null, scope:match[2] && match[2] !== 'all models' ? match[2].replace(/ only$/, '') : null});
   }
   return windows;
 }

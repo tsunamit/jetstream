@@ -61,7 +61,7 @@ require('node:readline').createInterface({input:process.stdin}).on('line', line 
   if (method === 'account/rateLimits/read') console.log(JSON.stringify({id, result:{rateLimits:{primary:{usedPercent:28, windowDurationMins:300, resetsAt:1798761600}, secondary:{usedPercent:59, windowDurationMins:10080, resetsAt:1799193600}}}}));
 });`, {mode:0o755});
   fs.writeFileSync(path.join(bin, 'claude'), '#!' + process.execPath + `
-console.log(JSON.stringify({result:'Current session: 35% used · resets Dec 24 at 6pm (UTC)\\nCurrent week (all models): 92% used · resets Dec 28 at 9am (UTC)'}));`, {mode:0o755});
+console.log(JSON.stringify({result:'Current session: 35% used · 3h 14m of 5h · resets Dec 24 at 6pm (UTC)\\nCurrent week (all models): 92% used · day 3 of 7 · resets Dec 28 at 9am (UTC)'}));`, {mode:0o755});
   const host = spawn(process.execPath, ['-r', __filename, path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + data, '--live'], {stdio:['ignore','ignore','inherit'], env:{...process.env, PATH:bin + path.delimiter + process.env.PATH, STATUS_USAGE_FIXTURE:'1', CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
   const browser = await chromium.launch({executablePath, args:['--no-sandbox']});
   try {

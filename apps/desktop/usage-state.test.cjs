@@ -26,7 +26,8 @@ test('top models show their share of tokens',()=>{
 });
 test('only the measured computer gets RAM and disk values',()=>{
   const groups=devices({name:'mac',memory:{total:16*2**30,free:4*2**30},disk:{total:1e12,free:5e10}},[{id:'d',name:'studio',online:false}]);
-  assert.deepEqual(groups[0].rows.map(r=>[r.label,r.percent,r.value,r.low]),[['RAM',25,'4.0 GB free',false],['disk',5,'50.0 GB free',true]]);
+  assert.deepEqual(groups[0].rows.map(r=>[r.label,r.percent,r.value,r.low]),[['RAM',75,'75% used',false],['disk',95,'95% used',true]]);
+  assert.equal(groups[0].rows[0].note,'12.0 GB of 16.0 GB · 4.0 GB free');
   assert.match(groups[1].name,/studio · offline/);
   for(const group of groups.slice(1))assert.ok(group.rows.every(r=>r.value==='unknown'&&r.percent===null));
 });

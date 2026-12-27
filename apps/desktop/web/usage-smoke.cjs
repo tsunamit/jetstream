@@ -37,7 +37,7 @@ const shots = process.argv[2];
     const port = 6000 + Math.floor(Math.random() * 400), base = 'http://127.0.0.1:' + port + '/', data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-usage-')), bin = path.join(data, 'bin');
     fs.mkdirSync(bin);
     fs.writeFileSync(path.join(bin, 'claude'), '#!' + process.execPath + `
-console.log(JSON.stringify({result:'Current session: 35% used · resets Dec 24 at 6pm (UTC)\\nCurrent week (all models): 92% used · resets Dec 28 at 9am (UTC)\\nCurrent week (Fable): 40% used · resets Dec 28 at 9am (UTC)'}));`, {mode:0o755});
+console.log(JSON.stringify({result:'Current session: 35% used · 3h 14m of 5h · resets Dec 24 at 6pm (UTC)\\nCurrent week (all models): 92% used · day 3 of 7 · resets Dec 28 at 9am (UTC)\\nCurrent week (Fable): 40% used · resets Dec 28 at 9am (UTC)'}));`, {mode:0o755});
     fs.writeFileSync(path.join(bin, 'codex'), '#!' + process.execPath + `
 require('node:readline').createInterface({input:process.stdin}).on('line', line => {
   const {id, method} = JSON.parse(line);
@@ -57,7 +57,8 @@ require('node:readline').createInterface({input:process.stdin}).on('line', line 
       const drawn = () => page.evaluate(() => {
         const lines = [...document.querySelectorAll('.usage-line')], boxes = [...document.querySelectorAll('#usage-board :is(h3,h4,p,.usage-label,.usage-amount,.usage-line > .usage-note)')].filter(node => node.textContent).map(node => [node.textContent, node.getBoundingClientRect()]);
         const overlaps = boxes.flatMap(([name, a], index) => boxes.slice(index + 1).filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(([other]) => name + ' / ' + other));
-        return {overlaps, filledUnknown:lines.filter(line => line.querySelector('[data-unknown=true] > i')?.getBoundingClientRect().width > 0).length};
+        const uneven = [...document.querySelectorAll('#usage-board section')].filter(section => new Set([...section.querySelectorAll('.usage-gauge')].map(bar => Math.round(bar.getBoundingClientRect().width))).size > 1).length;
+        return {overlaps, uneven, filledUnknown:lines.filter(line => line.querySelector('[data-unknown=true] > i')?.getBoundingClientRect().width > 0).length};
       });
       const shot = async name => { if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, name + '.png')}); } };
       await run({page, open, rows, drawn, shot});
@@ -73,24 +74,24 @@ require('node:readline').createInterface({input:process.stdin}).on('line', line 
       const all = await rows(), seen = [...all.slice(0, 6), ...all.slice(8), ...all.slice(6, 8)];
       assert.deepEqual(seen.slice(0, 9), [['5h','65% left',65], ['week','8% left!',8], ['Fable week','60% left',60], ['5h','72% left',72], ['week','41% left',41], ['limit','unknown',null], ['credits','$62.40 of $100.00 left',62], ['machine minutes','11K of 150K left!',7], ['review credits','850 of 1,250 left',68]]);
       assert.deepEqual(seen.slice(9, 11).map(row => row[0]), ['RAM','disk']);
-      assert.ok(seen.slice(9, 11).every(row => / free!?$/.test(row[1]) && row[2] > 0), 'This computer is measured');
+      assert.ok(seen.slice(9, 11).every(row => row[1].replace('!', '') === row[2] + '% used' && row[2] > 0), 'This computer is measured');
       assert.deepEqual(seen.slice(11, 15), [['RAM','unknown',null], ['disk','unknown',null], ['RAM','unknown',null], ['disk','unknown',null]]);
       assert.deepEqual(seen.slice(15), [['Claude Opus 5.6','78% · 81.2M tokens',78], ['GPT-6.2 Sol','22% · 22.4M tokens',22]]);
       assert.match(await page.locator('#usage-board').innerText(), /machines \$3\.10/);
-      assert.deepEqual(await drawn(), {overlaps:[], filledUnknown:0});
+      assert.deepEqual(await drawn(), {overlaps:[], uneven:0, filledUnknown:0});
       await shot('usage');
       await page.keyboard.press('r'); await page.waitForFunction(() => $('usage-status').textContent.startsWith('Updated'));
       for (const width of [820, 390]) {
         await page.setViewportSize({width, height:800});
         assert.ok(await page.evaluate(() => $('usage-board').scrollWidth <= $('usage-board').clientWidth), 'Fits at ' + width);
-        assert.deepEqual(await drawn(), {overlaps:[], filledUnknown:0});
+        assert.deepEqual(await drawn(), {overlaps:[], uneven:0, filledUnknown:0});
         await shot('usage-' + width);
       }
       await page.keyboard.press('G'); assert.ok(await page.evaluate(() => $('usage-board').scrollTop > 0));
       await page.evaluate(() => usageView.render()); assert.ok(await page.evaluate(() => $('usage-board').scrollTop > 0), 'Refreshing keeps the scroll position');
       await page.keyboard.press('Escape');
       assert.equal(await page.evaluate(node => !$('usage').open && document.activeElement === node, before), true, 'Escape returns to where you were');
-      assert.equal(await page.evaluate(() => usageView.timer), null);
+      await page.waitForFunction(() => usageView.timer === null);
       await page.setViewportSize({width:1280, height:800});
       await page.locator('#workspace-actions > summary').click(); await page.locator('#open-usage').click();
       await page.waitForFunction(() => $('usage').open);

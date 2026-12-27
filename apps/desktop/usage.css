@@ -13,7 +13,7 @@
 #usage-board :is(h3,h4,p){margin:0}
 #usage-board h3{color:var(--hl-info,#aec9de);border-bottom:1px solid var(--hl-border,#35414a);margin-bottom:6px}
 .usage-group{margin-bottom:8px}
-.usage-line{display:grid;grid-template-columns:15ch minmax(60px,1fr) minmax(16ch,max-content);gap:0 1.5ch;align-items:center}
+.usage-line{display:grid;grid-template-columns:15ch minmax(60px,1fr) 24ch;gap:0 1.5ch;align-items:center}
 .usage-label{overflow-wrap:anywhere}
 .usage-line>.usage-note{grid-column:2/-1}
 .usage-line>.usage-note:empty{display:none}
