@@ -1,10 +1,10 @@
 const conversationControls={
-  choices:new Map(),models:[],revision:0,catalogRequest:0,loading:false,metadata:null,error:'',origin:null,target:null,
+  choices:new Map(),revision:0,loading:false,metadata:null,error:'',picker:null,
   sentModels:new Map(),createdModels:new Map(),catalog:[],account:null,accountAt:0,accountLoading:false,limits:new Map(),paintTimer:null,painted:'',
   select(item){
     const revision=++this.revision;
     this.metadata=null;this.error='';this.loading=Boolean(item);this.render();
-    if($('conversation-settings').open)$('conversation-settings').close();
+    if(this.picker)newThread.closePicker();
     if(!item)return;
     this.refreshAccount();
     client.metadata(item.id).then(value=>{
@@ -87,50 +87,38 @@ const conversationControls={
   async open(){
     if(!capability('modelSelection').supported){say(capability('modelSelection').reason);return;}
     if(!thread||document.querySelector('dialog[open]'))return;
-    clearKeySequence();this.origin=document.activeElement;this.target=thread.id;
-    $('conversation-settings').showModal();$('model-close').focus();
-    await this.reload();
-  },
-  async reload(){
-    const target=this.target,revision=this.revision,request=++this.catalogRequest;
-    $('model-error').textContent='Loading available models…';$('model-apply').disabled=true;$('model-reload').disabled=true;
-    $('reply-model').disabled=true;$('reply-reasoning').disabled=true;$('reply-modes').replaceChildren();
+    clearKeySequence();
+    const target=thread,origin=document.activeElement,catalog={ready:this.catalog.length>0,loading:true,loadError:''};
+    const picker=this.picker={
+      id:'model',title:'Model for your next message to this '+(target.isCaptain?'Captain':'thread'),usage:true,
+      choices:()=>catalog.ready?this.rows(target.id):[],status:()=>catalog,
+      picked:()=>{
+        const choice=this.choices.get(target.id);
+        this.render();say(choice?'Your next message uses '+newThread.modelLabel(choice,this.catalog)+'. Nothing was sent.':'Your next message keeps the current model.');
+      },
+      closed:()=>{
+        this.picker=null;
+        if(target.id===thread?.id&&origin?.isConnected&&!document.querySelector('dialog[open]')&&(document.activeElement===document.body||$('create-picker').contains(document.activeElement)))origin.focus();
+        keyboardMode();
+      }
+    };
+    newThread.openPicker(picker);
     try{
-      const catalog=await client.models();
-      if(request!==this.catalogRequest||revision!==this.revision||target!==thread?.id||!$('conversation-settings').open)return;
-      this.models=catalog.items;
-      const saved=this.choices.get(target);
-      $('reply-model').replaceChildren(new Option('Keep server selection (no override)',''),...this.models.map(m=>new Option(m.name+' · '+m.billing,m.id)));
-      if(saved&&!this.models.some(m=>m.id===saved.modelId))$('reply-model').append(new Option('Unavailable: '+saved.modelId,saved.modelId));
-      $('reply-model').value=saved?.modelId||'';this.model(saved);
-      $('reply-model').disabled=false;$('model-error').textContent='';$('model-apply').disabled=false;
-    }catch(error){if(request===this.catalogRequest&&revision===this.revision&&target===thread?.id)$('model-error').textContent=error.message+' Your existing next-message choice is unchanged.';}
-    finally{if(request===this.catalogRequest&&revision===this.revision)$('model-reload').disabled=false;}
+      const {items}=await client.models();
+      if(this.picker!==picker)return;
+      this.catalog=items;catalog.ready=true;
+    }catch(error){
+      if(this.picker!==picker)return;
+      catalog.loadError=error.message+' Your choice is unchanged.';
+    }
+    catalog.loading=false;this.facts();
+    newThread.drawPicker(!picker.rows.length,picker.rows[picker.index]?.label);
   },
-  model(saved){
-    const model=this.models.find(m=>m.id===$('reply-model').value);
-    $('reply-reasoning').replaceChildren(new Option('Model default',''),...(model?.reasoningModes||[]).map(v=>new Option(v,v)));
-    if(saved?.reasoningMode&&!model?.reasoningModes.includes(saved.reasoningMode))$('reply-reasoning').append(new Option('Unavailable: '+saved.reasoningMode,saved.reasoningMode));
-    $('reply-reasoning').value=saved?.reasoningMode||'';$('reply-reasoning').disabled=!model;
-    $('reply-modes').replaceChildren(...['fast','pro','ultrafast'].map(mode=>{
-      const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.mode=mode;input.disabled=!model?.[mode];input.checked=Boolean(saved?.modes?.[mode]);label.append(input,document.createTextNode(mode+(model?.[mode]?'':' — unavailable')));return label;
-    }));
-  },
-  value(){
-    if(!$('reply-model').value)return undefined;
-    const value={modelId:$('reply-model').value};
-    if($('reply-reasoning').value)value.reasoningMode=$('reply-reasoning').value;
-    const modes=Object.fromEntries([...$('reply-modes').querySelectorAll('input:checked')].map(i=>[i.dataset.mode,true]));
-    if(Object.keys(modes).length)value.modes=modes;
-    return ConversationSettings.selection(value,this.models);
-  },
-  apply(){
-    if(this.target!==thread?.id)return;
-    try{
-      const value=this.value();
-      if(value)this.choices.set(this.target,value);else this.choices.delete(this.target);
-      this.render();$('conversation-settings').close();say('Next-message choice saved for this session. No message sent; the running turn is unchanged.');
-    }catch(error){$('model-error').textContent=error.message+' Existing choice unchanged.';}
+  rows(id){
+    const saved=this.choices.get(id)||null,last=this.metadata?.lastModelId;
+    const gone=saved&&!this.catalog.some(m=>m.id===saved.modelId);
+    const detail=[last?'Last used: '+(ConversationSettings.find(this.catalog,last)?.name||last):'','Sends no model change.',gone?'Your earlier choice, '+saved.modelId+', is no longer available.':''].filter(Boolean).join('\n');
+    return newThread.modelRows(this.catalog,saved,{label:'Keep current model',detail},model=>{if(model)this.choices.set(id,model);else this.choices.delete(id);});
   },
   sent(entry){
     if(entry.model)this.sentModels.set(entry.clientKey,entry.model);
@@ -141,8 +129,3 @@ const conversationControls={
 $('conversation-model').onclick=()=>conversationControls.open();
 $('status-model').onmousedown=event=>event.preventDefault();
 $('status-model').onclick=()=>conversationControls.open();
-$('model-close').onclick=()=>$('conversation-settings').close();
-$('model-reload').onclick=()=>conversationControls.reload();
-$('reply-model').onchange=()=>conversationControls.model();
-$('conversation-settings-form').onsubmit=event=>{event.preventDefault();if(event.submitter===$('model-apply'))conversationControls.apply();};
-$('conversation-settings').onclose=()=>{if($('conversation-settings').open)return;++conversationControls.catalogRequest;if(conversationControls.target===thread?.id&&conversationControls.origin?.isConnected&&!document.querySelector('dialog[open]')&&(document.activeElement===document.body||$('conversation-settings').contains(document.activeElement)))conversationControls.origin.focus();};

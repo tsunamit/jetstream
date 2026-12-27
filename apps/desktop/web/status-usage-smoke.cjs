@@ -11,16 +11,19 @@ if (process.env.STATUS_USAGE_FIXTURE) {
     {id:'claude', title:'Billed to Claude', lastModelId:'anthropic/claude-sonnet-5-6'},
     {id:'blank', title:'No model yet', lastModelId:null}
   ].map(item => ({...item, projectId:'p1', status:'idle', hasUnreads:false}));
-  const history = new Map(threads.map(item => [item.id, item.lastModelId ? [{id:item.id + '-1', source:'user', text:'Start', createdAt:'2026-12-24T00:00:00Z'}, {id:item.id + '-2', source:'assistant', text:'Done.', model:item.lastModelId, createdAt:'2026-12-24T00:01:00Z'}] : []]));
+  const captain = {id:'lead', name:'Release Captain', projectId:'p1', status:'idle', lastModelId:'openai/gpt-6.2-sol'};
+  const history = new Map([...threads, captain].map(item => [item.id, item.lastModelId ? [{id:item.id + '-1', source:'user', text:'Start', createdAt:'2026-12-24T00:00:00Z'}, {id:item.id + '-2', source:'assistant', text:'Done.', model:item.lastModelId, createdAt:'2026-12-24T00:01:00Z'}] : []]));
   const streams = new Map();
+  globalThis.modelsDown = () => require('node:fs').existsSync(process.env.STATUS_USAGE_FIXTURE);
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(input);
     if (url.hostname !== 'api.capy.ai') return upstream(input, init);
     const route = url.pathname.slice('/api/v1/'.length), json = value => Response.json(value);
     if (route === 'projects') return json({items:[{id:'p1', name:'Fixture'}]});
-    if (route === 'captains' || route === 'folders') return json({items:[], cursor:null});
+    if (route === 'captains') return json({items:[captain], cursor:null});
+    if (route === 'folders') return json({items:[], cursor:null});
     if (route === 'threads') return json({items:threads, cursor:null});
-    if (route === 'models') return json({items:[
+    if (route === 'models') return globalThis.modelsDown?.() ? Response.json({}, {status:503}) : json({items:[
       {id:'anthropic/claude-opus-5-6', name:'Claude Opus 5.6', billing:'Capy API', route:'capy', reasoningModes:['medium','high'], fast:true, pro:false, ultrafast:false},
       {id:'anthropic/claude-sonnet-5-6', name:'Claude Sonnet 5.6', billing:'Claude subscription', route:'member_seat', reasoningModes:['high'], fast:false, pro:false, ultrafast:false},
       {id:'openai/gpt-6.2-sol', name:'GPT-6.2 Sol', billing:'ChatGPT subscription', route:'member_seat', reasoningModes:['low','high'], fast:false, pro:false, ultrafast:false}
@@ -31,7 +34,7 @@ if (process.env.STATUS_USAGE_FIXTURE) {
     if (action === 'messages') return json({items:history.get(id), cursor:null, beforeCursor:null});
     if (action === 'stream') return new Response(new ReadableStream({start(controller) {
       streams.set(id, controller);
-      init.signal?.addEventListener('abort', () => { try { controller.close(); } catch {} });
+      init.signal?.addEventListener('abort', () => { streams.delete(id); try { controller.close(); } catch {} });
     }}), {headers:{'Content-Type':'text/event-stream'}});
     if (action === 'message') {
       const body = JSON.parse(init.body), user = {id:'01JAAAAAAAAAAAAAAAAAAAAAA1', source:'user', text:body.text, clientKey:body.clientKey, createdAt:new Date().toISOString()};
@@ -40,7 +43,7 @@ if (process.env.STATUS_USAGE_FIXTURE) {
       setTimeout(() => { for (const item of [user, reply]) streams.get(id)?.enqueue(new TextEncoder().encode('id: ' + item.id + '\nevent: transcript\ndata: ' + JSON.stringify(item) + '\n\n')); }, 300);
       return json({id:user.id, deduped:false});
     }
-    const item = threads.find(row => row.id === id);
+    const item = [...threads, captain].find(row => row.id === id);
     return item ? json(item) : Response.json({}, {status:404});
   };
   return;
@@ -62,7 +65,7 @@ require('node:readline').createInterface({input:process.stdin}).on('line', line 
 });`, {mode:0o755});
   fs.writeFileSync(path.join(bin, 'claude'), '#!' + process.execPath + `
 console.log(JSON.stringify({result:'Current session: 35% used · 3h 14m of 5h · resets Dec 24 at 6pm (UTC)\\nCurrent week (all models): 92% used · day 3 of 7 · resets Dec 28 at 9am (UTC)'}));`, {mode:0o755});
-  const host = spawn(process.execPath, ['-r', __filename, path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + data, '--live'], {stdio:['ignore','ignore','inherit'], env:{...process.env, PATH:bin + path.delimiter + process.env.PATH, STATUS_USAGE_FIXTURE:'1', CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
+  const host = spawn(process.execPath, ['-r', __filename, path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + data, '--live'], {stdio:['ignore','ignore','inherit'], env:{...process.env, PATH:bin + path.delimiter + process.env.PATH, STATUS_USAGE_FIXTURE:path.join(data, 'models-down'), CAPY_API_KEY:'capy_' + 'x'.repeat(43)}});
   const browser = await chromium.launch({executablePath, args:['--no-sandbox']});
   try {
     for (let i = 0; ; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} assert(i < 100, 'Web host did not start.'); await new Promise(resolve => setTimeout(resolve, 100)); }
@@ -71,13 +74,16 @@ console.log(JSON.stringify({result:'Current session: 35% used · 3h 14m of 5h ·
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base);
     await page.waitForFunction(() => typeof keyReady !== 'undefined' && keyReady && workTree.state.data.threads.length === 4 && historyIndex >= 0 && !navigating);
-    const open = id => page.evaluate(value => openThread(workTree.state.data.threads.find(item => item.id === value), {focus:'conversation'}), id);
+    const open = id => page.evaluate(value => openThread([...workTree.state.data.threads, ...workTree.state.data.captains].find(item => item.id === value), {focus:'conversation'}), id);
     await page.evaluate(() => { window.statusFacts = () => [...document.querySelectorAll('#status-model, #status-device')].map(node => node.innerText.replace(/\s+/g, ' ').trim()); });
     const facts = async (...expected) => {
       try { await page.waitForFunction(value => JSON.stringify(statusFacts()) === value, JSON.stringify(expected)); }
       catch { assert.deepEqual(await page.evaluate(() => statusFacts()), expected); }
     };
     const shot = async name => { if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, name + '.png')}); } };
+    const picker = () => page.waitForFunction(() => $('create-picker').open && !newThread.picker.status().loading && newThread.picker.rows.length);
+    const keys = async (...names) => { for (const name of names) await page.keyboard.press(name); };
+    const selected = () => page.locator('#create-results [aria-selected=true] span').first().innerText();
     await open('seat');
     await facts('GPT-6.2 Sol · strength ? 5h 72% wk 41% left', 'device ?');
     await shot('codex');
@@ -92,18 +98,24 @@ console.log(JSON.stringify({result:'Current session: 35% used · 3h 14m of 5h ·
     await facts('Opus 5.6 · strength ? $62 left', 'dock studio-mac');
     await page.evaluate(() => insertDraft());
     await page.locator('#status-model').click();
-    await page.waitForFunction(() => !$('model-apply').disabled);
+    await picker();
+    assert.match(await page.locator('#create-picker-title').innerText(), /next message to this thread/);
+    assert.match(await page.locator('#create-preview').innerText(), /Keep current model[\s\S]*Last used: Claude Opus 5\.6/);
     assert.match(await page.locator('#usage-now').innerText(), /\$62\.40 of \$100 left/);
     await shot('details');
-    await page.locator('#model-close').click();
+    await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => composer.focused()), true, 'Closing the details returns to the reply');
     await page.evaluate(() => $('conversation').focus());
-    await page.keyboard.press('Space'); await page.keyboard.press('t'); await page.keyboard.press('m');
-    await page.waitForFunction(() => $('conversation-settings').open && !$('model-apply').disabled);
-    await page.locator('#reply-model').selectOption('anthropic/claude-opus-5-6');
-    await page.locator('#reply-reasoning').selectOption('high');
-    await page.locator('#reply-modes [data-mode="fast"]').check();
-    await page.locator('#model-apply').click();
+    await keys('Space', 't', 'm'); await picker();
+    await page.keyboard.type('gpt low'); await keys('Escape');
+    assert.equal(await page.evaluate(() => conversationControls.choices.size), 0, 'Esc changes nothing');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'conversation', 'Esc returns to the chat');
+    await keys('Space', 't', 'm'); await picker();
+    await page.keyboard.type('opus hi'); await keys('Control+n');
+    assert.equal(await selected(), 'Claude Opus 5.6 · high · fast');
+    await shot('picked');
+    await keys('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'conversation', 'A pick returns to the chat');
     await facts('next: Opus 5.6 · high · fast $62 left', 'dock studio-mac');
     await page.evaluate(() => { draft.value = 'Use more effort'; updateSend(); });
     await shot('credits-next');
@@ -111,6 +123,35 @@ console.log(JSON.stringify({result:'Current session: 35% used · 3h 14m of 5h ·
     await facts('Opus 5.6 · high · fast $62 left', 'dock studio-mac');
     await page.waitForFunction(() => $('entries').textContent.includes('Switched.'));
     await facts('Opus 5.6 · high · fast $62 left', 'dock studio-mac');
+    await open('lead');
+    await page.evaluate(() => { insertDraft(); normalDraft(); });
+    await keys('Space', 't', 'm'); await picker();
+    assert.match(await page.locator('#create-picker-title').innerText(), /this Captain/);
+    await page.keyboard.type('sonnet high'); await keys('Enter');
+    assert.deepEqual(await page.evaluate(() => conversationControls.choices.get('lead')), {modelId:'anthropic/claude-sonnet-5-6', reasoningMode:'high'});
+    assert.equal(await page.evaluate(() => composer.focused()), true, 'A pick returns to the reply');
+    await keys('Space', 't', 'm'); await picker();
+    assert.equal(await selected(), 'Claude Sonnet 5.6 · high', 'The picker opens on the saved choice');
+    await page.keyboard.type('keep'); await keys('Enter');
+    assert.equal(await page.evaluate(() => conversationControls.choices.has('lead')), false, 'Keep current model clears the choice');
+    await page.evaluate(() => { conversationControls.choices.set('lead', {modelId:'retired'}); void conversationControls.open(); }); await picker();
+    assert.match(await page.locator('#create-preview').innerText(), /retired, is no longer available/);
+    await open('seat');
+    assert.equal(await page.evaluate(() => $('create-picker').open), false, 'Opening another thread closes the picker');
+    await page.evaluate(() => { conversationControls.choices.delete('lead'); });
+    fs.writeFileSync(path.join(data, 'models-down'), '');
+    await page.evaluate(() => { conversationControls.catalog = []; void conversationControls.open(); });
+    await page.waitForFunction(() => $('create-picker-count').textContent === 'Unavailable');
+    assert.match(await page.locator('#create-preview').innerText(), /503[\s\S]*Your choice is unchanged/);
+    await keys('Enter');
+    assert.equal(await page.evaluate(() => $('create-picker').open), true, 'Nothing can be picked without a model list');
+    await keys('Escape');
+    fs.rmSync(path.join(data, 'models-down'));
+    await page.evaluate(() => conversationControls.open()); await keys('Escape');
+    await keys('Space', 't', 'n'); await keys('Escape'); await keys('Space', 't', 'm');
+    await page.waitForFunction(() => $('create-picker').open && newThread.ready);
+    assert.equal(await page.locator('#usage-now').isVisible(), false, 'Usage stays out of the new-thread picker');
+    await keys('Escape'); await page.evaluate(() => newThread.close());
     const narrow = {credits:'Opus 5.6 $62 left', claude:'Sonnet 5.6 wk 8% left!'};
     for (const id of ['credits', 'claude']) for (const width of [1600, 1280, 820, 390]) {
       await open(id);
@@ -128,10 +169,14 @@ console.log(JSON.stringify({result:'Current session: 35% used · 3h 14m of 5h ·
       await shot(id + '-' + width);
     }
     await page.locator('#status-model').click();
-    await page.waitForFunction(() => $('conversation-settings').open && !$('model-apply').disabled);
-    assert.ok(await page.evaluate(() => { const r = $('conversation-settings').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), 'Details fit at 390');
+    await picker();
+    assert.ok(await page.evaluate(() => { const r = $('create-picker').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && $('create-picker').scrollHeight <= $('create-picker').clientHeight; }), 'Details fit at 390x800');
+    await page.setViewportSize({width:640, height:600});
+    assert.ok(await page.evaluate(() => { const r = $('create-picker').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && $('create-picker').scrollHeight <= $('create-picker').clientHeight; }), 'Details fit at the smallest window size');
+    await shot('details-640');
+    await page.setViewportSize({width:390, height:800});
     await shot('details-390');
     assert.deepEqual(errors, []);
-    console.log('PASS status usage: model, strength, meters, low limit, credits, dock, unknown states, details, next-message choice, send and narrow widths');
+    console.log('PASS status usage: model, strength, meters, low limit, credits, dock, unknown states, details, existing thread and Captain model picks, send and narrow widths');
   } finally { await browser.close(); host.kill(); fs.rmSync(data, {recursive:true, force:true}); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

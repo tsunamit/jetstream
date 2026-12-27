@@ -139,9 +139,6 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 .reference-viewer pre { white-space:pre-wrap; text-align:left; max-height:65vh; overflow:auto; }
  .conversation-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;}
  #conversation-model{max-width:100%;overflow-wrap:anywhere;text-align:left}
- #conversation-settings{max-width:min(660px,calc(100vw - 36px));max-height:90vh;overflow:auto}
- #conversation-settings select{display:block;width:100%;margin:6px 0 14px}
- #reply-modes{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
  .conversation-identity{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 @media(max-width:720px){
  #conversation-runtime{grid-column:2;grid-row:2;align-self:center;}
@@ -170,7 +167,7 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 [data-low=true]>.usage-bar>i{background:var(--hl-warn)}
 [data-low=true]>.usage-value{padding:0 .5ch;background:var(--hl-warn);color:#000;font-weight:700}
 .usage-meter:not(:last-child,[data-low=true]) .usage-left{display:none}
-#usage-now{display:block;margin:10px 0 14px;padding:8px 12px;background:var(--hl-winbar-nc);border:1px solid var(--line)}
+#usage-now{display:block;padding:7px 14px;max-height:max(25vh,calc(100vh - 540px));overflow:auto;background:var(--hl-winbar-nc);border-top:1px solid var(--hl-border)}
 #usage-now h3{margin:0;color:var(--hl-info);font:inherit}
 #usage-now p{margin:4px 0 0}
 .usage-row{display:grid;grid-template-columns:minmax(7ch,max-content) 10ch max-content minmax(0,1fr);gap:0 1.5ch;align-items:center}
