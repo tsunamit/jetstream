@@ -84,6 +84,25 @@ Loudness between sounds is balanced in the files. Match new sounds to Tap: its l
 
 `xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, Preview, None, volume and a restart in both apps.
 
+## Notifications
+
+A banner slides in across the top when a chat finishes, fails or needs you. It shows the thread, its project and the start of the last reply. The newest banner is on top. Each one slides out after 8 seconds, or 12 when a chat failed or needs you, and the rest close up. Pointing at the stack holds it open. At most four show at once; a larger batch ends with a count.
+
+| Keys | Action |
+| --- | --- |
+| `Space r n` | Open the notification list |
+| `Space r o` | Open the newest unseen one; repeat to work through the rest |
+| `Space r x` | Clear the banners |
+
+The list is a normal picker: newest first, with the chat in the preview. Unseen rows are bold and say `new`, so typing `new`, `failed` or `needs` filters to them. Opening a thread marks its notifications as seen. The last 200 are kept per account in this browser or desktop profile, without message text.
+
+**Settings → Notifications** has two switches, both on by default and saved per device: **Banners**, and **Crew thread banners** for threads that belong to a captain. The list records every one either way.
+
+- **Timing.** Other threads are read by the 60-second workspace refresh, so a banner can be up to a minute late. Refresh stops while the window is hidden; when you return, or after a restart, chats that finished in the meantime appear then.
+- **What counts.** Finished means a working or waiting chat became idle, or an idle chat gained an unread reply between two refreshes. It is a finished turn, not a claim that the task is complete. A chat that is waiting, queued or archived does not count. The chat you are looking at is recorded as seen, with no banner.
+
+`npm run notifications-smoke -- /path/to/screenshots` drives this in the web host against a fake live API. The rules are in `notification-state.js`.
+
 ## macOS standalone preview
 
 On an Apple Silicon Mac with Node 22.12+, run `npm ci && npm run pack`. This creates and ad-hoc signs `dist/Jetstream-darwin-arm64/Jetstream.app`. First launch starts in Mock; later launches restore the selected mode from `connection.json` under Electron userData. Live startup validates its credential before showing connected data. This is a local preview, not notarized or published. `--demo` always overrides to Mock; otherwise `--live` or `CAPY_API_KEY` overrides to Live. At startup, environment takes precedence over a saved key but is never saved automatically. A manually entered key becomes the active session credential. Do not package over a running session’s bundle: package in fresh staging and exchange whole bundles, retaining the old one until that session exits.
@@ -216,6 +235,7 @@ Type in the bottom prompt to filter. Use arrows or `Ctrl+n` / `Ctrl+p` to move, 
 | `Space h` | Marks list |
 | `Space a` | Mark the open thread |
 | `Space 1`–`4` | Jump to a mark |
+| `Space r n` | Notifications: chats that finished, failed or needed you |
 | `Space r r` / `Space n` | Running / Needs me |
 | `Space r d` | Recent results (demo only) |
 

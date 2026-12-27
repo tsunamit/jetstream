@@ -127,7 +127,7 @@ const workTree = {
         if(typeof treeActions!=='undefined')treeActions.overlay(data,started);
         const selected=data.threads.concat(data.captains).find(i=>i.id===thread?.id);
         if(selected){thread.status=selected.status;thread.archived=selected.archived;}
-        this.state.accept(data);catalog=this.state.data;this.lastSync=this.state.updated;
+        this.state.accept(data);catalog=this.state.data;notifications.observe(catalog);this.lastSync=this.state.updated;
         if(changed)this.controls();this.render();if(!demoMode)renderPins().catch(fail);return data;
       }catch(error){this.lastSync=0;this.state.fail(error);this.render();throw error;}
       finally{this.busy=null;this.schedule();}
