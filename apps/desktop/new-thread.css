@@ -26,6 +26,7 @@
 #create-picker h2 { margin: 0; font-weight: 400; }
 #create-query { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 7px 14px; border: 0; border-bottom: 1px solid var(--hl-border); outline: none; background: transparent; color: inherit; }
 .create-picker-columns { display: grid; grid-template-columns: 1.3fr 1fr; height: min(300px,50vh); }
+#create-picker:has(#usage-now:not([hidden])) .create-picker-columns { height: min(300px,calc(100vh - 380px)); }
 #create-results { overflow: auto; border-right: 1px solid var(--hl-border); }
 #create-results>div { display: flex; justify-content: space-between; gap: 14px; padding: 3px 14px; cursor: pointer; }
 #create-results [aria-selected=true] { background: var(--hl-select); color: var(--hl-select-fg); }

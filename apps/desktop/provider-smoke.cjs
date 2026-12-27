@@ -16,8 +16,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     assert.match(await page.locator('#notice').innerText(),/no captain or crew/);
     assert.match(await page.locator('#entries').innerText(),/In-memory provider content/);
     assert.doesNotMatch(await page.locator('#entries').innerText(),/release checklist/i);
-    await page.locator('#conversation-model').click();await page.waitForFunction(()=>!$('model-apply').disabled);
-    await page.locator('#reply-model').selectOption('memory/model');await page.locator('#model-apply').click();
+    await page.evaluate(()=>conversationControls.open());await page.evaluate(()=>{newThread.picker.index=1;newThread.commitPick();});
+    assert.equal(await page.evaluate(()=>conversationControls.choices.get('t1').modelId),'memory/model');
     await page.evaluate(()=>{draft.value='Sent through the provider contract';updateSend();});
     await page.locator('#send').click();await page.waitForFunction(()=>!pending&&!outgoing.items.size&&document.querySelector('#entries [data-message-id="message/1"]'));
     assert.equal(await page.locator('#outbox').isHidden(),true);

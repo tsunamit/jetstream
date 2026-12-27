@@ -259,21 +259,6 @@
       <div class="composer-actions"><span id="key-error" role="status"></span><button id="save-key">Connect</button></div>
     </form>
   </dialog>
-  <dialog id="conversation-settings" aria-labelledby="conversation-settings-title">
-    <form id="conversation-settings-form">
-      <header><h2 id="conversation-settings-title">Model for next message</h2><button id="model-close" type="button">Cancel</button></header>
-      <section id="usage-now" aria-label="Usage now"></section>
-      <p>Applies when your next queued message is picked up. Saving sends nothing and leaves running work unchanged. This choice stays in this session until sent.</p>
-      <p>Current reasoning and modes aren't reported by the API. Unspecified options are left to the server.</p>
-      <p>Retrying an unconfirmed message keeps its original model and message ID.</p>
-      <label for="reply-model">Available model · billing connection</label><select id="reply-model"></select>
-      <label for="reply-reasoning">Reasoning strength</label><select id="reply-reasoning"></select>
-      <fieldset id="reply-modes" aria-label="Model modes"></fieldset>
-      <p class="muted">Daybreak isn't advertised by the catalog. Machine selection is unavailable: the API doesn't report the agent's host or offer workspace moves.</p>
-      <p id="model-error" role="status"></p>
-      <button id="model-reload" type="button">Reload models</button><button id="model-apply" type="submit">Use for next message</button>
-    </form>
-  </dialog>
   <dialog id="usage" aria-labelledby="usage-title">
     <header><h2 id="usage-title">Usage</h2><span id="usage-status" role="status"></span><button id="refresh-usage" type="button">Refresh</button><button id="close-usage" type="button">Close</button></header>
     <div id="usage-board" tabindex="0" role="region" aria-label="Usage gauges"></div>
@@ -288,6 +273,7 @@
     <header class="workspace-winbar"><h2 id="create-picker-title"></h2><span id="create-picker-count" role="status"></span></header>
     <input id="create-query" type="search" autocomplete="off" spellcheck="false" aria-label="Filter options" role="combobox" aria-controls="create-results" aria-expanded="true" aria-autocomplete="list">
     <div class="create-picker-columns"><div id="create-results" role="listbox" aria-label="Options"></div><p id="create-preview"></p></div>
+    <section id="usage-now" aria-label="Usage now" hidden></section>
     <p id="create-picker-hint" class="muted"></p>
   </dialog>
 </body>
