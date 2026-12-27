@@ -1,0 +1,17 @@
+#crew-pane { grid-row: 2; display: block; min-width: 0; background: var(--hl-normal-nc); border-bottom: 1px solid var(--hl-border); outline: none; }
+#crew-pane[hidden], #crew-list[hidden] { display: none; }
+#crew-winbar { justify-content: flex-start; padding-inline: var(--content-gutter,14px); cursor: pointer; }
+#crew-winbar::before { content: "▾"; }
+#crew-pane[data-folded="true"] > #crew-winbar::before { content: "▸"; }
+#crew-pane[data-stale] #crew-count { color: var(--hl-warn); }
+#crew-list { max-height: 30vh; overflow: auto; overscroll-behavior: contain; padding: 3px 0; }
+.crew-row { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; gap: 0 1ch; align-items: center; padding: 1px var(--content-gutter,14px); cursor: pointer; }
+.crew-row > .work-indicator { display: grid; place-items: center; margin: 0; color: var(--hl-select); }
+#crew-pane[data-stale] .work-indicator { color: var(--hl-warn); }
+.crew-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-detail { color: var(--hl-comment); white-space: nowrap; }
+.crew-row:hover { background: var(--hl-cursorline); }
+#crew-pane.workspace-active .crew-row[aria-selected="true"] { background: var(--hl-cursorline); box-shadow: inset 2px 0 var(--hl-select); }
+@media (max-width: 600px) {
+  .crew-detail { grid-column: 2; }
+}

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="attention-list.css">
   <link rel="stylesheet" href="conversation-buffer.css">
   <link rel="stylesheet" href="agent-phase.css">
+  <link rel="stylesheet" href="crew-pane.css">
   <link rel="stylesheet" href="command-discovery.css">
   <link rel="stylesheet" href="tree-actions.css">
   <link rel="stylesheet" href="workspace-theme.css">
@@ -59,6 +60,7 @@
   <script defer src="changelog-view.js"></script>
   <script defer src="usage-state.js"></script>
   <script defer src="usage-view.js"></script>
+  <script defer src="crew-pane.js"></script>
   <script defer src="stream-view.js"></script>
   <script defer src="unread-view.js"></script>
   <script defer src="user-settings.js"></script>
@@ -86,10 +88,13 @@
         <div><button id="toggle-sidebar" type="button" aria-controls="navigator" aria-label="Show sidebar">☰</button><h1 id="title">Open a thread</h1></div>
         <div><button id="refresh" type="button" disabled>Reload</button><details id="chat-actions"><summary title="Conversation details and actions">⋯</summary><div><div class="conversation-identity"><div id="thread-code" class="eyebrow">WORKSPACE</div></div><button id="chat-cursor">Chat cursor</button><button id="chat-select">Select text</button><button id="chat-copy">Copy selection</button><button id="toggle-tool-activity" type="button" aria-pressed="true">Tool activity: shown</button><span id="conversation-runtime" class="muted">Agent host: no conversation selected</span><div class="conversation-controls"><span id="conversation-last-model" class="muted">Model: no conversation selected</span><button id="conversation-model" type="button" disabled>Next message model · Choose</button></div></div></details><span id="tool-visibility-status" class="muted" hidden>Tool activity hidden</span></div>
       </header>
+      <section id="crew-pane" data-workspace-pane="crew-pane" tabindex="0" role="listbox" aria-label="Working subthreads" hidden>
+        <div id="crew-winbar" class="workspace-winbar"><span id="crew-count" role="status"></span></div>
+        <div id="crew-list" role="presentation"></div>
+      </section>
       <div id="transcript" tabindex="0" aria-label="Transcript">
         <button id="earlier" hidden>Earlier messages</button>
         <div id="entries"></div>
-        <article id="working-crew" data-message-id="working-crew" aria-label="Working subthreads" hidden></article>
       </div>
       <div id="agent-phase" aria-label="Agent activity" hidden>
         <span class="work-indicator" aria-hidden="true"></span><span id="agent-phase-label" role="status"></span><span id="agent-phase-elapsed"></span><span id="agent-phase-detail"></span><span id="agent-phase-note"></span>
@@ -125,6 +130,13 @@
       <fieldset>
         <legend>Theme</legend>
         <div id="theme-options"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Working spinner</legend>
+        <div id="spinner-options">
+          <label><input type="radio" name="spinner" value="full-square"><strong>Full square</strong><span class="work-indicator" aria-hidden="true"></span></label>
+          <label><input type="radio" name="spinner" value="wingtip"><strong>Wingtip</strong><span class="work-indicator" aria-hidden="true"></span></label>
+        </div>
       </fieldset>
       <p id="theme-storage" class="muted" role="status">Saved on this device only.</p>
     </section>

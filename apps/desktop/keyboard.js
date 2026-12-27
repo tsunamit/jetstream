@@ -22,7 +22,7 @@ const keyHandlers = {
   newThreadHere:()=>newThread.open('thread'),newCaptainHere:()=>newThread.open('captain'),
   createProject:()=>newThread.pick('project'),createCaptain:()=>newThread.pick('captain'),createModel:()=>newThread.pick('model'),createSize:()=>newThread.pick('size'),
   back: () => jumpHistory(-1), forward: () => jumpHistory(1),
-  switchPane: () => {const windows=[...($('navigator').hidden?[]:['navigator']),...(newThread.active?['create-buffer']:['conversation',...(draft.disabled?[]:['composer'])])];focusWindow(windows[(windows.indexOf(pane)+1)%windows.length]);},
+  switchPane: () => {const windows=[...($('navigator').hidden?[]:['navigator']),...(newThread.active?['create-buffer']:[...(crewPane.visible()?['crew-pane']:[]),'conversation',...(draft.disabled?[]:['composer'])])];focusWindow(windows[(windows.indexOf(pane)+1)%windows.length]);},
   windowLeft:()=>moveWindow('h'),windowDown:()=>moveWindow('j'),windowUp:()=>moveWindow('k'),windowRight:()=>moveWindow('l'),
   navigator: () => focusWindow('navigator'), conversation: () => $('conversation').focus(),
   reply: () => { if (newThread.active) newThread.write(); else if (!draft.disabled) insertDraft(); },
@@ -67,7 +67,7 @@ const activeEditor = () => newThread.active ? newThread.editor : composer;
 function focusWindow(target) {
   if(newThread.active && target!=='navigator') {newThread.focus();return;}
   if(target==='navigator' && $('navigator').hidden) toggleSidebar(true,false);
-  const receiving=target==='composer'?composer.focused():target==='conversation'?document.activeElement===$('conversation'):Boolean(document.activeElement.closest('#navigator'));
+  const receiving=target==='composer'?composer.focused():['conversation','crew-pane'].includes(target)?document.activeElement===$(target):Boolean(document.activeElement.closest('#navigator'));
   if (target === pane && receiving) return;
   if (target === 'composer') { if (!draft.disabled) composer.view.focus(); }
   else if (target === 'navigator') (navigatorRows().find(row=>row.dataset.id===thread?.id) ?? navigatorRows()[0] ?? $('navigator')).focus();
@@ -85,7 +85,7 @@ function moveWindow(direction) {
     else if(pane!=='navigator'||direction==='l')newThread.focus();
     return;
   }
-  const destinations={navigator:{l:'conversation'},conversation:{h:'navigator',j:'composer'},composer:{h:'navigator',k:'conversation'}};
+  const destinations={navigator:{l:'conversation'},'crew-pane':{h:'navigator',j:'conversation'},conversation:{h:'navigator',j:'composer',...(crewPane.visible()?{k:'crew-pane'}:{})},composer:{h:'navigator',k:'conversation'}};
   focusWindow(destinations[pane]?.[direction] ?? pane);
 }
 function syncComposerBindings() {
@@ -218,6 +218,7 @@ function effectiveScope(target = document.activeElement) {
   if (dialog===picker && target.closest('#picker-preview') && !target.closest('#mark-actions')) return {scope:'pickerPreview',dialog,inComposer:false};
   if (dialog) return {scope:dialog===picker && [search,$('picker-list')].includes(target) ? target===search?'picker':'pickerBrowse' : 'dialog',dialog,inComposer:false};
   if(target.closest('#attention-list') && !target.matches('input,textarea,select,button,a') && !target.isContentEditable)return {scope:'attention',inComposer:false};
+  if(target.closest('#crew-pane'))return {scope:'crew',inComposer:false};
   if(target.matches('.split-handle'))return {scope:'separator',inComposer:false};
   if(newThread.editor.host.contains(target)) {const editor=newThread.editor;return {scope:editor.prompt(target)?'editorPrompt':editor.mode()==='insert'?'composer':'createNormal',inComposer:true,creating:true};}
   if(target.closest('#create-fields'))return {scope:'createOptions',inComposer:false,creating:true};
@@ -245,7 +246,7 @@ function actionAvailable(id) {
   if (['newCaptain','newCaptainHere'].includes(id) && !capability('captainCreation').supported) return false;
   if (id.startsWith('create') && !newThread.field(id.slice(6).toLowerCase())) return false;
   if (newThread.active && ['reply','send','windowDown','conversationModel'].includes(id)) return id!=='send' || !newThread.busy;
-  if (['reply','send','windowDown'].includes(id) && draft.disabled) return false;
+  if (['reply','send','windowDown'].includes(id) && draft.disabled && !(id==='windowDown' && pane==='crew-pane')) return false;
   if (['markRead','markUnread','pin','outbox','chatMenu'].includes(id) && !thread) return false;
   if (id === 'send' && $('send').disabled) return false;
   return true;
@@ -287,7 +288,7 @@ document.addEventListener('keydown', event => {
   if (passive && !selecting) { clearKeySequence(); return; }
   if (scope === 'editorPrompt') { clearKeySequence(); return; }
   if (scope === 'chatControl' && event.key === 'Escape') { event.preventDefault(); returnChatControl(); clearKeySequence(); return; }
-  if (scope === 'chatControl' && target.matches('#transcript [data-reference]') && !keySequence.length) {
+  if (scope === 'chatControl' && target.matches('#entries [data-reference]') && !keySequence.length) {
     const token=Keymaps.eventKey(event),starts=keyBindings.filter(b=>b.keys[0]===token);
     if(!['Enter',' '].includes(token)&&starts.some(b=>b.scope==='chat')&&!starts.some(b=>b.id!=='chatReference'&&bindingInContext(b,{scope,inComposer,target}))&&
       leaveReferenceControl(target,starts.some(b=>b.id==='chatReference')))scope='chat';

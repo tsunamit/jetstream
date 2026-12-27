@@ -8,7 +8,7 @@ function referenceFocus() {
 }
 function restoreReferenceFocus(saved) {
   if(!saved)return;
-  const card=chatArticles().find(node=>node.dataset.messageId===saved.messageId);
+  const card=[...$('entries').children].find(node=>node.dataset.messageId===saved.messageId);
   const node=card?.querySelectorAll('[data-reference]')[saved.index],target=node&&referenceNodes.get(node);
   if(target&&target.kind===saved.kind&&target.id===saved.id&&target.fileId===saved.fileId)node.focus({preventScroll:true});
 }
@@ -22,7 +22,7 @@ function referenceCodeContext() {
 }
 function currentReference() {
   const focused=document.activeElement.closest('[data-reference],.image-button');
-  if(focused?.closest('#transcript'))return focused;
+  if(focused?.closest('#entries'))return focused;
   const piece = chatText().pieces.find(p=>chatPosition >= p.start && chatPosition < p.end);
   const node = piece && (piece.node.nodeType === Node.TEXT_NODE ? piece.node.parentElement : piece.node);
   return node?.closest('[data-reference]') ?? (piece?.object ? node : null);

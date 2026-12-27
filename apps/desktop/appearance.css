@@ -62,7 +62,7 @@
   #navigator #threads button[aria-current=true] {
     background: var(--orbit-current-row); color: #b8c5df; box-shadow: inset 2px 0 #7993c9;
   }
-  #conversation:not(.workspace-active) :is(#entries,#working-crew) {
+  #conversation:not(.workspace-active) #entries {
     --ink: #dae1ee;
     --hl-cursorline: var(--orbit-message-dim);
   }
@@ -72,6 +72,7 @@
     #chat-actions > summary, #tool-visibility-status { color: white; }
     #title { font-weight: 700; }
   }
+  #crew-pane.workspace-active > #crew-winbar { background: var(--primary); color: white; }
   :is(#entries,.preview-entries) article[data-role=user] {
     background: var(--hl-cursorline);
     box-shadow: inset 3px 0 #7ca4ff;
@@ -111,14 +112,16 @@
 #app-settings h3 { margin: 20px 0 12px; color: var(--hl-info); }
 #app-settings fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
 #app-settings legend { padding: 0 0 8px; }
-#theme-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-#theme-options label {
+#app-settings fieldset + fieldset { margin-top: 16px; }
+#spinner-options .work-indicator { margin-left: auto; color: var(--hl-select); }
+:is(#theme-options,#spinner-options) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+:is(#theme-options,#spinner-options) label {
   display: flex; align-items: center; gap: 10px; padding: 14px 12px;
   border: 1px solid var(--line); color: var(--ink); cursor: pointer;
 }
-#theme-options label:has(:checked) { border-color: var(--focus); background: var(--panel-highlight); }
-#theme-options label:hover { border-color: var(--focus); }
-#theme-options input { margin: 0; accent-color: var(--focus); width: 16px; height: 16px; }
+:is(#theme-options,#spinner-options) label:has(:checked) { border-color: var(--focus); background: var(--panel-highlight); }
+:is(#theme-options,#spinner-options) label:hover { border-color: var(--focus); }
+:is(#theme-options,#spinner-options) input { margin: 0; accent-color: var(--focus); width: 16px; height: 16px; }
 #theme-options small { display: block; color: var(--muted); }
 #theme-options .palette { display: flex; gap: 3px; margin-left: auto; }
 .palette i { width: 13px; height: 26px; background: var(--hl-select); }
@@ -136,7 +139,7 @@
 #app-settings { --panel-highlight: var(--hl-winbar); }
 #app-settings nav { display: flex; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; }
 @media(max-width:680px) {
-  #theme-options { grid-template-columns: 1fr; }
+  :is(#theme-options,#spinner-options) { grid-template-columns: 1fr; }
   #app-settings { padding: 12px; }
   #app-settings header { top: -12px; }
 }

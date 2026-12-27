@@ -51,6 +51,8 @@ const navigationFrames = {
   picker:Navigation.list({rows:()=>[...$('picker-list').children],index:()=>selected,viewport:()=>$('picker-list'),
     visible:navigationViewport,
     select:index=>{selected=index;renderPicker(true,true);},find:()=>editPickerQuery()}),
+  crew:Navigation.list({rows:()=>crewPane.nodes(),index:()=>crewPane.view.index,viewport:()=>$('crew-list'),
+    visible:navigationViewport,select:index=>crewPane.select(index)}),
   chat:new Navigation.Controller({
     Next:count=>chatMove('Down',count),Previous:count=>chatMove('Up',count),First:()=>chatMove('First'),Last:()=>chatMove('Last'),
     HalfDown:()=>chatHalfPage(1),HalfUp:()=>chatHalfPage(-1),PageDown:()=>chatHalfPage(1,1),PageUp:()=>chatHalfPage(-1,1),
@@ -60,10 +62,11 @@ const navigationFrames = {
 };
 const navigationActions = {
   down:['navigator','Next'],up:['navigator','Previous'],pickerNext:['picker','Next'],pickerPrevious:['picker','Previous'],
+  crewDown:['crew','Next'],crewUp:['crew','Previous'],
   chatDown:['chat','Next'],chatUp:['chat','Previous'],chatSearch:['chat','Find'],chatNextMatch:['chat','NextMatch'],chatPreviousMatch:['chat','PreviousMatch'],
   pickerBrowseNext:['picker','Next'],pickerBrowsePrevious:['picker','Previous'],pickerBrowseQuery:['picker','Find']
 };
-for(const [prefix,surface] of [['navigator','navigator'],['picker','picker'],['pickerBrowse','picker'],['chat','chat']]) {
+for(const [prefix,surface] of [['navigator','navigator'],['picker','picker'],['pickerBrowse','picker'],['chat','chat'],['crew','crew']]) {
   for(const action of ['First','Last','HalfDown','HalfUp','PageDown','PageUp','Find','Collapse','Expand','LoadOlder','LoadNewer']) {
     if(Keymaps.actions[prefix+action])navigationActions[prefix+action]=[surface,action];
   }
@@ -86,7 +89,7 @@ function navigationHints() {
   if(newThread.active&&['composer','createNormal','createOptions'].includes(scope))return primaryMappingLabel('send')+' create · '+primaryMappingLabel('createModel')+' model · :q close';
   if(scope==='composer')return primaryMappingLabel('normal')+' Normal · '+primaryMappingLabel('windowUp')+' chat · '+primaryMappingLabel('send')+' queue reply';
   if(scope==='composerNormal')return 'Vim motions / i Insert · '+primaryMappingLabel('switchPane',true)+' cycle windows · '+primaryMappingLabel('send')+' queue reply';
-  const ids=scope==='chat'?['chatDown','chatUp','chatHalfDown','chatSearch','reply','help']:scope==='navigator'?['down','up','navigatorFirst','navigatorFind','navigatorExpand','help']:['reply','switchPane','help'];
-  const names={chatDown:'next line',chatUp:'previous',chatHalfDown:'half page',chatSearch:'search',reply:'reply',help:'help',down:'next',up:'previous',navigatorFirst:'first loaded',navigatorFind:'filter',navigatorExpand:'expand',switchPane:'cycle windows'};
+  const ids=scope==='crew'?['crewDown','crewUp','crewOpen','crewFold','windowDown','help']:scope==='chat'?['chatDown','chatUp','chatHalfDown','chatSearch','reply','help']:scope==='navigator'?['down','up','navigatorFirst','navigatorFind','navigatorExpand','help']:['reply','switchPane','help'];
+  const names={crewDown:'next',crewUp:'previous',crewOpen:'open',crewFold:'fold',windowDown:'chat',chatDown:'next line',chatUp:'previous',chatHalfDown:'half page',chatSearch:'search',reply:'reply',help:'help',down:'next',up:'previous',navigatorFirst:'first loaded',navigatorFind:'filter',navigatorExpand:'expand',switchPane:'cycle windows'};
   return ids.filter(id=>primaryMappingLabel(id)).map(id=>primaryMappingLabel(id)+' '+names[id]).join(' · ');
 }

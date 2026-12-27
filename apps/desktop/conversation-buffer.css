@@ -106,7 +106,7 @@ body[data-layout] :is(#entries,.preview-entries) > article[data-role="user"] + a
   padding-inline-start: 2ch;
 }
 #new-output {
-  grid-row: 2;
+  grid-row: 3;
   grid-column: 1;
   align-self: end;
   justify-self: end;
@@ -118,7 +118,7 @@ body[data-layout] :is(#entries,.preview-entries) > article[data-role="user"] + a
   background: var(--hl-cursorline,#2b3540);
   border: 1px solid var(--hl-border,#353e48);
 }
-#conversation > #transcript { grid-row: 2; grid-column: 1; }
+#conversation > #transcript { grid-row: 3; grid-column: 1; }
 :is(#entries,.preview-entries) .message-menu {
   padding: 0 1ch;
   border: 0;
@@ -135,6 +135,7 @@ body[data-layout] :is(#entries,.preview-entries) > article[data-role="user"] + a
   outline-offset: -1px;
 }
 #outbox {
+  grid-row: 5;
   max-height: 30vh;
   overflow: auto;
   padding: 4px 0;

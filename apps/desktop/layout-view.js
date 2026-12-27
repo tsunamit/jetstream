@@ -104,5 +104,5 @@ new ResizeObserver(()=>{
 }).observe(document.querySelector('main'));
 new MutationObserver(()=>{if(layoutView.ready)layoutView.apply();}).observe(document.body,{attributes:true,attributeFilter:['class']});
 transcript.addEventListener('scroll',()=>{if(layoutView.ready&&!layoutView.drag)layoutView.restore=captureReadingLayout(false);},{passive:true});
-new MutationObserver(()=>{if(layoutView.ready)layoutView.restore=captureReadingLayout(false);}).observe(transcript,{childList:true,subtree:true,characterData:true});
+new MutationObserver(()=>{if(layoutView.ready)layoutView.restore=captureReadingLayout(false);}).observe($('entries'),{childList:true,subtree:true,characterData:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&layoutView.ready&&layoutView.saveTimer)layoutView.save();});

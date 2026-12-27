@@ -243,6 +243,7 @@ const keyboardMode = () => {
     status.mode='ATTENTION';status.pane='attention';
     status.position='Row '+(attention?.items.length?attention.index+1:0)+'/'+(attention?.items.length??0)+' · '+(ActivityState.lenses[attention?.lens]??'Attention locations');
   }
+  if(resolved.scope==='crew'){status.mode='SUBTHREADS';status.pane='subthreads';status.position=crewPane.view.folded?'Folded':'Row '+(crewPane.view.index+1)+'/'+crewPane.rows.length;}
   if(typeof navigationStatus==='function'&&['chat','navigator','picker','pickerBrowse','pickerPreview'].includes(resolved.scope))Object.assign(status,navigationStatus(status));
   if (['dialog','text','chatControl','editorPrompt'].includes(resolved.scope)) status.position = resolved.scope === 'editorPrompt' ? 'Vim search / Ex input' : resolved.scope === 'chatControl' ? 'Native chat action' : 'Native form controls';
   $('mode').textContent = status.mode;
@@ -280,7 +281,7 @@ function appendThreadRow(item) {
   const meta=document.createElement('span');meta.className='thread-meta';meta.textContent=[item.code,item.status].filter(Boolean).join(' · ');
   const details=document.createElement('span');details.className='row-details';details.textContent=meta.textContent;meta.replaceChildren(details);button.title=[titleOf(item),details.textContent].filter(Boolean).join(' · ');
   const name=document.createElement('span');name.className='thread-name';name.textContent=titleOf(item);
-  button.append(name,meta);button.onclick=event=>openSidebarThread(event,item);row.append(button);$('threads').append(row);
+  button.append(treeWorkSlot(),name,meta);button.onclick=event=>openSidebarThread(event,item);row.append(button);$('threads').append(row);
   if(typeof workIndicator==='function')workIndicator(button,item);
   if(typeof readState!=='undefined')readState.decorate(button,item);
 }
@@ -399,6 +400,7 @@ async function traverseHistory(delta) {
     if (['conversation','transcript'].includes(document.activeElement.id)) { reconcileChatCursor(); paintChat(false); }
     historyIndex = next;
     keyboardMode();
+    if(view.pane==='crew-pane'&&crewPane.visible())$('crew-pane').focus({preventScroll:true});
     if(view.reference)showReferenceView(view.reference).catch(fail);
     if(view.item?.referencePending)hydrateReferenceContext(view.item.referencePending,request).catch(fail);
     return hydration;
@@ -434,7 +436,7 @@ function displayThread(item, savedMessages) {
     workTree.render();
   }
   else {
-    renderWorkingCrew(catalog,item?.id);
+    crewPane.render(catalog,item?.id);
     if(item)appendThreadRow(item);
   }
   updateTarget = null;
