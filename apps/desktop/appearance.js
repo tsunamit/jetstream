@@ -4,6 +4,8 @@
   const chatLayoutKey = 'jetstream.chatLayout';
   const lineHeightKey = 'jetstream.lineHeight';
   const letterSpacingKey = 'jetstream.letterSpacing';
+  const readerLimitKey = 'jetstream.limitReaderWidth';
+  const readerWidthKey = 'jetstream.readerWidth';
   const spinnerKey = 'jetstream.workingSpinner';
   function save(name, value) {
     try { localStorage.setItem(name, value); }
@@ -53,6 +55,28 @@
     const radio = document.querySelector(`#letter-spacing-options input[value="${id}"]`);
     if (radio) radio.checked = true;
   }
+  function applyReaderLimit(value) {
+    const on = value === 'true';
+    respace(() => root.toggleAttribute('data-limit-reader', on));
+    const checkbox = document.getElementById('limit-reader');
+    if (!checkbox) return;
+    checkbox.checked = on;
+    document.getElementById('reader-width').disabled = !on;
+  }
+  function applyReaderWidth(value) {
+    const columns = value && Number(value) >= 60 && Number(value) <= 160 ? Number(value) : 100;
+    respace(() => root.style.setProperty('--reader-width', columns + 'ch'));
+    const slider = document.getElementById('reader-width');
+    if (!slider) return;
+    slider.value = columns;
+    document.getElementById('reader-width-level').textContent = columns;
+  }
+  window.toggleReaderWidth = () => {
+    const on = !root.hasAttribute('data-limit-reader');
+    applyReaderLimit(String(on));
+    save(readerLimitKey, on);
+    say(on ? 'Reader width: up to ' + document.getElementById('reader-width').value + ' characters' : 'Reader width: full', 3000);
+  };
   const defaultFont = root.classList.contains('web-host') ? 'jetbrains-mono' : 'system';
   function applyFont(value) {
     root.dataset.font = fonts.some(([id]) => id === value) ? value : defaultFont;
@@ -88,7 +112,11 @@
   try { applyChatLayout(localStorage.getItem(chatLayoutKey)); } catch { applyChatLayout(null); }
   try { applyLineHeight(localStorage.getItem(lineHeightKey)); } catch { applyLineHeight(null); }
   try { applyLetterSpacing(localStorage.getItem(letterSpacingKey)); } catch { applyLetterSpacing(null); }
+  try { applyReaderLimit(localStorage.getItem(readerLimitKey)); } catch { applyReaderLimit(null); }
+  try { applyReaderWidth(localStorage.getItem(readerWidthKey)); } catch { applyReaderWidth(null); }
   window.addEventListener('storage', event => {
+    if (event.key === readerLimitKey || event.key === null) applyReaderLimit(event.newValue);
+    if (event.key === readerWidthKey || event.key === null) applyReaderWidth(event.newValue);
     if (event.key === lineHeightKey || event.key === null) applyLineHeight(event.newValue);
     if (event.key === letterSpacingKey || event.key === null) applyLetterSpacing(event.newValue);
     if (event.key === fontKey || event.key === null) applyFont(event.newValue);
@@ -156,6 +184,16 @@
     lineHeight.oninput = () => applyLineHeight(lineHeight.value);
     lineHeight.onchange = () => save(lineHeightKey, lineHeight.value);
     try { applyLineHeight(localStorage.getItem(lineHeightKey)); } catch { applyLineHeight(null); }
+    const limitReader = document.getElementById('limit-reader');
+    limitReader.onchange = () => {
+      applyReaderLimit(String(limitReader.checked));
+      save(readerLimitKey, limitReader.checked);
+    };
+    const readerWidth = document.getElementById('reader-width');
+    readerWidth.oninput = () => applyReaderWidth(readerWidth.value);
+    readerWidth.onchange = () => save(readerWidthKey, readerWidth.value);
+    try { applyReaderLimit(localStorage.getItem(readerLimitKey)); } catch { applyReaderLimit(null); }
+    try { applyReaderWidth(localStorage.getItem(readerWidthKey)); } catch { applyReaderWidth(null); }
     for (const [id, name, description] of chatLayouts) {
       const label = document.createElement('label');
       label.innerHTML = `<input type="radio" name="chat-layout" value="${id}">
