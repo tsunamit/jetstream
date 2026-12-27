@@ -136,7 +136,7 @@ const newThread = {
   write(){this.editor.insert();keyboardMode();},
   focusOption(index){[...$('create-fields').children].at(index)?.focus();},
   place(){return [this.projectName(this.draft.projectId),this.draft.captainId?this.captainName(this.draft.captainId):''].filter(Boolean).join(' / ');},
-  modelLabel(model){return model?[this.models.find(m=>m.id===model.modelId)?.name||model.modelId,model.reasoningMode,...Object.keys(model.modes||{})].filter(Boolean).join(' · '):'Account default';},
+  modelLabel(model,models=this.models){return model?[models.find(m=>m.id===model.modelId)?.name||model.modelId,model.reasoningMode,...Object.keys(model.modes||{})].filter(Boolean).join(' · '):'Account default';},
   fields(){
     const d=this.draft;if(!d)return [];
     return [
@@ -191,9 +191,11 @@ const newThread = {
     if(id==='captain')return [{label:'None, standalone',detail:'The thread reports to you.',current:!d.captainId,apply:()=>{d.captainId='';d.why.captain='';}},
       ...this.captains.filter(c=>c.projectId===d.projectId).map(c=>({label:c.name,detail:'The new thread joins this crew and uses this Captain’s access rules.',current:c.id===d.captainId,apply:()=>{d.captainId=c.id;d.why.captain='';}}))];
     if(id==='size')return ['','small','medium','large','ultra','hyper','bigguy'].map(size=>({label:size||'Project default',detail:size?'Larger machines cost more per hour.':'Uses the size set for this project.',current:size===d.size,apply:()=>{d.size=size;}}));
-    const set=model=>()=>{d.model=model;d.modelWhy='';d.touched=true;};
-    const row=(model,detail,base)=>({label:this.modelLabel(model),detail,base,current:JSON.stringify(model)===JSON.stringify(d.model),apply:set(model)});
-    return [row(null,'The server picks the model.',true),...this.models.flatMap(m=>{
+    return this.modelRows(this.models,d.model,{label:'Account default',detail:'The server picks the model.'},model=>{d.model=model;d.modelWhy='';d.touched=true;});
+  },
+  modelRows(models,chosen,none,set){
+    const row=(model,detail,base)=>({label:model?this.modelLabel(model,models):none.label,detail,base,current:JSON.stringify(model)===JSON.stringify(chosen),apply:()=>set(model)});
+    return [row(null,none.detail,true),...models.flatMap(m=>{
       const modes=['fast','pro','ultrafast'].filter(mode=>m[mode]).reduce((sets,mode)=>[...sets,...sets.map(s=>[...s,mode])],[[]]);
       const detail=[m.billing?'Billed to: '+m.billing:'',m.reasoningModes.length?'Reasoning: '+m.reasoningModes.join(', '):'',modes.length>1?'Modes: '+modes.flat().filter((v,i,a)=>a.indexOf(v)===i).join(', '):''].filter(Boolean).join('\n');
       return ['',...m.reasoningModes].flatMap(reasoningMode=>modes.map(set=>row({modelId:m.id,...(reasoningMode?{reasoningMode}:{}),...(set.length?{modes:Object.fromEntries(set.map(mode=>[mode,true]))}:{})},detail,!reasoningMode&&!set.length)));
@@ -203,21 +205,37 @@ const newThread = {
     if(!this.active||this.busy||$('create-picker').open||!this.field(id))return;
     clearKeySequence();
     const draft=this.draft,fromOption=$('create-fields').contains(document.activeElement);
-    this.picker={id,fromOption,index:0,rows:[],shown:[]};
-    $('create-picker-title').textContent=(this.field(id).label||id)+' for this '+(draft.kind==='captain'?'Captain':'thread');
+    const picker={
+      id,title:(this.field(id).label||id)+' for this '+(draft.kind==='captain'?'Captain':'thread'),
+      choices:()=>this.choices(id),status:()=>this,
+      picked:()=>{this.draft.error=null;this.persist(this.draft);this.render();workTree.render();},
+      closed:()=>{
+        if(!this.active)return;
+        if(fromOption)this.focusOption(this.fields().findIndex(f=>f.id===id));
+        else this.focus();
+        keyboardMode();
+      }
+    };
+    this.openPicker(picker);
+    if(!this.ready){await this.load();if(this.picker===picker&&this.draft===draft)this.drawPicker(true);}
+  },
+  openPicker(picker){
+    this.picker=Object.assign(picker,{index:0,rows:[]});
+    $('create-picker-title').textContent=picker.title;$('usage-now').hidden=!picker.usage;
     $('create-query').value='';$('create-picker').showModal();$('create-query').focus();
     this.drawPicker(true);
-    if(!this.ready){await this.load();if(this.picker&&this.draft===draft)this.drawPicker(true);}
   },
-  drawPicker(reset=false){
+  closePicker(){$('create-picker').close();this.pickerClosed();},
+  drawPicker(reset=false,keep=null){
     const picker=this.picker;if(!picker)return;
-    const words=$('create-query').value.toLowerCase().split(/\s+/).filter(Boolean),all=this.choices(picker.id);
+    const words=$('create-query').value.toLowerCase().split(/\s+/).filter(Boolean),all=picker.choices(),status=picker.status();
     const rank=row=>{const label=row.label.toLowerCase();return words.every(w=>label.split(' · ').some(part=>part.startsWith(w)))?0:words.every(w=>label.includes(w))?1:fuzzy(words.join(''),label)?2:3;};
     const found=words.length?all.map(row=>({row,rank:rank(row)})).filter(r=>r.rank<3).sort((a,b)=>a.rank-b.rank).map(r=>r.row):all.filter(row=>row.base!==false||row.current);
     picker.rows=found.slice(0,200);
     if(reset)picker.index=words.length?0:Math.max(0,picker.rows.findIndex(r=>r.current));
+    if(keep!==null)picker.index=Math.max(0,picker.rows.findIndex(r=>r.label===keep));
     picker.index=Math.max(0,Math.min(picker.index,picker.rows.length-1));
-    $('create-picker-count').textContent=!this.ready?this.loading?'Loading…':'Unavailable':found.length+' / '+all.length;
+    $('create-picker-count').textContent=!status.ready?status.loading?'Loading…':'Unavailable':found.length+' / '+all.length+(status.loadError?' · could not refresh':'');
     $('create-results').replaceChildren(...picker.rows.map((row,index)=>{
       const node=document.createElement('div');node.id='create-option-'+index;node.setAttribute('role','option');node.setAttribute('aria-selected',String(index===picker.index));
       for(const text of [row.label,row.current?'current':'']){const span=document.createElement('span');span.textContent=text;node.append(span);}
@@ -227,20 +245,16 @@ const newThread = {
     const row=picker.rows[picker.index];
     if(row)$('create-query').setAttribute('aria-activedescendant','create-option-'+picker.index);else $('create-query').removeAttribute('aria-activedescendant');
     $('create-results').children[picker.index]?.scrollIntoView({block:'nearest'});
-    $('create-preview').textContent=row?[row.label,row.detail].filter(Boolean).join('\n\n'):this.loadError||(this.ready?'No match.':'');
+    $('create-preview').textContent=row?[row.label,row.detail].filter(Boolean).join('\n\n'):status.loadError||(status.ready?'No match.':'');
     $('create-picker-hint').textContent=(picker.id==='model'?'Add a word for reasoning or mode, like “high fast” · ':'')+'Enter pick · '+primaryMappingLabel('pickerNext')+' / '+primaryMappingLabel('pickerPrevious')+' move · Esc cancel';
   },
   commitPick(){
     const row=this.picker?.rows[this.picker.index];if(!row)return;
-    row.apply();this.draft.error=null;this.persist(this.draft);
-    this.render();workTree.render();$('create-picker').close();this.pickerClosed();
+    row.apply();this.picker.picked();this.closePicker();
   },
   pickerClosed(){
     const picker=this.picker;this.picker=null;
-    if(!this.active||!picker)return;
-    if(picker.fromOption)this.focusOption(this.fields().findIndex(f=>f.id===picker.id));
-    else this.focus();
-    keyboardMode();
+    picker?.closed();
   },
   reset(id){
     const d=this.draft;
@@ -357,7 +371,7 @@ $('create-query').addEventListener('keydown',event=>{
   if(step){newThread.picker.index+=step;newThread.drawPicker();}
   else if(!event.repeat)newThread.commitPick();
 });
-$('create-picker').oncancel=event=>{event.preventDefault();$('create-picker').close();newThread.pickerClosed();};
+$('create-picker').oncancel=event=>{event.preventDefault();newThread.closePicker();};
 $('create-picker').onclose=()=>{if(!$('create-picker').open)newThread.pickerClosed();};
 $('create-submit').onclick=()=>newThread.submit(true);
 $('create-submit-back').onclick=()=>newThread.submit(false);
