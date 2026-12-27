@@ -98,7 +98,7 @@ async function renderPins() {
     const item = knownContext(id);
     const button = document.createElement('button');
     const name=document.createElement('span'),meta=document.createElement('span');name.className='thread-name';name.textContent=item?titleOf(item):'Thread not loaded';meta.className='thread-meta';button.append(name,meta);
-    if(item){workIndicator(button,item,!workTree.state.stale&&Date.now()-workTree.state.updated<120000);if(typeof readState!=='undefined')readState.decorate(button,item);}
+    if(item){workIndicator(button,item,!workTree.state.stale&&Date.now()-workTree.state.updated<120000,'pin:'+id);if(typeof readState!=='undefined')readState.decorate(button,item);}
     const parent=item?.parentId;
     button.title = ['Mark ' + (index + 1) + keyHint('pin' + (index + 1)),item?.isCaptain?'Captain':parent?'Crew thread':'Thread',parent?'crew of '+(knownContext(parent)?.title||'Captain not loaded'):'',(catalog??workTree.state.data).projects.find(p=>p.id===item?.projectId)?.name].filter(Boolean).join(' · ');
     const details=document.createElement('span');details.className='row-details';details.textContent=button.title;meta.append(details);
@@ -482,7 +482,7 @@ function renderPicker(preserve = true, reveal = !preserve) {
     if(item.step===0)row.setAttribute('aria-current','true');
     if(context&&collection!=='commands')row.append(kindIcon(context));
     row.append(title, meta);
-    if(context){workIndicator(row,context,!workTree.state.stale&&Date.now()-workTree.state.updated<120000||context.id===liveStream.id&&liveStream.state==='streaming');if(typeof readState!=='undefined')readState.decorate(row,context);}
+    if(context){workIndicator(row,context,!workTree.state.stale&&Date.now()-workTree.state.updated<120000||context.id===liveStream.id&&liveStream.state==='streaming','picker:'+item.id);if(typeof readState!=='undefined')readState.decorate(row,context);}
     if (collection === 'results') {
       const outcome = document.createElement('p');
       outcome.className = 'result-summary';
