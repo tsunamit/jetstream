@@ -38,7 +38,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await capture('title-picker.png');await page.keyboard.press('Escape');
     await page.evaluate(async()=>{await workActivity.open();workActivity.data=rowData;workActivity.render(false);});
     await assertRows('.activity-card');assert.match(await page.locator('#activity-preview-text').innerText(),/Pick A or B/);
-    assert.deepEqual(await page.locator('.activity-column h3').allTextContents(),['Needs you','Recently finished','Working']);
+    assert.deepEqual(await page.locator('.activity-column h3').allTextContents(),['Inbox','Next','Doing','Review','Done']);
     await capture('title-activity.png');
     await page.getByRole('button',{name:'List',exact:true}).click();await assertRows('.activity-card');await capture('title-activity-list.png');
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(640,600));

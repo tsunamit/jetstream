@@ -53,6 +53,11 @@
       }).filter(item=>lens==='all'||lens==='needs'&&needs(item)||lens==='running'&&(item.status==='working'||item.queuedAt&&item.status!=='failed')||lens==='recent'&&(item.completion||item.sentAt&&now-item.sentAt<86400000))
         .sort((a,b)=>(b.completion?.at||b.sentAt||Date.parse(b.lastActivityAt||b.updatedAt||'')||0)-(a.completion?.at||a.sentAt||Date.parse(a.lastActivityAt||a.updatedAt||'')||0)||a.id.localeCompare(b.id));
     }
+    boardRows(data,now=Date.now()){
+      const first=this.groups(data,now).flat(),shown=new Set(first.map(item=>item.id)),recent=item=>Date.parse(item.lastActivityAt||item.updatedAt||'')||0;
+      const rest=contexts(data).filter(item=>!shown.has(item.id)).map(item=>({...item,title:item.title||item.name||'Untitled thread',sentAt:this.sent.get(item.id)||0,completion:this.finished.get(item.id)}));
+      return [...first,...rest.sort((a,b)=>recent(b)-recent(a)||a.id.localeCompare(b.id))];
+    }
     groups(data,now=Date.now()){
       const items=[...new Map([...(data.threads||[]),...(data.captains||[]).map(i=>({...i,isCaptain:true}))].map(i=>[i.id,{...i,parentId:i.parentId||i.captain?.jamId}])).values()];
       const groups=columns.map(()=>[]);

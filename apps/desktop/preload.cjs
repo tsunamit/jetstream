@@ -109,6 +109,7 @@ methods.push('conversationMetadata','capacity','providerLimits','usage','hostSta
 methods.push('userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity');
 methods.push('providerInfo');
 methods.push('changelog');
+methods.push('taskBoard','saveTaskBoard');
 methods.push('creationOptions','createCaptain');
 let providerContext;
 const invoke = name => async (...args) => {
@@ -118,7 +119,7 @@ const invoke = name => async (...args) => {
   if(name==='providerInfo'&&!providerContext)providerContext=result.value;
   return result.value;
 };
-const providerMethods = {info:'providerInfo',workspace:'workspace',workspaceSettings:'workspaceConfig',saveWorkspaceSettings:'saveWorkspaceConfig',projects:'projects',conversations:'threads',content:'messages',send:'send',models:'models',creationOptions:'creationOptions',createConversation:'createThread',createCaptain:'createCaptain',metadata:'conversationMetadata',capacity:'capacity',usage:'usage',readState:'threadReadState',markRead:'threadReceipt',manage:'threadAction',messageAction:'messageAction',reference:'referenceContext',resolveLink:'resolveLink',activity:'activity',stream:'stream',ack:'streamAck',cancelContent:'cancelMessages'};
+const providerMethods = {info:'providerInfo',workspace:'workspace',workspaceSettings:'workspaceConfig',saveWorkspaceSettings:'saveWorkspaceConfig',taskBoard:'taskBoard',saveTaskBoard:'saveTaskBoard',projects:'projects',conversations:'threads',content:'messages',send:'send',models:'models',creationOptions:'creationOptions',createConversation:'createThread',createCaptain:'createCaptain',metadata:'conversationMetadata',capacity:'capacity',usage:'usage',readState:'threadReadState',markRead:'threadReceipt',manage:'threadAction',messageAction:'messageAction',reference:'referenceContext',resolveLink:'resolveLink',activity:'activity',stream:'stream',ack:'streamAck',cancelContent:'cancelMessages'};
 const onStream = callback => {
   if (typeof callback !== 'function') throw Error('Invalid stream listener.');
   const listener = (_event, batch) => callback(batch);
