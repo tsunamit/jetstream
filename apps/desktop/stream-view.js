@@ -18,8 +18,16 @@ const liveStream = {
     this.health();this.schedule();
   },
   suppressesPolling() {return ['access','unavailable'].includes(this.state)||this.record.partial.size===0&&!this.record.unplaced(messageState.items)&&this.state==='streaming';},
+  context() {
+    const {data,updated}=workTree.state;
+    return {
+      item:[...data.threads,...data.captains].find(item=>item.id===this.id),polledAt:updated||0,
+      items:()=>this.id===thread?.id&&messageState.caughtUp?this.project(messageState,this.id):[],
+      subagents:[...(this.subagents?.values()??[])]
+    };
+  },
   paintPhase() {
-    const strip=$('agent-phase'),view=this.phase?.view(this.state);
+    const strip=$('agent-phase'),view=this.phase?.view(this.state,Date.now(),this.context());
     strip.hidden=!view && $('message-health').classList.contains('sr-only');
     if(!view && !strip.hidden) {
       if(strip.dataset.tone==='active')WorkingSpinner.unmount(strip.querySelector('.work-indicator'));
@@ -31,6 +39,7 @@ const liveStream = {
       const indicator=strip.querySelector('.work-indicator');
       if(strip.dataset.tone==='active')WorkingSpinner.unmount(indicator);
       if(view.tone==='active')WorkingSpinner.mount(indicator);
+      else if(['waiting','input'].includes(view.tone))indicator.replaceChildren(treeStatusIcon(view.tone));
       else indicator.textContent=view.tone==='stale'?'◇':'·';
       strip.dataset.tone=view.tone;
     }

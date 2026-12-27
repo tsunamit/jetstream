@@ -23,6 +23,11 @@
 #agent-phase[data-tone="active"] :is(.work-indicator,#agent-phase-label,#agent-phase-elapsed) { color: var(--hl-select,#a8c7b0); }
 #agent-phase[data-tone="active"] #agent-phase-label { font-weight: 700; }
 #agent-phase[data-tone="stale"] :is(.work-indicator,#agent-phase-label,#agent-phase-note) { color: var(--hl-warn,#e3c482); }
+#agent-phase .attention-indicator { color: inherit; }
+#agent-phase .attention-indicator svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; }
+#agent-phase[data-tone="waiting"] :is(.work-indicator,#agent-phase-label,#agent-phase-elapsed) { color: var(--hl-fg,#d5dbdf); }
+#agent-phase[data-tone="input"] :is(.work-indicator,#agent-phase-label) { color: var(--hl-warn,#e3c482); }
+#agent-phase:is([data-tone="waiting"],[data-tone="input"]) #agent-phase-label { font-weight: 700; }
 @media(max-width:600px) {
   #agent-phase { flex-wrap: wrap; row-gap: 0; }
   #agent-phase-detail { order: 1; flex-basis: 100%; }

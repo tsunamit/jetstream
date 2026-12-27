@@ -3,7 +3,7 @@ function conversation(value) {
   const item=pick(value,['id','projectId','title','name','code','archived','hasUnreads','needsYou','owed','queuedAt','createdAt','updatedAt','lastActivityAt','lastModelId','parentId','isCaptain','readOnly','activityMinutes']);
   item.status=['working','waiting','idle','failed','archived'].includes(value.status)?value.status:'unknown';
   if(!item.parentId && value.captain?.jamId)item.parentId=value.captain.jamId;
-  if(value.ask)item.ask=pick(value.ask,['key','text']);
+  if(value.ask)item.ask=pick(value.ask,['key','kind','text']);
   return item;
 }
 function message(value) {

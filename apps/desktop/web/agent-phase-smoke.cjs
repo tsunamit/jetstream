@@ -1,8 +1,9 @@
 'use strict';
 if (process.argv[2] === '--host') {
-  const encoder = new TextEncoder(), streams = new Map();
+  const encoder = new TextEncoder(), streams = new Map(), committed = [];
   process.on('message', ({id, event, data, cursor, close}) => {
     if (close) return streams.get(close)?.close();
+    if (event === 'transcript') committed.push(data);
     streams.get(id)?.enqueue(encoder.encode((cursor ? 'id: ' + cursor + '\n' : '') + 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'));
   });
   globalThis.fetch = async (input, init) => {
@@ -17,7 +18,7 @@ if (process.argv[2] === '--host') {
     }
     if (url.pathname.endsWith('/projects')) return Response.json({items:[{id:'p', name:'Fixture'}]});
     if (url.pathname.endsWith('/threads')) return Response.json({items:['a', 'b'].map(name => ({id:name, projectId:'p', title:'Conversation ' + name, status:'working'})), cursor:null});
-    if (url.pathname.endsWith('/messages')) return Response.json({items:[{id:'history-' + id, source:'user', text:'Please run the tests and fix what fails.', createdAt:'2026-12-24T09:00:00Z'}], cursor:null, beforeCursor:null});
+    if (url.pathname.endsWith('/messages')) return Response.json({items:[{id:'history-' + id, source:'user', text:'Please run the tests and fix what fails.', createdAt:'2026-12-24T09:00:00Z'}, ...(id === 'a' ? committed : [])], cursor:null, beforeCursor:null});
     if (url.pathname.endsWith('/captains') || url.pathname.endsWith('/models')) return Response.json({items:[], cursor:null});
     return Response.json({id:url.pathname.split('/').at(-1), hasUnreads:false});
   };
@@ -76,6 +77,16 @@ if (process.argv[2] === '--host') {
     await page.waitForFunction(() => liveStream.state === 'streaming', null, {timeout:10000});
     push('status', {threadId:'a', status:'working'}); push('turn', {phase:'start'}); await until(/^Thinking/);
     push('run', {phase:'end'}); push('status', {threadId:'a', status:'idle'}); assert.equal((await until(/^Idle/)).tone, 'rest');
+    push('transcript', {id:'cmd', source:'tool', tool:'bash', text:'Running the release build', createdAt:'2026-12-24T09:01:00Z'}, '01DEMO00000000000000000001');
+    push('transcript', {id:'wait', source:'tool', tool:'wait', text:'Waiting', createdAt:'2026-12-24T09:01:01Z'}, '01DEMO00000000000000000002');
+    push('status', {threadId:'a', status:'waiting'}); assert.equal((await until(/^Waiting .*Last command: Running the release build/)).tone, 'waiting');
+    assert.equal(await page.locator('#agent-phase .work-indicator svg').count(), 1); await shot('waiting-command');
+    push('transcript', {id:'wait-2', source:'tool', tool:'wait', text:'Release build and smoke tests', createdAt:'2026-12-24T09:02:00Z'}, '01DEMO00000000000000000003');
+    await until(/^Waiting .*On: Release build and smoke tests/); await shot('waiting');
+    await page.evaluate(() => { const {state} = workTree; state.accept({...state.data, threads:state.data.threads.map(item => item.id === 'a' ? {...item, needsYou:true, ask:{key:'k', kind:'terminal', text:'Sign in to the registry'}} : item)}, Date.now() + 1000); workTree.render(); });
+    assert.equal((await until(/^Needs you Terminal · Sign in to the registry/)).tone, 'input'); await shot('needs-you');
+    await page.evaluate(() => { const {state} = workTree; state.accept({...state.data, threads:state.data.threads.map(({ask, needsYou, ...item}) => item)}, Date.now()); workTree.render(); });
+    push('status', {threadId:'a', status:'idle'}); await until(/^Idle/);
     const retry = page.getByRole('button', {name:'Retry loading messages'});
     const barLayout = () => page.evaluate(() => {
       const bar = $('agent-phase').getBoundingClientRect();
@@ -116,7 +127,7 @@ if (process.argv[2] === '--host') {
     push('turn', {phase:'start'}); push('tool_call', {callId:'long', name:'bash', text:'Running a very long command summary '.repeat(5)}); await until(/^Running tool/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); await shot('narrow');
     assert.deepEqual(errors, []);
-    console.log('PASS: thinking timer, heartbeat liveness, stale signal, tool, writing, held reading position, reconnect, idle and narrow layout');
+    console.log('PASS: thinking timer, heartbeat liveness, stale signal, tool, writing, held reading position, reconnect, waiting reasons, open request, idle and narrow layout');
   } finally {
     await browser.close(); host.kill();
     fs.rmSync(data, {recursive:true, force:true});
