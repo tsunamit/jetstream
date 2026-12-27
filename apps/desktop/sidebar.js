@@ -151,7 +151,6 @@ const workTree = {
       if(row.section){li.className='tree-section';li.textContent=(row.section+(row.section==='pinned'?'':' · '+sortNames[this.config.sort])).toUpperCase();list.append(li);continue;}
       const item=row.item,b=document.createElement('button');b.dataset.id=item.id;b.dataset.parent=row.parent||'';b.className='tree-row';b.classList.toggle('tree-context',Boolean(row.context));b.style.paddingLeft=(8+row.depth*28)+'px';
       b.style.setProperty('--tree-depth',row.depth);
-      if(row.parent&&row.parent===item.parentId)b.classList.add('tree-crew');
       b.dataset.kind=item.isDraft?'draft':item.isProject?'project':item.isCaptain?'captain':'thread';
       b.setAttribute('role',this.config.mode==='tree'?'treeitem':'listitem');b.setAttribute('aria-level',String(row.depth+1));
       if(item.id===(newThread.active?newThread.draft.id:thread?.id))b.setAttribute('aria-current','true');
@@ -161,8 +160,19 @@ const workTree = {
       const type=document.createElement('span');type.className='tree-type row-details';type.textContent=item.isDraft?'Draft':item.isProject?'Project':item.isCaptain?'Captain':item.parentId?'Crew thread':'Thread';
       if(item.parentId){const parent=this.state.data.captains.find(i=>i.id===item.parentId);type.textContent+=' · crew of '+(parent?.title||parent?.name||'Captain not loaded');}
       const name=document.createElement('span');name.className='thread-name';name.textContent=item.title||item.name||'Untitled thread';
-      if(row.children){const disclosure=document.createElement('span');disclosure.className='tree-disclosure';disclosure.setAttribute('aria-hidden','true');disclosure.textContent=row.expanded?'▾':'▸';disclosure.onpointerdown=event=>event.preventDefault();disclosure.onclick=event=>{event.stopPropagation();this.focus(item.id);this.expand(item.id);};b.append(disclosure);}
       b.append(type,treeWorkSlot(),name,meta);
+      if(row.children){
+        const disclosure=document.createElement('span');
+        disclosure.className='tree-disclosure';
+        disclosure.setAttribute('aria-hidden','true');
+        disclosure.onpointerdown=event=>event.preventDefault();
+        disclosure.onclick=event=>{event.stopPropagation();this.focus(item.id);this.expand(item.id);};
+        if(item.isCaptain)b.append(disclosure);
+        else{
+          disclosure.textContent=row.expanded?'▾':'▸';
+          b.prepend(disclosure);
+        }
+      }
       if(row.pinned){const flag=document.createElement('span');flag.className='tree-pin';flag.textContent='⚑';flag.title='Pinned';flag.setAttribute('aria-label','Pinned');meta.append(flag);}
       b.title=[name.textContent,type.textContent,details.textContent].filter(Boolean).join(' · ');
       const subscribed=typeof liveStream!=='undefined'&&item.id===liveStream.id;
