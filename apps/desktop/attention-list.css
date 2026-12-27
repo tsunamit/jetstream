@@ -9,7 +9,7 @@ body.attention-open{padding-bottom:min(360px,44vh);box-sizing:border-box}
 #attention-list button{border:0;border-radius:0;background:transparent;color:inherit;padding:0 4px;cursor:pointer}
 #attention-list button[aria-pressed=true]{background:var(--hl-select,#354840)}
 #attention-list :focus-visible{outline:2px solid var(--hl-search,#e5c56f);outline-offset:-2px}
-.attention-health{padding:2px 10px;color:var(--hl-comment,var(--muted,#9ca9b4));white-space:nowrap;overflow:auto}
+.attention-health{padding:var(--bar-pad) 10px;color:var(--hl-comment,var(--muted,#9ca9b4));white-space:nowrap;overflow:auto}
 .attention-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,2fr);min-height:0}
 #attention-board{overflow:auto;min-height:0;outline:none;overscroll-behavior:contain}
 #attention-board:focus-visible{outline:2px solid var(--hl-search,#e5c56f);outline-offset:-2px}
@@ -36,7 +36,7 @@ body[data-layout] main:has(>#attention-host>#attention-list:not([hidden])) #comp
 #attention-list button[aria-pressed=true]{color:var(--hl-select-fg,#17251d)}
 @media(max-width:900px){
   body[data-layout] main:has(>#attention-host>#attention-list:not([hidden])){grid-template-rows:minmax(0,1fr) min(44vh,340px) 6px var(--reply-height,128px)}
-  #attention-list footer{display:block;white-space:nowrap;overflow:auto;min-height:27px;max-height:27px}
+  #attention-list footer{display:block;white-space:nowrap;overflow:auto;min-height:var(--bar-height);max-height:var(--bar-height)}
   #attention-list>.attention-winbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px 10px}
   #attention-list>.attention-winbar>strong{grid-column:1;grid-row:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #attention-list>.attention-winbar>nav{grid-column:1/-1;grid-row:2;flex-wrap:nowrap;white-space:nowrap;overflow:auto;min-width:0}

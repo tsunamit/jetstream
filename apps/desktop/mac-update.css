@@ -12,7 +12,7 @@
   justify-content: space-between;
   background: var(--hl-statusline);
   padding: 0 2ch;
-  min-height: 2.2em;
+  min-height: var(--bar-height);
 }
 #mac-update strong, #mac-update [data-status=done] { color: var(--hl-select); }
 #mac-update ol { list-style: none; margin: 1em 0; padding: 0; color: var(--hl-comment); }
@@ -20,7 +20,7 @@
 #mac-update [data-status=current] { color: var(--hl-info); background: var(--hl-cursorline); }
 #mac-update p { margin: 1em 2ch; }
 #mac-update .error { color: var(--hl-error); }
-#mac-update button { white-space: pre; border: 0; padding: .4em 1ch; }
+#mac-update button { white-space: pre; border: 0; padding: 3px 1ch; }
 #mac-update #update-action { color: var(--hl-select-fg); background: var(--hl-select); }
 #mac-update #update-hide { margin-left: auto; }
 #mac-update #update-drafts { max-height: 30vh; overflow: auto; margin: 0 1ch 1em; }
