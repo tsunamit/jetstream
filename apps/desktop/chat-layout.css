@@ -1,3 +1,13 @@
+main { --content-gutter: var(--pane-gutter); }
+:root[data-limit-reader] main {
+  --reader-inset: max(0px,calc((var(--pane-width) - var(--reader-width)) / 2));
+  --content-gutter: max(var(--pane-gutter),var(--reader-inset));
+}
+:root[data-limit-reader][data-chat-layout="compact"] #entries {
+  padding-inline: var(--reader-inset);
+  > article { --content-gutter: max(min(var(--pane-gutter),2ch),calc(var(--pane-gutter) - var(--reader-inset))); }
+}
+
 :root:is([data-chat-layout="bubbles"],[data-chat-layout="cards"],[data-chat-layout="page"]) body[data-layout] :is(#entries,.preview-entries) {
   --edge: var(--content-gutter,14px);
   > article { padding: 0 var(--edge); background: none; }
@@ -44,6 +54,9 @@
   > article[data-role=user] + article:not([data-source=tool],[data-source=assistant]:not(.turn-answer)) { margin-top: 18px; }
   > article[data-role=user] + article[data-role=user] { margin-top: 7px; }
 }
+:root[data-chat-layout="bubbles"][data-limit-reader] body[data-layout] #entries > article[data-role=user] {
+  max-width: min(85%,calc(var(--reader-width) * .85));
+}
 
 :root[data-chat-layout="cards"] body[data-layout] :is(#entries,.preview-entries) {
   > article:not([data-source=tool],[data-source=assistant]:not(.turn-answer)) {
@@ -77,3 +90,4 @@
   > article > .markdown > :is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6) { max-width: 88ch; }
   > article[data-role=user] + article:not([data-source=tool],[data-source=assistant]:not(.turn-answer),[data-role=user]) { margin-top: 18px; }
 }
+:root[data-chat-layout="page"][data-limit-reader] body[data-layout] #entries > article > .markdown > :is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6) { max-width: none; }

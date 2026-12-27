@@ -150,6 +150,15 @@
         <legend>Chat layout</legend>
         <div id="chat-layout-options"></div>
       </fieldset>
+      <div class="sound-row">
+        <label for="limit-reader">Limit reader width<small>Centers the chat and reply on wide windows</small></label>
+        <input id="limit-reader" type="checkbox">
+      </div>
+      <div class="sound-row">
+        <label for="reader-width">Maximum width<small>In characters</small></label>
+        <input id="reader-width" type="range" min="60" max="160" step="5">
+        <output id="reader-width-level" for="reader-width"></output>
+      </div>
       <fieldset>
         <legend>Working spinner</legend>
         <div id="spinner-options">

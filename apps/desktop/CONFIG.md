@@ -16,6 +16,11 @@ desktop profile. To add a bundled font, see [Fonts](README.md#fonts).
 Compact (default), Bubbles, Cards or Page. `Space v l` switches to the next one
 and keeps your place in the chat. The choice stays in local storage, like the theme.
 
+**Settings → Appearance → Limit reader width** centers the conversation and reply in
+a column no wider than **Maximum width**: 60 to 160 characters, 100 by default. The
+column is the same width in every chat layout. It is on by default. `Space v w` turns it off and on and keeps your place in the chat.
+Both choices stay in local storage, like the theme.
+
 **Settings → Appearance → Letter spacing** is Narrow, Standard (default) or Wide,
 and **Line height** runs from 80% to 140%. Both apply to the whole app and every
 font, and stay in local storage, like the theme. Narrow and Wide turn off
