@@ -1,6 +1,6 @@
 # Desktop provider boundary
 
-The shell talks to `desk.provider`; only the main process selects a compiled-in adapter. The first production adapter is Capy. There is no plugin loader, provider URL field, renderer credential access, new network service, or live second-provider integration.
+The shell talks to `desk.provider`; only the main process selects a compiled-in adapter. The first production adapter is Capy. There is no plugin loader, provider URL field, renderer credential access or new network service. In Live mode, agents that run on this computer sit beside Capy; see [Agents on this computer](#agents-on-this-computer).
 
 ```mermaid
 flowchart LR
@@ -45,6 +45,27 @@ Facade methods are `info`, `workspace`, `workspaceSettings`, `saveWorkspaceSetti
 `stream({id,token})` replaces the active subscription; `stream(null)` cancels it. Batches contain `{id,token,context,sequence?,events}`. `context` is the provider/account scope; the shell rejects mismatching scopes and subscription tokens. `ack(token,sequence)` acknowledges only the matching applied batch, never an unseen event.
 
 Normalized internal frame vocabulary retains the established renderer reducers: `assistant` text fragments and `tool_call` summaries keyed by `callId`; `transcript` committed content plus an opaque resume/read `id`; `status`; optional `subagent`/`task` hierarchy updates; `run`/`turn` lifecycle; `connection`; `boundary`; `reset`; `heartbeat`; `error`; `done`. A committed assistant replaces its live call preview, tools reconcile by ID, and aborted/dropped turns discard previews without inventing a commit. Capy SSE parsing, reconnect/backoff, fixed-origin auth, bounded IPC and acknowledgment-driven resume cursors remain in `stream.cjs`, owned by the Capy adapter. A second adapter emits these frames without speaking Capy SSE.
+
+## Agents on this computer
+
+`provider-agents.cjs` wraps the Capy adapter in Live mode and sends each call to Capy or to `agent-host.cjs`, by thread ID (`codex_…`). Capy calls pass through unchanged. Demo mode has no agents.
+
+```mermaid
+flowchart LR
+  Session[ProviderSession] --> Wrap[provider-agents]
+  Wrap --> Capy[Capy adapter]
+  Wrap --> Host[agent-host]
+  Host --> Agent[agent-codex / agent-claude / agent-grok]
+  Agent --> CLI[The CLI you installed]
+```
+
+- **Host:** owns the thread list, saved messages, the message queue, streaming, read state and approvals. Files are in `agents/` in Jetstream's data folder, readable only by your user account.
+- **Adapters:** `agent-<id>.cjs` translates one CLI. `agents.cjs` lists them. `planned:true` hides one that isn't built. `agent-process.cjs` starts processes and removes API key variables from them.
+- **Threads belong to their agent.** Each agent appears as a project. `agent.capabilities` in the provider context replaces Capy's capabilities for its threads.
+- **Sign-in:** only `ready` can send. Jetstream shows the CLI's own sign-in command. It never reads credentials, and it refuses paid API keys.
+- **Approvals:** the stream frame `agent` carries `{approvals, error}`, always the full current state. `answer({id, approvalId, optionId})` accepts only a listed option. A request too long to show in full is declined, not cut.
+- **Lifetime:** `stop()` ends streaming only. `dispose()` stops the processes when Jetstream quits.
+- **Extra facade methods:** `agents` and `answer`. `models(id)` takes a thread ID, and `metadata(id)` can include `folder`.
 
 ## Isolation and compatibility
 

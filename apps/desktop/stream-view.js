@@ -155,6 +155,7 @@ client.onStream(batch=>{
   for (const frame of batch.events) {
     workActivity.observed(batch.id,frame);
     liveStream.phase?.accept(frame);
+    if(frame.event==='agent')approvalBar.accept(batch.id,frame.data);
     if(frame.event==='transcript')liveStream.needsCommit=true;
     if(frame.event==='transcript' && typeof readState!=='undefined')readState.committed(batch.id,frame);
     if (frame.event==='connection') {

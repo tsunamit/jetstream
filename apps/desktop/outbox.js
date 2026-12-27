@@ -9,7 +9,7 @@ const outbox = {
     if (entry.state === 'promoting') return {label:'Sending now…', detail:''};
     if (entry.state === 'failed') return /HTTP 4\d\d|[Mm]odel|Edit refused|no room/.test(entry.error) ? {label:'Not sent', detail:entry.error} : {label:'Not confirmed', detail:entry.error.replace(/[.\s]*$/, '. ') + 'It may have arrived. Retry will not send it twice.'};
     const committed = [...liveStream.record.committed.values()].some(item => item.source === 'user' && (item.clientKey === entry.clientKey || item.id === entry.receiptId));
-    if (entry.state === 'left' || committed) return {label:'Picked up', detail:'Moves into the chat when Capy confirms it', left:true};
+    if (entry.state === 'left' || committed) return {label:'Picked up', detail:'Moves into the chat when ' + (agentFor(entry.threadId)?.name || 'Capy') + ' confirms it', left:true};
     if (entry.delivery !== 'queue') return {label:'Saved', detail:'Moves into the chat when it loads', left:true};
     return {label:'Queued', detail:thread?.status === 'working' ? 'Waits until the current work finishes' : 'Waiting for the agent to pick it up'};
   },
@@ -64,7 +64,7 @@ const outbox = {
     host.replaceChildren(...rows);
     host.hidden = !rows.length;
     for (const node of $('entries').children) node.classList.toggle('message-editing', Boolean(edit) && node.dataset.messageId === edit.editOf);
-    $('send').textContent = edit ? 'Resend edited' : providerInfo?.capabilities.delivery === 'queue' ? 'Queue reply' : 'Send reply';
+    $('send').textContent = edit ? 'Resend edited' : capability('delivery') === 'queue' ? 'Queue reply' : 'Send reply';
     if (active) {
       const same = rows.find(node => node.dataset.clientKey === active.key);
       (same?.querySelector('[data-action="' + active.action + '"]:not(:disabled)') ?? same?.querySelector('button:not(:disabled)') ?? $('conversation')).focus({preventScroll:true});
@@ -118,7 +118,7 @@ const messageMenu = {
     insertDraft();
   },
   fork(item, mine) {
-    const name = titleOf(thread), linked = !demoMode && ReferenceTargets.url(providerInfo.links, thread.id);
+    const name = titleOf(thread), linked = !demoMode && !agentFor(thread.id) && ReferenceTargets.url(providerInfo.links, thread.id);
     const source = linked ? '[' + name.replace(/[[\]\n]/g, ' ').trim() + '](' + linked + ')' : '“' + name + '”';
     const when = item.createdAt ? ', ' + item.createdAt : '', cut = item.text.length > 20000;
     const text = '\n\nForked from ' + source + ' at this message (' + (mine ? 'from me' : item.source === 'user' ? 'from another agent' : 'from the agent') + when + '):\n\n' + quoteMessage(item.text.slice(0, 20000)) + (cut ? '\n> … (cut)' : '') + (linked ? '\n\nRead that thread up to this message for context before you start.' : '');

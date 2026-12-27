@@ -3,7 +3,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os'), path = require('node:path');
 const {ProviderError} = require('./provider.cjs');
 
-const pageSize = 200, replaySize = 100, maxText = 200000, maxQueued = 1048576, statusFor = 15000, modelsFor = 60000;
+const pageSize = 200, replaySize = 100, maxText = 200000, maxQueued = 1048576, maxTitle = 300, maxDetail = 20000, maxLabel = 100, statusFor = 15000, modelsFor = 60000;
 const states = ['ready','missing','outdated','signed-out','api-key','error'];
 const kinds = ['allow-once','allow-always','reject-once','reject-always'];
 const supported = {supported:true};
@@ -108,7 +108,7 @@ class AgentHost {
   }
   stateOf(thread) {
     const live = this.running(thread.id);
-    return {event:'agent', data:{approvals:[...live.approvals.values()], error:thread.status === 'failed' ? thread.error ?? 'The turn failed.' : thread.error ?? null}};
+    return {event:'agent', data:{approvals:[...live.approvals.values()], error:thread.error ?? live.notice ?? null}};
   }
   state(thread) {
     this.frame(thread.id, {event:'status', data:{threadId:thread.id, status:thread.status, archived:thread.archived === true}});
@@ -211,7 +211,7 @@ class AgentHost {
     if (live.active || !live.queue.length) return;
     const {model, ...item} = live.queue.shift();
     if (model) thread.model = model;
-    live.active = true; thread.status = 'working'; thread.error = null; thread.archived = false;
+    live.active = true; live.notice = null; thread.status = 'working'; thread.error = null; thread.archived = false;
     this.commit(thread, {...item, source:'user'});
     this.frame(thread.id, {event:'run', data:{phase:'start'}});
     this.frame(thread.id, {event:'turn', data:{phase:'start'}});
@@ -257,8 +257,10 @@ class AgentHost {
       this.commit(thread, {id:event.source === 'tool' ? call : 'a' + randomUUID(), callId:call, source:event.source, text:text(event.text), ...(event.tool ? {tool:text(event.tool, 100)} : {}), ...(event.model ? {model:text(event.model, 200)} : {})});
     } else if (event.type === 'approval') {
       const {approval} = event, options = approval?.options;
-      if (typeof approval?.id !== 'string' || !approval.id || approval.id.length > 200 || !Array.isArray(options) || !options.length || options.length > 9 || options.some(option => typeof option.id !== 'string' || !option.label || !kinds.includes(option.kind))) throw Error('Invalid approval from the agent.');
-      live.approvals.set(approval.id, {id:approval.id, title:text(approval.title, 300), detail:text(approval.detail, 20000), options:options.map(({id:option, label, kind}) => ({id:option, label:text(label, 100), kind}))});
+      if (typeof approval?.id !== 'string' || typeof approval.title !== 'string' || typeof (approval.detail ?? '') !== 'string' || !approval.id || approval.id.length > 200 || !Array.isArray(options) || !options.length || options.length > 9 || options.some(option => typeof option.id !== 'string' || typeof option.label !== 'string' || !option.label || !kinds.includes(option.kind))) throw Error('Invalid approval from the agent.');
+      const {title, detail = ''} = approval;
+      if (title.length > maxTitle || detail.length > maxDetail || options.some(option => option.label.length > maxLabel)) { this.refuse(thread, approval); return; }
+      live.approvals.set(approval.id, {id:approval.id, title, detail, options:options.map(({id:option, label, kind}) => ({id:option, label, kind}))});
       this.state(thread);
     } else if (event.type === 'approval-withdrawn') {
       if (live.approvals.delete(event.approvalId)) this.state(thread);
@@ -268,6 +270,15 @@ class AgentHost {
     } else throw Error('Unknown agent event: ' + event.type);
   }
 
+  refuse(thread, approval) {
+    const live = this.running(thread.id), decline = approval.options.find(option => option.kind === 'reject-once');
+    live.notice = (decline ? 'Declined a request' : 'Stopped the turn at a request') + ' that was too long to show in full: ' + titleFrom(approval.title);
+    this.commit(thread, {id:'n' + randomUUID(), source:'tool', tool:'Jetstream', text:live.notice});
+    this.state(thread);
+    const target = {id:thread.id, sessionId:thread.sessionId, cwd:thread.cwd};
+    Promise.resolve().then(() => { if (!decline) return this.interrupt(thread); return this.connection(this.entry(thread.agent)).answer(target, approval.id, decline.id).catch(() => this.interrupt(thread)); })
+      .catch(error => { if (live.active) this.finish(thread, 'failed', error.message); });
+  }
   async answer({id, approvalId, optionId} = {}) {
     const thread = await this.thread(id), live = this.running(id), approval = live.approvals.get(approvalId);
     if (!approval) throw Error('This request was already answered or withdrawn.');
@@ -321,6 +332,8 @@ class AgentHost {
   async stream({id, token}, page = '') {
     const channel = {id, token, queue:[], bytes:0, sequence:0, inFlight:0, ready:false};
     this.stop(page); this.pages.set(page, channel);
+    channel.beat = setInterval(() => this.frame(id, {event:'heartbeat', data:{}}), 15000);
+    channel.beat.unref();
     try { await this.thread(id); await this.replay(channel, page); }
     catch { if (this.pages.get(page) === channel) this.publish({id, token, events:[{event:'connection', data:{state:'unavailable'}}]}, page); }
   }
@@ -363,7 +376,7 @@ class AgentHost {
     channel.inFlight = 0; this.flush(channel, page);
   }
   stop(page) {
-    for (const key of page === undefined ? [...this.pages.keys()] : [page]) { clearTimeout(this.pages.get(key)?.timer); this.pages.delete(key); }
+    for (const key of page === undefined ? [...this.pages.keys()] : [page]) { const channel = this.pages.get(key); clearTimeout(channel?.timer); clearInterval(channel?.beat); this.pages.delete(key); }
   }
   dispose() {
     this.stop();
