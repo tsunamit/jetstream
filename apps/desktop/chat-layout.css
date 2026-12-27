@@ -25,14 +25,14 @@
   > article:last-child { margin-bottom: 18px; }
 }
 
-:root[data-chat-layout="bubbles"] { --bubble: color-mix(in srgb,var(--hl-select) 36%,var(--hl-normal)); }
-:root[data-chat-layout="bubbles"][data-theme$="orbit"] { --bubble: var(--primary); --bubble-fg: #fff; }
+:root[data-chat-layout="bubbles"] { --bubble: color-mix(in srgb,var(--hl-select) 26%,var(--hl-normal)); }
+:root[data-chat-layout="bubbles"][data-theme$="orbit"] { --bubble: color-mix(in srgb,var(--window-outline) 34%,var(--hl-normal)); }
 :root[data-chat-layout="bubbles"] body[data-layout] :is(#entries,.preview-entries) {
   > article[data-role=user] {
     display: flex; flex-direction: row-reverse; gap: 2ch;
     align-self: flex-end; width: fit-content; max-width: min(85%,88ch);
     margin-right: var(--edge); padding: 10px 2ch;
-    --ink: var(--bubble-fg,var(--hl-fg)); --hl-comment: color-mix(in srgb,var(--ink) 92%,var(--bubble)); --muted: var(--hl-comment);
+    --ink: var(--hl-fg); --hl-comment: color-mix(in srgb,var(--ink) 80%,var(--bubble)); --muted: var(--hl-comment);
     --hl-visual: var(--hl-normal); --hl-current-search: var(--hl-normal);
     color: var(--ink); background: var(--bubble);
     &::highlight(local-find-current), & *::highlight(local-find-current) { color: var(--hl-fg); }
