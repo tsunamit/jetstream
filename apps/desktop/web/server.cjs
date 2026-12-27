@@ -169,7 +169,7 @@ async function start() {
   }
   const server = http.createServer((request, response) => handle(request, response).catch(() => { if (!response.headersSent) response.writeHead(500); response.end('Server error'); }));
   server.listen(port, host, () => console.log('Jetstream web on http://' + host + ':' + port + ' · ' + (connection.demo ? 'Mock' : 'Live') + (liveAllowed ? '' : ' only (no access token)') + (token ? ' · token required' : '') + (live ? ' · watching source' : '') + ' · data ' + dataDirectory));
-  const stop = () => { provider.stop(); userConfig.close(); server.close(); for (const client of clients) client.end(); process.exit(0); };
+  const stop = () => { desk.dispose(); userConfig.close(); server.close(); for (const client of clients) client.end(); process.exit(0); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
 }
 start().catch(error => { console.error(error.message); process.exit(1); });

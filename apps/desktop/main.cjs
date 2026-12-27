@@ -211,4 +211,4 @@ app.whenReady().then(async () => {
   window.loadFile(page);
 });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => {provider.stop();userConfig?.close();});
+app.on('before-quit', () => {desk.dispose();userConfig?.close();});
