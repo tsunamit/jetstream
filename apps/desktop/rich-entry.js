@@ -1,6 +1,8 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import mermaid from 'mermaid';
+import hljs from 'highlight.js/lib/common';
+import dockerfile from 'highlight.js/lib/languages/dockerfile';
 import './conversation-buffer.js';
 
 const escape = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,6 +12,13 @@ const httpsURL = value => {
     return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 };
+hljs.registerLanguage('dockerfile', dockerfile);
+const codeLimit = 50000;
+function colorCode(code, source, language) {
+  if (source.length > codeLimit || !hljs.getLanguage(language)) return;
+  code.innerHTML = DOMPurify.sanitize(hljs.highlight(source, {language, ignoreIllegals:true}).value, {ALLOWED_TAGS:['span'], ALLOWED_ATTR:['class']});
+  code.dataset.colored = '';
+}
 let diagramId = 0;
 function scrollable(node, label) {
   node.tabIndex = 0;
@@ -216,6 +225,7 @@ async function render(item, threadId, scope = () => true) {
     toolbar.className = 'code-toolbar';
     const language = document.createElement('span');
     language.textContent = code.className.replace('language-', '') || 'text';
+    colorCode(code, source, language.textContent);
     toolbar.append(language, renderButton('Copy code', async (node, valid) => {
       await window.desk.copyText(source);
       if (!valid()) return;
