@@ -2,6 +2,7 @@
   const library = {
     tap:'Tap',
     flick:'Flick',
+    bump:'Bump',
     'flashstep-1':'Flashstep 1',
     'flashstep-2':'Flashstep 2',
     'flashstep-3':'Flashstep 3',
@@ -10,7 +11,8 @@
   };
   const actions = {
     mark:{label:'Mark a thread', description:'Add the open thread to Marks', sound:'tap'},
-    markSwitch:{label:'Jump between threads', description:'Open a mark, or go back and forward in the view stack', sound:'flick'}
+    markSwitch:{label:'Jump between threads', description:'Open a mark, or go back and forward in the view stack', sound:'flick'},
+    jumpEnd:{label:'Nothing to jump to', description:'Go back or forward past the end of the view stack', sound:'bump'}
   };
   const key = 'jetstream.sounds', volumeKey = 'jetstream.sound-volume';
   function parse(text) {

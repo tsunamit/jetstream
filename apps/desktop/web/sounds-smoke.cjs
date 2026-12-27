@@ -50,12 +50,13 @@ async function check(name, page, restart) {
   assert.deepEqual(await page.evaluate(() => played.splice(0).map(entry => entry.sound)), Array(4).fill('flick.wav'), name + ': every rapid switch restarts the sound');
   assert.equal(await page.evaluate(() => thread.id), ids[1]);
 
+  const toasted = async text => assert.deepEqual(await page.evaluate(() => [$('toast').matches(':popover-open'), $('toast').textContent]), [true, text], name + ': ' + text);
   const at = () => page.evaluate(() => [thread.id, historyIndex]);
   const end = await page.evaluate(() => historyIndex);
   await press('Control+o'); await heard(['flick'], 'going back plays Flick'); assert.deepEqual(await at(), [ids[0], end - 1]);
   assert.equal(await page.evaluate(() => openAtPlay), ids[1], name + ': the sound is requested before going back draws the thread');
   await press('Control+i'); await heard(['flick'], 'going forward plays Flick'); assert.deepEqual(await at(), [ids[1], end]);
-  await press('Control+i'); await heard([], 'going forward at the end is silent'); assert.deepEqual(await at(), [ids[1], end]);
+  await press('Control+i'); await heard(['bump'], 'going forward at the end plays Bump'); await toasted('Nothing newer to jump to'); assert.deepEqual(await at(), [ids[1], end]);
   await press('Control+o Control+i Control+o Control+i'); await page.waitForTimeout(250);
   assert.deepEqual(await page.evaluate(() => played.splice(0).map(entry => entry.sound)), Array(4).fill('flick.wav'), name + ': every rapid jump restarts the sound');
   await page.evaluate(() => showPicker('views')); await page.waitForFunction(() => picker.open && !pickerLoading); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
@@ -65,11 +66,28 @@ async function check(name, page, restart) {
   await press('Control+o'); await heard(['flick'], 'a jump within the same thread plays Flick'); assert.deepEqual(await at(), [ids[1], end]);
   await page.evaluate(() => openReference({kind:'file', threadId:thread.id, label:'File'})); await page.keyboard.press('Escape');
   await page.waitForFunction(() => !referenceDialog); await heard([], 'closing a file is silent');
-  await page.evaluate(() => traverseHistory(-historyIndex)); await press('Control+o'); await heard([], 'going back at the start is silent');
+  await page.evaluate(() => traverseHistory(-historyIndex)); await press('Control+o'); await heard(['bump'], 'going back at the start plays Bump'); await toasted('Nothing older to jump to');
+  if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'jump-end-' + name + '.png')}); }
+  const motion = () => page.evaluate(async () => {
+    const node = $('toast'), sample = () => { const style = getComputedStyle(node); return {opacity:Number(style.opacity), x:new DOMMatrix(style.transform).e, shown:style.display !== 'none'}; };
+    const settle = () => Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {})));
+    node.hidePopover(); await settle(); const hidden = sample();
+    jumpHistory(-1); const start = sample(); await settle(); const open = sample();
+    jumpHistory(-1); const repeat = sample(), moving = node.getAnimations().length;
+    node.hidePopover(); const leaving = sample(); await settle(); return {hidden, start, open, repeat, moving, leaving, gone:sample().shown};
+  });
+  const rest = {opacity:1, x:0, shown:true};
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({reducedMotion}); const seen = await motion();
+    assert.equal(seen.hidden.shown, false); assert.deepEqual(seen.start, {opacity:0, x:reducedMotion === 'reduce' ? 0 : 12, shown:true}, name + ': the toast enters, ' + reducedMotion);
+    assert.deepEqual([seen.open, seen.repeat, seen.moving], [rest, rest, 0], name + ': a repeat press keeps the toast still');
+    assert.deepEqual([seen.leaving, seen.gone], [rest, false], name + ': the toast stays drawn while it fades out');
+  }
+  await page.emulateMedia({reducedMotion:null}); await page.waitForTimeout(250); await page.evaluate(() => played.splice(0));
   await page.evaluate(end => traverseHistory(end - historyIndex), end);
 
   await settings();
-  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight'], ['sound-markSwitch', 'flick', 'None Tap Flick Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight']]);
+  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight'], ['sound-markSwitch', 'flick', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight'], ['sound-jumpEnd', 'bump', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight']]);
   if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'sound-settings-' + name + '.png')}); }
   await page.locator('.sound-row button').first().click(); await heard(['tap'], 'Preview plays the selected sound');
   const volume = () => page.evaluate(() => [Number($('sound-volume').value), $('sound-volume-level').textContent, localStorage.getItem(Sounds.volumeKey)]);
@@ -99,7 +117,7 @@ async function check(name, page, restart) {
 
   page = await restart(); watch(); await ready(page);
   await settings();
-  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => node.value)), ['flick', 'none'], name + ': choices survive a restart');
+  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => node.value)), ['flick', 'none', 'bump'], name + ': choices survive a restart');
   assert.deepEqual(await page.evaluate(() => [$('sound-volume').value, $('sound-volume-level').textContent]), ['50', '50%'], name + ': volume survives a restart');
   await page.keyboard.press('Escape');
   await page.evaluate(() => setMarks([])); await visit(ids[1]); await press('Space a'); await heard(['flick'], 'the saved mark sound plays after a restart', .5);
