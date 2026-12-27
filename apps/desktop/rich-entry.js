@@ -225,7 +225,7 @@ async function render(item, threadId, scope = () => true) {
     if (code.classList.contains('language-mermaid')) {
       const diagram = document.createElement('div');
       diagram.className = 'diagram';
-      diagram.style.setProperty('--ui-font', getComputedStyle(document.documentElement).getPropertyValue('--ui-font'));
+      for (const name of ['--ui-font', '--letter-gap']) diagram.style.setProperty(name, getComputedStyle(document.documentElement).getPropertyValue(name));
       scrollable(diagram,'Diagram · scroll with arrow keys');
       block.append(diagram);
       try {

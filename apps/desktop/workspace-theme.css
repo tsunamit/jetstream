@@ -2,10 +2,12 @@
   --system-font: ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;
   --ui-font: var(--system-font);
   --ui-size: 14px;
-  --ui-line: 21px;
-  --bar-height: 28px;
+  --line-scale: 1;
+  --letter-gap: normal;
+  --ui-line: round(calc(21px * var(--line-scale)),1px);
+  --bar-height: calc(var(--ui-line) + 7px);
   --bar-pad: calc((var(--bar-height) - var(--ui-line)) / 2);
-  --row-height: 24px;
+  --row-height: calc(var(--ui-line) + 3px);
   --hl-normal: #16191d;
   --hl-normal-nc: #191e24;
   --hl-fg: #d5dbdf;
@@ -80,7 +82,7 @@ body *, .markdown, .markdown code, .markdown pre, .diagram svg text {
   font-family: var(--ui-font) !important;
   font-size: var(--ui-size) !important;
   line-height: var(--ui-line) !important;
-  letter-spacing: normal;
+  letter-spacing: var(--letter-gap);
 }
 button, input, select, textarea, dialog, .code-block, .attachment, .image-button,
 .markdown blockquote, #mode, .badge { border-radius: 0; }

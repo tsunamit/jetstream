@@ -2,6 +2,8 @@
   const key = 'jetstream.theme';
   const fontKey = 'jetstream.font';
   const chatLayoutKey = 'jetstream.chatLayout';
+  const lineHeightKey = 'jetstream.lineHeight';
+  const letterSpacingKey = 'jetstream.letterSpacing';
   const spinnerKey = 'jetstream.workingSpinner';
   function save(name, value) {
     try { localStorage.setItem(name, value); }
@@ -26,7 +28,30 @@
     ['cards', 'Cards', 'A box for each message, work in between'],
     ['page', 'Page', 'Yours as headings, replies as body text']
   ];
+  const letterSpacings = [
+    ['narrow', 'Narrow', 'Closer together'],
+    ['standard', 'Standard', 'As drawn'],
+    ['wide', 'Wide', 'More room']
+  ];
   const root = document.documentElement;
+  function respace(update) {
+    if (window.ConversationBuffer) ConversationBuffer.relayout(update); else update();
+    window.dispatchEvent(new Event('ui-font-change'));
+  }
+  function applyLineHeight(value) {
+    const percent = value && Number(value) >= 80 && Number(value) <= 140 ? Number(value) : 100;
+    respace(() => root.style.setProperty('--line-scale', percent / 100));
+    const slider = document.getElementById('line-height');
+    if (!slider) return;
+    slider.value = percent;
+    document.getElementById('line-height-level').textContent = percent + '%';
+  }
+  function applyLetterSpacing(value) {
+    const id = letterSpacings.some(([id]) => id === value) ? value : 'standard';
+    respace(() => { root.dataset.letterSpacing = id; });
+    const radio = document.querySelector(`#letter-spacing-options input[value="${id}"]`);
+    if (radio) radio.checked = true;
+  }
   const defaultFont = root.classList.contains('web-host') ? 'jetbrains-mono' : 'system';
   function applyFont(value) {
     root.dataset.font = fonts.some(([id]) => id === value) ? value : defaultFont;
@@ -60,7 +85,11 @@
   try { apply(localStorage.getItem(key)); } catch { apply(null); }
   try { applyFont(localStorage.getItem(fontKey)); } catch { applyFont(null); }
   try { applyChatLayout(localStorage.getItem(chatLayoutKey)); } catch { applyChatLayout(null); }
+  try { applyLineHeight(localStorage.getItem(lineHeightKey)); } catch { applyLineHeight(null); }
+  try { applyLetterSpacing(localStorage.getItem(letterSpacingKey)); } catch { applyLetterSpacing(null); }
   window.addEventListener('storage', event => {
+    if (event.key === lineHeightKey || event.key === null) applyLineHeight(event.newValue);
+    if (event.key === letterSpacingKey || event.key === null) applyLetterSpacing(event.newValue);
     if (event.key === fontKey || event.key === null) applyFont(event.newValue);
     if (event.key === key || event.key === null) apply(event.newValue);
     if (event.key === chatLayoutKey || event.key === null) applyChatLayout(event.newValue);
@@ -110,6 +139,22 @@
       };
       document.getElementById('font-options').append(label);
     }
+    for (const [id, name, description] of letterSpacings) {
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="radio" name="letter-spacing" value="${id}">
+        <span data-letter-spacing="${id}"><strong>${name}</strong><small>${description}</small></span>`;
+      const radio = label.querySelector('input');
+      radio.checked = id === root.dataset.letterSpacing;
+      radio.onchange = () => {
+        applyLetterSpacing(id);
+        save(letterSpacingKey, id);
+      };
+      document.getElementById('letter-spacing-options').append(label);
+    }
+    const lineHeight = document.getElementById('line-height');
+    lineHeight.oninput = () => applyLineHeight(lineHeight.value);
+    lineHeight.onchange = () => save(lineHeightKey, lineHeight.value);
+    try { applyLineHeight(localStorage.getItem(lineHeightKey)); } catch { applyLineHeight(null); }
     for (const [id, name, description] of chatLayouts) {
       const label = document.createElement('label');
       label.innerHTML = `<input type="radio" name="chat-layout" value="${id}">
