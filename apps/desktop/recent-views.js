@@ -1,5 +1,9 @@
 (function(root) {
   const mine = items => items.findLast(item => item.source === 'user' && !item.sender && !item.outgoingState && Number.isFinite(Date.parse(item.createdAt)));
+  function glimpse(items) {
+    const said = items.filter(item => typeof item.text === 'string' && item.text.trim());
+    return {mine:mine(said), replies:said.filter(item => item.source === 'assistant').slice(-3).reverse(), work:items.filter(item => item.source === 'tool' && (item.tool || item.text)).slice(-5).reverse()};
+  }
   class Sent {
     constructor() {this.times = new Map();}
     get(id) {return this.times.get(id);}
@@ -32,6 +36,6 @@
     const minutes = Math.max(0, Math.floor((now - at) / 60000));
     return minutes < 1 ? 'now' : minutes < 60 ? minutes + 'm' : minutes < 1440 ? Math.floor(minutes / 60) + 'h' : Math.floor(minutes / 1440) + 'd';
   }
-  const api = {mine, Sent, recent, views, marks, insert, age};
+  const api = {mine, glimpse, Sent, recent, views, marks, insert, age};
   if (typeof module !== 'undefined') module.exports = api; else root.RecentViews = api;
 })(globalThis);

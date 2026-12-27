@@ -211,6 +211,79 @@ function pickerPreview(item, context) {
   return item.detail;
 }
 
+const glimpses = new Map(), glimpseFresh = 15000, glimpsePages = 5;
+let glimpseTimer = null;
+const showsGlimpse = () => ['threads','captains'].includes(collection);
+function glimpseItems(id) {
+  const cached = messageCache.get(id);
+  if (thread?.id === id && cached?.caughtUp && RecentViews.mine(cached.items)) return {items:cached.items, live:true};
+  const entry = glimpses.get(id);
+  return {...entry, items:entry?.items ?? cached?.items ?? []};
+}
+async function loadGlimpse(id) {
+  const entry = glimpses.get(id) ?? {};
+  glimpses.delete(id); glimpses.set(id, entry);
+  if (glimpses.size > 50) glimpses.delete(glimpses.keys().next().value);
+  entry.loading = true; entry.error = '';
+  const wanted = () => picker.open && showsGlimpse() && matches[selected]?.threadId === id;
+  let items = [], before, pages = 0;
+  try {
+    do {
+      const page = await client.content(id, before ? {latest:true, before} : {latest:true});
+      items = [...page.items, ...items]; pages++;
+      const next = page.beforeCursor ?? null;
+      entry.more = Boolean(next);
+      const done = RecentViews.mine(items) || !next || next === before || pages >= glimpsePages;
+      if (done || !entry.items) entry.items = Transcript.live(items);
+      if (done) { entry.at = Date.now(); break; }
+      before = next;
+      if (wanted()) paintPreview();
+    } while (wanted());
+  } catch (error) { entry.error = error.message || 'Loading failed'; entry.at = Date.now(); }
+  entry.loading = false;
+  if (wanted()) paintPreview();
+}
+function queueGlimpse() {
+  clearTimeout(glimpseTimer);
+  const id = matches[selected]?.threadId;
+  if (!picker.open || !showsGlimpse() || !id || pickerLoading) return;
+  const entry = glimpseItems(id);
+  if (entry.live || entry.loading || Date.now() - (entry.at ?? 0) < glimpseFresh) return;
+  glimpseTimer = setTimeout(() => {
+    if (picker.open && showsGlimpse() && matches[selected]?.threadId === id && !glimpses.get(id)?.loading) loadGlimpse(id);
+  }, 150);
+}
+function glimpsePreview(item, context) {
+  const state = glimpseItems(item.threadId), {mine, replies, work} = RecentViews.glimpse(state.items);
+  const accepted = [...outgoing.items.values()].findLast(entry => entry.threadId === item.threadId && entry.state === 'accepted');
+  const last = accepted && (!mine || Date.parse(accepted.createdAt) > Date.parse(mine.createdAt)) ? accepted : mine;
+  const ago = at => {const time = typeof at === 'number' ? at : Date.parse(at), label = Number.isFinite(time) ? RecentViews.age(time) : ''; return label && label !== 'now' ? label + ' ago' : label;};
+  const section = (name, label, rows) => {
+    const node = document.createElement('section'), heading = document.createElement('h4');
+    node.dataset.glimpse = name; heading.textContent = label;
+    node.append(heading, ...rows.map(([text, kind]) => {const row = document.createElement('div'); row.className = 'glimpse-' + kind; row.textContent = text; return row;}));
+    return node;
+  };
+  const body = text => text.trim().replace(/\n\s*\n/g, '\n').slice(0, 2400);
+  const missing = found => state.error ? 'Couldn’t load messages: ' + state.error : state.loading || !state.live && !state.at ? 'Loading…' : found;
+  const status = WorkTree.status(context ?? {}), active = ago(item.activeAt);
+  const label = {'needs-you':'Needs you', working:'Working', waiting:'Waiting', idle:'Idle', failed:'Failed'}[status] ?? 'Unknown';
+  const answers = (replies.length ? replies : [null]).map((reply, index) => section('reply', [index ? 'Earlier reply' : 'Latest agent reply', ago(reply?.createdAt)].filter(Boolean).join(' · '), [reply ? [body(reply.text), index ? 'message' : 'latest'] : [missing('No replies yet.'), 'note']]));
+  return [
+    section('status', 'Status', [[[label, context?.queuedAt && 'message queued', active && 'last activity ' + active].filter(Boolean).join(' · '), 'line'], ...(context?.ask?.text ? [[body(context.ask.text), 'message']] : [])]),
+    section('mine', ['Your last message', ago(last?.createdAt)].filter(Boolean).join(' · '), [last ? [body(last.text), 'message'] : [missing(state.more ? 'Not in the latest messages. Open the thread to see it.' : 'You haven’t written here.'), 'note']]),
+    answers[0],
+    section('work', ['Latest work', ago(work[0]?.createdAt)].filter(Boolean).join(' · '), work.length ? work.map(entry => [[entry.tool, entry.text?.trim().split('\n')[0]].filter(Boolean).join(' · '), 'line']) : [[missing('No recent tool activity.'), 'note']]),
+    ...answers.slice(1)
+  ];
+}
+function paintPreview() {
+  const item = matches[selected], host = $('preview-text');
+  if (!item) { host.textContent = collection === 'pins' && !search.value.trim() ? (primaryMappingLabel('pin') || 'Mark current thread') + ' marks the open thread.' : ''; return; }
+  const context = CentralSearch.contexts(catalog ?? {threads:[],captains:[]}).find(entry => entry.id === item.threadId) ?? (['threads','captains','views','pins'].includes(collection) ? knownContext(item.threadId) : undefined);
+  if (showsGlimpse()) host.replaceChildren(...glimpsePreview(item, context)); else host.textContent = pickerPreview(item, context);
+}
+
 function pickerTitle(node, title) {
   const phrase = search.value.toLowerCase().replace(/\s/g,'');
   if (!phrase) { node.textContent = title; return; }
@@ -338,7 +411,8 @@ function renderPicker(preserve = true, reveal = !preserve) {
   for (const button of $('mark-actions').children) button.disabled = button.dataset.mark !== 'cut' && Boolean(search.value.trim());
   if (!item) $('preview-meta').textContent = pickerError;
   $('preview-title').textContent = item?.title ?? (pickerLoading ? 'Loading available contexts…' : pickerError ? 'Catalog unavailable' : collection === 'pins' && !search.value.trim() ? 'No marks yet' : 'Try a different search');
-  $('preview-text').textContent = item ? pickerPreview(item,contextOf(item)) : collection === 'pins' && !search.value.trim() ? (primaryMappingLabel('pin') || 'Mark current thread') + ' marks the open thread.' : '';
+  paintPreview();
+  queueGlimpse();
   if (item) {
     search.setAttribute('aria-activedescendant', 'picker-option-' + selected);
     if(reveal)$('picker-option-' + selected).scrollIntoView({ block:'nearest',inline:'nearest' });

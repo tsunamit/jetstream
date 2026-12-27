@@ -35,3 +35,13 @@ test('new view and mark keys compile beside the existing defaults', () => {
   assert.deepEqual(bindings.find(b => b.id === 'markCut').keys, ['d', 'd']);
   assert.equal(K.continuationGroups(bindings, [' ']).find(group => group.key === 'r').label, '+ Recent');
 });
+
+test('a glimpse keeps your last message, the newest replies and the newest work', () => {
+  const reply = n => ({id:'r' + n, source:'assistant', text:'Reply ' + n, createdAt:at(n)}), tool = n => ({id:'t' + n, source:'tool', tool:'bash', text:'Step ' + n, createdAt:at(n)});
+  const mine = {id:'u', source:'user', text:'Mine', createdAt:at(2)};
+  const seen = R.glimpse([reply(1), mine, {id:'n', source:'user', sender:{id:'x'}, text:'Nudge', createdAt:at(3)}, ...[4, 5, 6].map(reply), {...reply(7), text:' '}, ...[1, 2, 3, 4, 5, 6].map(tool)]);
+  assert.equal(seen.mine, mine);
+  assert.deepEqual(seen.replies.map(item => item.id), ['r6', 'r5', 'r4']);
+  assert.deepEqual(seen.work.map(item => item.id), ['t6', 't5', 't4', 't3', 't2']);
+  assert.deepEqual(R.glimpse([]), {mine:undefined, replies:[], work:[]});
+});

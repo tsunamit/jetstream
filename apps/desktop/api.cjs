@@ -1,5 +1,6 @@
 const base = 'https://api.capy.ai/api/v1/';
 
+const newestEvent = '7' + 'Z'.repeat(25);
 function api(key, fetcher = fetch, signal) {
   async function request(path, query = {}, body, method = body ? 'POST' : 'GET') {
     if (!key) throw new Error('Connect an API key first.');
@@ -83,7 +84,7 @@ function api(key, fetcher = fetch, signal) {
     messages: (id, page) => {
       const query=typeof page==='string'?{before:page}:page??{};
       if(query.before&&query.after)throw Error('Choose one transcript direction.');
-      return request(messages(id) + '/messages', { before:query.before, after:query.after, limit:30 });
+      return request(messages(id) + '/messages', { before:query.before ?? (query.latest ? newestEvent : undefined), after:query.after, limit:query.latest ? 100 : 30 });
     },
     attachment: (id, fileId) => {
       if (typeof fileId !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(fileId)) throw new Error('Invalid file ID.');

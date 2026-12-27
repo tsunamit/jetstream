@@ -206,6 +206,8 @@ Type in the bottom prompt to filter. Use arrows or `Ctrl+n` / `Ctrl+p` to move, 
 
 **Recent.** The Capy API reports a thread's last activity, not when you last wrote. Jetstream records the time when you send or create here, and when an opened thread's loaded history contains a message from a person. Agent messages do not count. The API does not say which person is you, so a teammate's message in a shared thread counts too. Threads with no known message follow, by last activity; rows say `you` or `active` to show which time they use. Archived threads are left out.
 
+In Recent and Captains, the preview shows the thread's status, a few lines of your last message, up to three agent replies (newest first) and the latest tool steps. When you stop on a row, Jetstream reads that thread's newest messages, going back up to 500 transcript events to find your last one. It does not open the thread or mark it read. Rows you scroll past are not fetched.
+
 **View stack.** Newest is on top, with the current view selected. `+1` is one Ctrl+I away and `−1` one Ctrl+O away. Enter moves there and keeps the whole stack.
 
 **Marks.** Inspired by [Harpoon](https://github.com/ThePrimeagen/harpoon) by ThePrimeagen. In Normal, `dd` cuts, `p` / `P` pastes below / above, `J` / `K` moves, `u` undoes. `/` or `i` filters; reordering waits until the filter is clear. The preview has buttons for the same moves. All keys are remappable. Marks are separate from Capy pins in the tree.

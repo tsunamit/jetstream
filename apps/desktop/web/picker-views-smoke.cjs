@@ -5,6 +5,9 @@ if (process.argv[2] === '--host') {
   const rows = [thread('a', 'Fix the login redirect', '09:00'), thread('b', 'Speed up the build', '08:00', {status:'working'}), thread('c', 'Tidy the settings page', '07:00'), thread('crew', 'Inspect the signed bundle', '06:00', {captain:{jamId:'cap'}}), thread('old', 'Archived work', '09:30', {archived:true, status:'archived'})];
   const captains = [thread('cap', 'Release captain', '05:00', {name:'Release captain'}), thread('cap2', 'Docs captain', '05:30', {name:'Docs captain'})];
   const messages = {c:[{id:'c1', source:'user', text:'Please tidy the spacing', createdAt:'2026-12-23T10:00:00Z'}, {id:'c2', source:'user', sender:{id:'cap', relation:'captain'}, text:'Agent nudge', createdAt:'2026-12-24T07:00:00Z'}], cap:[{id:'p1', source:'user', text:'Ship on Friday', createdAt:'2026-12-23T12:00:00Z'}]};
+  const event = n => '01J' + String(n).padStart(23, '0'), step = (n, item) => ({id:event(n), createdAt:'2026-12-24T05:' + String(n).padStart(2, '0') + ':00Z', ...item});
+  const long = [step(1, {source:'user', text:'Oldest request'}), step(2, {source:'user', text:'Check the signature\nThen the checksum\nThen notarization\nThen the ticket\nThen the staple\nThen tell me'}),
+    ...[10, 11, 12].map(n => step(n, {source:'assistant', text:'Bundle update ' + n})), ...[20, 21, 22, 23, 24, 25].map(n => step(n, {source:'tool', tool:'bash', text:'Verify part ' + n}))];
   globalThis.fetch = async (input, init) => {
     const url = new URL(input), path = url.pathname.replace('/api/v1/', ''), parts = path.split('/');
     if (url.origin !== 'https://api.capy.ai') throw Error('Wrong origin');
@@ -14,6 +17,13 @@ if (process.argv[2] === '--host') {
     if (path === 'folders' || path === 'models') return Response.json({items:[], cursor:null});
     if (path === 'threads') return Response.json({items:rows, cursor:null});
     if (path === 'captains') return Response.json({items:captains, cursor:null});
+    if (path === 'threads/crew/messages') {
+      const before = url.searchParams.get('before');
+      if (!before) return Response.json({items:long.slice(0, 1), cursor:long[0].id, beforeCursor:null});
+      const older = long.filter(item => item.id < before), items = older.slice(-9);
+      return Response.json({items, cursor:null, beforeCursor:older.length > 9 ? items[0].id : null});
+    }
+    if (path === 'threads/a/messages' && url.searchParams.get('before')) return Response.json({_tag:'capy/Unavailable'}, {status:500});
     if (path.endsWith('/messages')) return Response.json({items:messages[parts[1]] ?? [], cursor:null, beforeCursor:null});
     return Response.json([...rows, ...captains].find(item => item.id === parts[1]));
   };
@@ -53,6 +63,13 @@ if (process.argv[2] === '--host') {
     await open('r t'); assert.equal(await ids(), 'cap c a b crew cap2', 'your messages lead and agent messages do not count');
     assert.equal(await kinds(), 'captain thread thread thread thread captain');
     await checkAges(); assert.match(await page.locator('#preview-text').innerText(), /Ship on Friday/);
+    const glimpse = name => page.locator('[data-glimpse=' + name + ']').allInnerTexts().then(texts => texts.join('\n'));
+    await press('G k'); await page.waitForFunction(() => matches[selected].threadId === 'crew' && !document.querySelector('[data-glimpse=mine] .glimpse-note'));
+    assert.match(await glimpse('mine'), /Your last message · \d+d ago\nCheck the signature/, 'pages back to a message older than the newest page');
+    assert.equal(await page.evaluate(() => { const box = document.querySelector('[data-glimpse=mine] .glimpse-message'); return box.scrollHeight > box.clientHeight; }), true, 'a long message is cut to a few lines');
+    assert.match(await glimpse('reply'), /Latest agent reply.*\nBundle update 12\nEarlier reply.*\nBundle update 11\nEarlier reply.*\nBundle update 10/);
+    assert.match(await glimpse('work'), /bash · Verify part 25\nbash · Verify part 24/); assert.match(await glimpse('status'), /Idle · last activity/);
+    assert.equal(await page.evaluate(() => thread.id), 'a', 'previewing does not open the thread'); await shot('recent-glimpse');
     await press('Escape');
     await visit('b'); await page.evaluate(() => { draft.value = 'Try the cache'; updateSend(); $('composer').requestSubmit($('send')); });
     await page.waitForFunction(() => sent.get('b'));
