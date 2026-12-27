@@ -359,9 +359,7 @@ async function openThread(item, options = {}) {
     if (options.replace || current && !current.reference && current.projectId === view.projectId && current.item?.id === view.item?.id && current.target === view.target) {
       history[historyIndex] = view;
     } else {
-      history = history.slice(0, historyIndex + 1);
-      history.push(view);
-      if (history.length > 100) history.shift();
+      history = RecentViews.visit(history, historyIndex, view);
       historyIndex = history.length - 1;
     }
     return hydration;
@@ -407,7 +405,12 @@ async function traverseHistory(delta) {
   } finally { navigating = false; historyControls(); }
 }
 function jumpHistory(delta) {
-  if (history[historyIndex + delta]) Sounds.play('markSwitch');
+  if (!history[historyIndex + delta]) {
+    Sounds.play('jumpEnd');
+    WorkspaceShell.toast(delta < 0 ? 'Nothing older to jump to' : 'Nothing newer to jump to');
+    return Promise.resolve();
+  }
+  Sounds.play('markSwitch');
   return traverseHistory(delta);
 }
 

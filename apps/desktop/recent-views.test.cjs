@@ -23,6 +23,22 @@ test('sent times survive storage and ignore damaged data', () => {
 test('view stack lists forward views above the current one and keeps repeats', () => {
   assert.deepEqual(R.views(['a', 'b', 'a'], 1).map(row => [row.view, row.step]), [['a', 1], ['b', 0], ['a', -1]]);
 });
+test('visiting a view again moves it to the newest spot, and going somewhere new drops forward views', () => {
+  const view = (id, more) => ({projectId:'p', item:{id}, target:null, reference:null, ...more}), ids = list => list.map(entry => entry.item?.id ?? entry.projectId);
+  const [a, b, c] = ['a', 'b', 'c'].map(id => view(id));
+  assert.deepEqual(ids(R.visit([a, b], 1, view('a'))), ['b', 'a']);
+  assert.deepEqual(ids(R.visit([a, b, c], 1, view('d'))), ['a', 'b', 'd']);
+  assert.deepEqual(R.visit([], -1, a), [a]);
+  assert.equal(R.visit([a, b], 1, view('a', {target:'m1'})).length, 3, 'an exact message is its own view');
+  assert.deepEqual(ids(R.visit([{projectId:'p'}, a, {projectId:'q'}], 2, {projectId:'p'})), ['a', 'q', 'p']);
+  assert.equal(R.visit(Array.from({length:100}, (_, i) => view('t' + i)), 99, a).length, 100);
+});
+test('a file view leaves with the view it was opened from', () => {
+  const view = (id, reference = null) => ({item:{id}, target:null, reference}), file = {kind:'file', label:'Notes'};
+  const seen = R.visit([view('a'), view('a', file), view('b'), view('b', file)], 3, view('a'));
+  assert.deepEqual(seen, [view('b'), view('b', file), view('a')]);
+  assert.deepEqual(R.visit([view('a')], 0, view('a', file)), [view('a'), view('a', file)]);
+});
 test('marks stay unique, keep order and clamp moves', () => {
   assert.deepEqual(R.marks('["a","b","a",3]'), ['a', 'b']); assert.deepEqual(R.marks('{'), []);
   assert.deepEqual(R.insert(['a', 'b', 'c'], 'a', 1), ['b', 'a', 'c']);

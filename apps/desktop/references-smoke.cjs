@@ -47,7 +47,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await page.keyboard.type('gd');await page.waitForFunction(()=>thread.id==='t2');await settle();
     assert.equal(await page.evaluate(()=>document.activeElement.id),'conversation');
     await page.keyboard.press('Control+o');await page.waitForFunction(()=>thread.id==='t1');await settle();
-    assert.deepEqual(await state(),source,'Back restores semantic body/Visual/draft/scroll state');
+    assert.deepEqual(await state(),{...source,index:0},'Back restores semantic body/Visual/draft/scroll state; the reopened thread left its older spot');
     await page.keyboard.press('Control+i');await page.waitForFunction(()=>thread.id==='t2');await settle();
     await page.keyboard.press('Control+o');await page.waitForFunction(()=>thread.id==='t1');await settle();
     await link('Captain').click();await page.waitForFunction(()=>thread.id==='c1');await settle();
@@ -85,7 +85,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await page.keyboard.type('go');await page.waitForFunction(()=>thread.id==='t2');await settle();await page.keyboard.press('Control+o');await settle();
     await page.locator('#edit-reply').click();await page.keyboard.press('Escape');
     const editorIndex=await page.evaluate(()=>historyIndex);
-    await page.keyboard.type('gd');await page.keyboard.press('Control+o');await page.keyboard.press('Control+i');
+    await page.keyboard.type('gd');await page.keyboard.press('Control+i');await page.waitForFunction(()=>thread.id==='t2');await page.keyboard.press('Control+o');await page.waitForFunction(()=>thread.id==='t1');
     assert.equal(await page.evaluate(()=>historyIndex),editorIndex,'Editor owns gd; Ctrl+O/I round-trips app history');
     await page.locator('#conversation').focus();
     await page.evaluate(()=>{keyConfig.mappings.chatReference=['gd'];keyBindings=Keymaps.compile(keyConfig,keyMac);chatPosition=chatText().pieces.find(p=>p.object&&p.node.matches('.diagram')).start;paintChat();});

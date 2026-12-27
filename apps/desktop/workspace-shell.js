@@ -25,7 +25,16 @@
     byId('notice').textContent = String(text ?? '');
     byId('workspace-message').dataset.level = ['error', 'warn', 'info'].includes(level) ? level : 'info';
   }
-  window.WorkspaceShell = Object.freeze({setWindow, announce});
+  let toastTimer = null;
+  function toast(text) {
+    const node = byId('toast');
+    clearTimeout(toastTimer);
+    node.hidePopover();
+    node.showPopover();
+    node.textContent = text;
+    toastTimer = setTimeout(() => node.hidePopover(), 1800);
+  }
+  window.WorkspaceShell = Object.freeze({setWindow, announce, toast});
   const conversationSummary = byId('chat-actions').querySelector('summary');
   conversationSummary.setAttribute('aria-label', 'Conversation actions');
   document.addEventListener('focusin', render);

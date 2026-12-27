@@ -155,6 +155,11 @@ const path = require('node:path');
     await page.evaluate(async () => {
       for (let index = 0; index < 105; index++) await openThread(catalog.threads[index % 2], { focus: 'conversation' });
     });
+    const repeats = await page.evaluate(() => history.map(RecentViews.viewKey));
+    assert.equal(new Set(repeats).size, repeats.length, 'bouncing between two threads keeps each view once');
+    await page.evaluate(async () => {
+      for (let index = 0; index < 105; index++) await openThread(catalog.threads[0], { target: 'bound-' + index, focus: 'conversation' });
+    });
     assert.equal((await state()).length, 100);
     assert.equal((await state()).index, 99);
     await back();
