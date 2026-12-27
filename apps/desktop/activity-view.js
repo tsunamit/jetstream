@@ -97,7 +97,7 @@ const workActivity={
         const details=document.createElement('span');details.className='row-details';details.textContent=[this.stale()?'stale snapshot':null,ActivityState.status(item),item.completion?'observed turn':item.sentAt?'local reply':'API context',this.meta(item)].filter(Boolean).join(' · ');meta.append(details);
         row.title=[item.title,this.meta(item)].join(' · ');
         row.append(name,meta);
-        workIndicator(row,item,!workTree.state.stale&&Date.now()-workTree.state.updated<120000||item.id===liveStream.id&&liveStream.state==='streaming');
+        workIndicator(row,item,!workTree.state.stale&&Date.now()-workTree.state.updated<120000||item.id===liveStream.id&&liveStream.state==='streaming','activity:'+item.id);
         if(typeof readState!=='undefined')readState.decorate(row,item);
         row.onclick=()=>{this.select(column,index);this.commit();};list.append(row);
       }

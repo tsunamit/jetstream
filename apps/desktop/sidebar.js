@@ -15,13 +15,13 @@ function toggleSidebar(show = !sidebarVisible, focus = true) {
   if(focus && show) {const row=navigatorRows().find(r=>r.dataset.id===lastNavigatorId) ?? navigatorRows().find(r=>r.dataset.id===thread?.id) ?? $('navigator');row.focus({preventScroll:true});row.scrollIntoView({block:'nearest',inline:'nearest'});}
   else if(wasInside && !show) {$('conversation').focus({preventScroll:true});reconcileChatCursor();paintChat(false);}
 }
-function workIndicator(button,item,fresh = true) {
+function workIndicator(button,item,fresh = true,key = 'tree:'+button.dataset.id) {
   const meta=button.querySelector('.thread-meta');if(!meta)return;
   let icon=meta.querySelector('.work-indicator');
   if(!icon){icon=document.createElement('span');icon.className='work-indicator';icon.setAttribute('aria-hidden','true');meta.prepend(icon);}
   const active=item.status==='working' && !item.archived && fresh && navigator.onLine;
   icon.classList.toggle('working',active);
-  if(active)WorkingSpinner.mount(icon);
+  if(active)WorkingSpinner.mount(icon,key);
   else {WorkingSpinner.unmount(icon);icon.textContent=item.status==='working'?'◇':'';icon.hidden=item.status!=='working';}
   if(active)icon.hidden=false;
   icon.title=active?'Working':item.status==='working'?'Last known working · not live':'';
