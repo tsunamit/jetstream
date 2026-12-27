@@ -96,7 +96,7 @@ module.exports = {
   }},
   folds:{async setup(c) { await c.quiet('g', 'g'); }, async run(c) {
     c.say('Fold tool output'); await wait(1000);
-    await c.quiet('j'); await wait(280); await c.quiet('j'); await c.sees('Ln 3,'); await wait(280);
+    await c.quiet('j'); await wait(280); await c.quiet('j'); await wait(280); await c.quiet('j'); await c.sees('Ln 3,'); await wait(280);
     await c.keys('Open one group', 'z o'); await wait(1300);
     await c.keys('Close it', 'z c'); await wait(900);
     await c.keys('Open everything', 'z R'); await wait(1600);

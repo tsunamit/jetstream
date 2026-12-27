@@ -5,7 +5,7 @@ const app = path.resolve(__dirname, '../../apps/desktop');
 const {chromium} = require(path.join(app, 'node_modules/playwright-core'));
 const clips = require('./clips.cjs');
 
-const width = 1280, height = 720, scale = 1.5;
+const width = 1280, height = 720, scale = 1.5, font = 'iosevka-roomy';
 const names = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
 const out = path.resolve(process.argv.find(arg => arg.startsWith('--out='))?.slice(6) ?? path.join(__dirname, '../images'));
 const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(file => fs.existsSync(file));
@@ -50,7 +50,7 @@ function controls(page, clip, captions) {
 async function drawCaptions(browser, captions, frames) {
   const page = await browser.newPage({viewport:{width, height}, deviceScaleFactor:scale});
   await page.goto('file://' + path.join(__dirname, 'overlay.html'));
-  const fonts = [400, 700].map(weight => '@font-face{font-family:Demo;font-weight:' + weight + ';src:url(data:font/woff2;base64,' + fs.readFileSync(path.join(app, 'fonts/jetbrains-mono-latin-' + weight + '-normal.woff2')).toString('base64') + ')}');
+  const fonts = [400, 700].map(weight => '@font-face{font-family:Demo;font-weight:' + weight + ';src:url(data:font/woff2;base64,' + fs.readFileSync(path.join(app, 'fonts/' + font + '-' + weight + '-normal.woff2')).toString('base64') + ')}');
   await page.addStyleTag({content:fonts.join('')});
   for (const [index, caption] of captions.entries()) {
     await page.evaluate(async caption => { show(caption); await document.fonts.ready; }, caption);
@@ -95,6 +95,7 @@ async function record(name) {
     const context = await browser.newContext({viewport:{width, height}, deviceScaleFactor:scale, timezoneId:'America/Los_Angeles'}), page = await context.newPage(), errors = [];
     page.setDefaultTimeout(8000);
     page.on('pageerror', error => errors.push(error.message));
+    await context.addInitScript(font => localStorage.setItem('jetstream.font', font), font);
     await page.goto(base);
     await page.waitForFunction(() => typeof workTree !== 'undefined' && keyReady && workTree.state.data.threads.length === 11);
     const captions = [], shots = [], control = controls(page, clip, captions);

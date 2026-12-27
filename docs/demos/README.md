@@ -23,6 +23,8 @@ Watch each clip before you commit it. The recorder stops if a thread or panel do
 | `sample-api.cjs` | Sample threads, replies and usage |
 | `record.cjs` | Runs the app, records it and makes the files |
 
+The app and the key labels use Iosevka Roomy. To change it, set `font` at the top of `record.cjs`.
+
 ## Style
 
 1. Open with a short title that says what the clip shows.
