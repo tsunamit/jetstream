@@ -2,6 +2,13 @@ const {api} = require('./api.cjs');
 const Workspace = require('./workspace.cjs');
 const {Streams,identifier,cursor} = require('./stream.cjs');
 const Shape = require('./provider-shapes.cjs');
+const threadId = /^jam_[A-Za-z0-9]{26}$/, threadCode = /^[A-Z][A-Z0-9]{0,31}-[0-9]{1,12}$/, issuePages = 25;
+const links = {
+  id:'jam_[A-Za-z0-9]{26}',
+  code:'(?<prefix>[A-Z][A-Z0-9]{0,31})-[0-9]+|[A-Z][A-Z0-9]{0,31}-[A-Z0-9]{1,32}',
+  urls:['https://(?:www\\.)?capy\\.ai/(?:thread|captain)/(?:(?<id>jam_[A-Za-z0-9]{26})|(?<code>[A-Z][A-Z0-9]{0,31}-[0-9]+))/?'],
+  url:'https://capy.ai/thread/{ref}'
+};
 const supported = {supported:true};
 const unavailable = reason => ({supported:false,reason});
 const capabilities = demo => ({
@@ -15,6 +22,8 @@ const capabilities = demo => ({
   modelSelection:{supported:!demo,semantics:'next-message',reason:demo?'Connect live to choose a next-message model.':undefined},
   unsend:demo ? unavailable('Demo messages save at once, so there is nothing to unsend.') : supported,
   edit:demo ? unavailable('Connect live to edit a sent message.') : supported,
+  links:demo ? unavailable('Connect live to look up thread codes.') : supported,
+  subthreads:demo ? unavailable('Connect live to open subagents.') : supported,
   hierarchyKind:'captain-crew', delivery:demo?'local':'queue'
 });
 
@@ -26,15 +35,33 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
   };
   const client = () => api(key,fetcher,signal());
   const data = () => mock ? fixture : client();
+  const subagents = new Set();
+  const subagent = async (current,id) => {
+    const item=await current.subagent(id);
+    if(item.id!==id)throw Error('Reference destination changed.');
+    subagents.add(id);
+    return Shape.conversation({...item,status:item.status==='done'?'idle':item.status,title:item.title||'Subagent '+item.subagentPath,isCaptain:false,readOnly:true});
+  };
   return {
-    id:'capy', name:mock?'Capy demo':'Capy', capabilities:capabilities(mock),
+    id:'capy', name:mock?'Capy demo':'Capy', links, capabilities:capabilities(mock),
     workspace:async () => {
       const value=await (mock ? fixture.activity() : Workspace.workspace(client()));
       return {projects:value.projects.map(Shape.project),threads:value.threads.map(Shape.conversation),captains:value.captains.map(Shape.conversation),activity:value.activity,pinned:value.pinned??null};
     },
     projects:async () => Shape.page(await data().projects(),Shape.project),
     threads:async (...args) => Shape.page(await data().threads(...args),Shape.conversation),
-    messages:async (...args) => Shape.page(await (mock ? fixture : api(key,fetcher,AbortSignal.any([signal(),transcriptSignal()]))).messages(...args),Shape.message),
+    messages:async (id,query) => {
+      if(mock)return Shape.page(await fixture.messages(id,query),Shape.message);
+      const current=api(key,fetcher,AbortSignal.any([signal(),transcriptSignal()]));
+      if(!subagents.has(id)) {
+        try {return Shape.page(await current.messages(id,query),Shape.message);}
+        catch(error) {
+          if(error.code!=='not-found'||!threadId.test(id))throw error;
+          await subagent(current,id).catch(()=>{throw error;});
+        }
+      }
+      return Shape.page(await current.subagentMessages(id,query?.after),Shape.message);
+    },
     models:async () => {
       const value=await client().models();
       return {items:value.items.map(Shape.model),default:{modelId:value.default?.modelId??null}};
@@ -66,7 +93,7 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
     },
     metadata:async id => {
       if(!identifier(id))throw Error('Invalid conversation ID.');
-      const item=mock?{id}:await client().thread(id);
+      const item=mock||subagents.has(id)?{id}:await client().thread(id);
       if(item.id!==id)throw Error('Conversation changed.');
       return {id,lastModelId:typeof item.lastModelId==='string'?item.lastModelId:null,...(typeof item.dock==='string'&&item.dock?{dock:item.dock}:{})};
     },
@@ -83,6 +110,7 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
     },
     readState:async id => {
       if(!identifier(id))throw Error('Invalid conversation ID.');
+      if(subagents.has(id))throw Error('Subagents have no read status.');
       const item=mock?{id,hasUnreads:false}:await client().thread(id);
       return {id:item.id,hasUnreads:item.hasUnreads};
     },
@@ -107,16 +135,35 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       return {id,item:result && result.id===id && result.status ? Shape.conversation(result) : null};
     },
     context:async (kind,id) => {
-      const code=kind==='code'&&typeof id==='string'&&/^[A-Z][A-Z0-9]{0,31}-[0-9]{1,12}$/.test(id);
-      if(!code&&(!['thread','captain'].includes(kind)||typeof id!=='string'||!/^jam_[A-Za-z0-9]{26}$/.test(id)))throw Error('Unsupported reference identity.');
+      const code=kind==='code'&&typeof id==='string'&&threadCode.test(id);
+      if(!code&&(!['thread','captain'].includes(kind)||typeof id!=='string'||!threadId.test(id)))throw Error('Unsupported reference identity.');
       if(mock)throw Error('Reference is not in the demo workspace.');
       const current=api(key,fetcher,AbortSignal.any([signal(),transcriptSignal()]));
-      const item=await (kind==='captain'?current.captain(id):current.thread(id));
-      if(code?!/^jam_[A-Za-z0-9]{26}$/.test(item.id):item.id!==id)throw Error('Reference destination changed.');
+      let item;
+      try {item=await (kind==='captain'?current.captain(id):current.thread(id));}
+      catch(error) {
+        if(code&&[400,422].includes(error.status))error.code='not-found';
+        if(kind!=='thread'||error.code!=='not-found')throw error;
+        return subagent(current,id).catch(cause=>{throw cause.code==='not-found'?error:cause;});
+      }
+      if(code?!threadId.test(item.id)||item.code&&item.code!==id:item.id!==id)throw Error('Reference destination changed.');
       return Shape.conversation({...item,isCaptain:kind==='captain'});
     },
+    linkMatches:async () => {
+      const current=client(), found=[];
+      let cursor;
+      for(let page=0;page<issuePages;page++) {
+        const result=await current.issues(cursor);
+        for(const issue of result.items)for(const actor of issue.assignees||[]) {
+          if(actor.kind==='thread'&&threadId.test(actor.id)&&threadCode.test(actor.code))found.push({code:actor.code,id:actor.id});
+        }
+        if(!result.cursor||result.cursor===cursor)break;
+        cursor=result.cursor;
+      }
+      return found;
+    },
     attachment:(id,fileId,loadSignal) => api(key,fetcher,AbortSignal.any([signal(),loadSignal])).attachment(id,fileId),
-    stream:(input,page='') => channel(page).start({...input,scope:Workspace.scope(key,mock),key,mock,demoFetch}),
+    stream:(input,page='') => channel(page).start({...input,scope:Workspace.scope(key,mock),key,mock,demoFetch,...(subagents.has(input.id)?{path:'subagents/'+input.id+'/stream'}:{})}),
     ack:(token,sequence,page='') => channels.get(page)?.ack(token,sequence),
     stop:page => {
       for(const id of page===undefined?[...channels.keys()]:[page]) {channels.get(id)?.stop();channels.delete(id);}

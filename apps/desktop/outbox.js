@@ -93,6 +93,7 @@ const messageMenu = {
   editBlocked(item) {
     if (!capability('edit').supported) return capability('edit').reason;
     if (item.sender) return 'sent by another agent';
+    if (thread.readOnly) return 'this thread is read only';
     if (!item.id || item.partial) return 'still loading';
     if (item.attachments?.length) return 'has attachments, edit it in Capy';
     return item.text.length > 30000 ? 'too long to edit here' : '';
@@ -117,8 +118,8 @@ const messageMenu = {
     insertDraft();
   },
   fork(item, mine) {
-    const name = titleOf(thread), linked = providerInfo.id === 'capy' && !demoMode;
-    const source = linked ? '[' + name.replace(/[[\]\n]/g, ' ').trim() + '](https://capy.ai/thread/' + thread.id + ')' : '“' + name + '”';
+    const name = titleOf(thread), linked = !demoMode && ReferenceTargets.url(providerInfo.links, thread.id);
+    const source = linked ? '[' + name.replace(/[[\]\n]/g, ' ').trim() + '](' + linked + ')' : '“' + name + '”';
     const when = item.createdAt ? ', ' + item.createdAt : '', cut = item.text.length > 20000;
     const text = '\n\nForked from ' + source + ' at this message (' + (mine ? 'from me' : item.source === 'user' ? 'from another agent' : 'from the agent') + when + '):\n\n' + quoteMessage(item.text.slice(0, 20000)) + (cut ? '\n> … (cut)' : '') + (linked ? '\n\nRead that thread up to this message for context before you start.' : '');
     newThread.fork({id:item.id || crypto.randomUUID(), label:name, text});

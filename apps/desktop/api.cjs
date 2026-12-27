@@ -43,7 +43,7 @@ function api(key, fetcher = fetch, signal) {
         const reasons={archived:'The thread or Captain is archived.',cross_project:'The Captain is in another project.',narrowing:'This would change who can see the thread. Assign it in Capy to review that.',widening:'This would change who can see the thread. Assign it in Capy to review that.',owner_outside:'The thread owner cannot access this Captain.',moved:'The thread already moved to another Captain. Refresh and try again.',not_in_crew:'The thread is no longer in this crew. Refresh and try again.'};
         throw Error(reasons[error.reason] || 'Capy refused this crew change.');
       }
-      throw Object.assign(new Error('Capy API returned HTTP ' + response.status + '.'),{code:response.status===401?'unauthorized':response.status===403?'forbidden':response.status===429?'rate-limited':'provider'});
+      throw Object.assign(new Error('Capy API returned HTTP ' + response.status + '.'),{code:response.status===401?'unauthorized':response.status===403?'forbidden':response.status===404?'not-found':response.status===429?'rate-limited':'provider',status:response.status});
     }
     return response.json();
   }
@@ -63,6 +63,9 @@ function api(key, fetcher = fetch, signal) {
     createCaptain: body => request('captains', {}, body),
     threads: (projectId, cursor) => request('threads', { projectId, cursor, limit: 30 }),
     thread: id => request(messages(id)),
+    subagent: id => request('subagents/' + messages(id).slice(8)),
+    subagentMessages: (id, after) => request('subagents/' + messages(id).slice(8) + '/messages', {after, limit:30}),
+    issues: cursor => request('issues', {status:'all', order:'updated', direction:'desc', limit:200, cursor}),
     receipt: (id, action, eventId) => {
       if (!['read','unread'].includes(action) || action === 'read' && (typeof eventId !== 'string' || !/^[A-Za-z0-9]{26}$/.test(eventId))) throw Error('Invalid read receipt.');
       return request(messages(id) + '/' + action, {}, action === 'read' ? {eventId} : undefined, 'PUT');

@@ -432,7 +432,7 @@ function displayThread(item, savedMessages) {
   if (thread) drafts.set(thread.id, draft.value);
   thread = item;
   if(workTree.enabled){
-    if(item){const key=item.isCaptain?'captains':'threads',data=workTree.state.data;if(!data[key].some(row=>row.id===item.id))workTree.state.data={...data,[key]:[...data[key],item]};}
+    if(item&&!item.readOnly){const key=item.isCaptain?'captains':'threads',data=workTree.state.data;if(!data[key].some(row=>row.id===item.id))workTree.state.data={...data,[key]:[...data[key],item]};}
     workTree.render();
   }
   else {
@@ -461,7 +461,7 @@ function displayThread(item, savedMessages) {
   if (item) messageStatus(savedMessages ? 'Cached history · checking for updates…' : 'Loading history toward latest…', !savedMessages || Boolean(messageState.next));
   else messageStatus('Choose a thread. The navigator remains available while loading.');
   $('refresh').disabled = !item;
-  draft.disabled = !item;
+  draft.disabled = !item || item.readOnly === true;
   composer.switchTo(item?.id, item ? drafts.get(item.id) ?? '' : '');
   updateSend();
   keyboardMode();
@@ -649,7 +649,7 @@ async function messageNodes(items, id) {
 
 function updateSend() {
   $('send').disabled = !capability('send').supported || draft.disabled || !draft.value.trim();
-  $('send').title=capability('send').supported?'Send message':capability('send').reason;
+  $('send').title=thread?.readOnly?'Read only. Send a message to its parent thread instead.':capability('send').supported?'Send message':capability('send').reason;
 }
 
 const shortcuts = $('shortcuts'), connection = $('connection');
