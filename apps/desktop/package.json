@@ -73,7 +73,8 @@
     "usage-smoke": "node web/usage-smoke.cjs",
     "sounds-smoke": "node web/sounds-smoke.cjs",
     "chat-layout-smoke": "node web/chat-layout-smoke.cjs",
-    "bars-smoke": "node web/bars-smoke.cjs"
+    "bars-smoke": "node web/bars-smoke.cjs",
+    "fonts-smoke": "node web/fonts-smoke.cjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",

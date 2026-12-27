@@ -51,11 +51,21 @@ Other devices need HTTPS. Over plain `http://<LAN address>` the browser withhold
 - **Updates without rebuilding:** `--watch` serves files straight from this folder. CSS changes swap in place; renderer changes show **Reload now**. Drafts are stashed in host memory before reload and on page hide, so typing survives. Host (`.cjs`) changes need a host restart.
 - **Live safety:** on localhost Live works as on the Mac. Beyond localhost, Live and Connect are refused unless `JETSTREAM_WEB_TOKEN` is set; then every request needs the token cookie (open `/?token=...` once per device). A key entered in Connect stays in host memory for the session; it is never returned to the browser or written to disk.
 - **Keyboard:** Space leader, Ctrl-P/Ctrl-N, CodeMirror Vim and pickers are the desktop bindings. The web host adds `Ctrl-[` as Escape outside the editor (iPad keyboards often lack Escape; the editor already maps it) and keeps Ctrl-P/Ctrl-S from reaching print/save. Apple devices, including iPad, use Mac modifier semantics and the Mac send default. Return always inserts a newline; **Cmd-Return** or **Ctrl-Return** queues the reply. **Ctrl-S** (also **Cmd-S** on Apple devices) sends without Return unless your keymaps already use it. The Send button shows the active shortcuts. Ctrl/Cmd chords that arrive marked as IME input (keyCode 229) are read from the physical key; unmodified IME keys are left alone. Open the page with `#keys` to see what a keyboard actually delivers. The host config stays portable: Apple clients add the Mac default locally and strip it when saving, so custom Meta chords can't be saved from the web yet.
-- **Font:** the web client ships JetBrains Mono (Latin and Latin Extended, regular and bold, `web/fonts/`, SIL OFL 1.1) and puts it first in `--ui-font`. The Mac app's font stack is unchanged.
+- **Font:** the web client starts with JetBrains Mono; the Mac app starts with the system font. Both offer the same choices under [Fonts](#fonts).
 - **Browser limits:** Chrome on Windows/Linux reserves Ctrl-N, Ctrl-T and Ctrl-W; pages cannot intercept them. Use the picker-scoped Ctrl-N/P or j/k there, or install the page as an app. Safari and iPadOS reserve some Cmd shortcuts (Cmd-Tab, Cmd-Space, Cmd-H, Cmd-W). On iPad, remap Caps Lock to Escape under Settings → General → Keyboard → Hardware Keyboard → Modifier Keys, or use `jk`/`Ctrl-[`. Add to Home Screen for a full-screen standalone window.
 - **Not in the browser:** Open config (edit `<data>/config.json` on the host, then Reload config), Electron zoom (use browser zoom), saving the API key and Dev renderer checkpoints.
 
 `npm run web-smoke -- /path/to/screenshots` starts an isolated Mock host and drives Chromium (`CHROMIUM_PATH` if not at a standard path): j/k vs Enter, Ctrl-P/N in tree and picker, Space p f, Ctrl-[, Insert typing, drafts across thread switches and reloads, a Mock send, iPad platform detection, request guards, and keydown-to-paint timings.
+
+## Fonts
+
+**Settings → Appearance → Font** offers JetBrains Mono, Iosevka Term and System. The choice is saved per device, like the theme. Both apps load the bundled files from `fonts/`; each font's SIL OFL 1.1 license is next to it.
+
+To add a font, put regular and bold `.woff2` files and the license in `fonts/`, add its `@font-face` rules and a `[data-font="<id>"]` rule to `fonts.css`, then add it to `fonts` in `appearance.js`.
+
+Iosevka Term is version 34.9.2, cut down to Latin, Greek, punctuation, arrows, math, box drawing and common symbols. Other characters use the system font.
+
+`npm run fonts-smoke -- [capture-directory]` checks the setting in both apps. On Linux, put `xvfb-run -a` first.
 
 ## Sound effects
 

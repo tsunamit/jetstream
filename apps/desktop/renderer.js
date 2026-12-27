@@ -211,8 +211,13 @@ document.body.append(zoomIndicator);
 function showZoom(state) {
   zoomIndicator.textContent = state.percent + '%' + (state.error ? ' · ' + state.error : '');
   zoomIndicator.title = 'Visual zoom · View menu · 50–200%';
-  for (const {view} of [...composer.views.values(),...(typeof newThread === 'undefined' ? [] : newThread.editor.views.values())]) view.requestMeasure();
+  for (const view of editorViews()) view.requestMeasure();
 }
+const editorViews = () => [...composer.views.values(),...(typeof newThread === 'undefined' ? [] : newThread.editor.views.values())].map(({view}) => view);
+function redrawEditors() {
+  for (const view of editorViews()) view.dispatch({selection:view.state.selection});
+}
+window.addEventListener('ui-font-change',redrawEditors);
 desk.onZoom(showZoom);
 desk.zoomState().then(showZoom);
 let noticeTimer;
