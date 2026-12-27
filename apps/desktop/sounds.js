@@ -17,11 +17,11 @@
     mark:{label:'Mark a thread', description:'Add the open thread to Marks', sound:'tap'},
     markSwitch:{label:'Jump between threads', description:'Open a mark, or go back and forward in the view stack', sound:'flick'},
     jumpEnd:{label:'Nothing to jump to', description:'Go back or forward past the end of the view stack', sound:'bump'},
-    menuOpen:{label:'Open a menu', description:'Pickers, ☰, ⋯ and right-click menus', sound:'lift'},
+    menuOpen:{label:'Open a menu', description:'Pickers, the task board, ☰, ⋯ and right-click menus', sound:'lift'},
     menuClose:{label:'Close a menu', description:'Silent when your choice plays its own sound', sound:'settle'},
     notification:{label:'Notification', description:'With the banner when another chat finishes, fails or needs you', sound:'chime', overlap:true}
   };
-  const menus = '#picker, #create-picker, #tree-menu, #workspace-actions, #chat-actions';
+  const menus = '#picker, #create-picker, #tree-menu, #workspace-actions, #chat-actions, #work-activity';
   const key = 'jetstream.sounds', volumeKey = 'jetstream.sound-volume';
   function parse(text) {
     try { const saved = JSON.parse(text || '{}'); return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; }

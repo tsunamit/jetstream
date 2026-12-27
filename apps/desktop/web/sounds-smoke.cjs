@@ -178,6 +178,15 @@ async function checkMenus(name, page, {press, heard, ids}) {
   await page.mouse.click(2, 2); assert.equal(await page.evaluate(() => treeMenu.dialog.open), false); await heard(['settle'], 'clicking outside plays Settle');
   await row.click({button:'right'}); await heard(['lift'], 'it opens again'); await page.locator('#tree-menu-query').fill('Change sort'); await key('Enter'); await page.locator('#tree-menu-title', {hasText:'Sort threads'}).waitFor();
   await heard(['lift'], 'opening its Sort menu plays only Lift'); await key('Escape'); await heard(['settle'], 'and Esc plays Settle');
+  const boardReady = () => page.waitForFunction(() => workActivity.dialog.open && workActivity.tasks && !workActivity.loading);
+  await press('Space k'); await boardReady(); await heard(['lift'], 'opening the task board plays Lift');
+  await key('j'); await key('L'); await key('u'); await heard([], 'moving on the task board is silent');
+  await key('q'); await heard(['settle'], 'closing the task board plays Settle');
+  await press('Space k'); await boardReady(); await heard(['lift'], 'the task board opens again');
+  const from = await page.evaluate(() => thread.id);
+  await page.evaluate(() => { const column = workActivity.groups.findIndex(items => items.some(item => item.id !== thread.id)); workActivity.select(column, workActivity.groups[column].findIndex(item => item.id !== thread.id)); });
+  await key('Enter'); await heard(['settle'], 'opening a thread from the task board plays Settle'); assert.equal(await page.evaluate(() => openAtPlay), from, name + ': the close sound is requested before the board draws the thread');
+  await page.evaluate(id => openThread(knownContext(id), {focus:'conversation'}), ids[0]); await page.waitForTimeout(250); await page.evaluate(() => played.splice(0));
   await page.evaluate(() => { newThread.open('thread'); }); await page.waitForFunction(() => newThread.ready); await heard([], 'a new-thread draft is silent');
   await page.locator('#create-fields [data-field=project]').click(); await heard(['lift'], 'draft options play Lift'); await key('Escape'); await heard(['settle'], 'and Esc plays Settle');
   await page.evaluate(() => newThread.close(true)); await page.waitForTimeout(100); await page.evaluate(() => played.splice(0));
