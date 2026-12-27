@@ -77,16 +77,15 @@
     save(readerLimitKey, on);
     say(on ? 'Reader width: up to ' + document.getElementById('reader-width').value + ' characters' : 'Reader width: full', 3000);
   };
-  const defaultFont = root.classList.contains('web-host') ? 'jetbrains-mono' : 'system';
   function applyFont(value) {
-    root.dataset.font = fonts.some(([id]) => id === value) ? value : defaultFont;
+    root.dataset.font = fonts.some(([id]) => id === value) ? value : 'iosevka-roomy';
     const radio = document.querySelector(`#font-options input[value="${root.dataset.font}"]`);
     if (radio) radio.checked = true;
     const family = getComputedStyle(root).getPropertyValue('--ui-font');
     document.fonts.load(`14px ${family}`).catch(() => {}).then(() => window.dispatchEvent(new Event('ui-font-change')));
   }
   function applyChatLayout(value) {
-    const id = chatLayouts.some(([id]) => id === value) ? value : 'compact';
+    const id = chatLayouts.some(([id]) => id === value) ? value : 'bubbles';
     if (root.dataset.chatLayout === id) return;
     const update = () => { root.dataset.chatLayout = id; };
     if (window.ConversationBuffer) ConversationBuffer.relayout(update); else update();

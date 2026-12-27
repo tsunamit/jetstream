@@ -11,7 +11,8 @@ const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', 
 const port = 6300 + Math.floor(Math.random() * 200), base = 'http://127.0.0.1:' + port + '/';
 
 const ready = page => page.waitForFunction(() => typeof keyReady !== 'undefined' && keyReady && thread && document.querySelectorAll('#entries article').length);
-async function check(name, page, restart, initial) {
+async function check(name, page, restart) {
+  const initial = 'iosevka-roomy';
   const errors = [];
   const watch = () => {
     page.setDefaultTimeout(8000);
@@ -43,7 +44,7 @@ async function check(name, page, restart, initial) {
     await page.locator('#font-options input[value="' + id + '"]').check();
     await page.waitForFunction(family => document.fonts.check('14px "' + family + '"') && getComputedStyle(document.body).fontFamily.replaceAll('"', '').startsWith(family), family);
     assert.equal(await loaded(family), true, name + ': bundled ' + family + ' loads');
-    assert.deepEqual(await state(), [id, id, id === initial ? null : id]);
+    assert.deepEqual(await state(), [id, id, id]);
     assert.equal(await charWidth(), width, name + ': text is drawn in ' + family);
     await capture('settings-' + id);
   }
@@ -92,7 +93,7 @@ async function check(name, page, restart, initial) {
   let app, browser;
   try {
     const launchApp = async () => { app = await _electron.launch({cwd:root, args:['.', '--demo', '--disable-gpu', '--user-data-dir=' + macData]}); return app.firstWindow(); };
-    await check('mac', await launchApp(), async () => { await app.close(); return launchApp(); }, 'system');
+    await check('mac', await launchApp(), async () => { await app.close(); return launchApp(); });
     await app.close(); app = null;
 
     for (let tries = 0; ; tries++) {
@@ -105,7 +106,7 @@ async function check(name, page, restart, initial) {
       browser = await chromium.launchPersistentContext(webProfile, {executablePath, args:['--no-sandbox'], viewport:{width:1180, height:820}});
       const page = browser.pages()[0]; await page.goto(base); return page;
     };
-    await check('web', await launchWeb(), async () => { await browser.close(); return launchWeb(); }, 'jetbrains-mono');
+    await check('web', await launchWeb(), async () => { await browser.close(); return launchWeb(); });
     console.log('PASS fonts on Mac and web: defaults, previews, JetBrains Mono, Iosevka Term, Iosevka Roomy, System, cursor position, restart and other tabs');
   } finally {
     await browser?.close(); await app?.close(); host.kill();

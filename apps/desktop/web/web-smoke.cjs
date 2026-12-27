@@ -159,7 +159,7 @@ async function latency(page, key, changed) {
     await ipad.waitForFunction(() => document.querySelectorAll('#threads button').length >= 4);
     assert.equal(await ipad.evaluate(() => document.documentElement.classList.contains('web-ipad')), true);
     assert.equal(await ipad.evaluate(() => desk.keymaps().then(value => value.mac)), true, 'iPad uses Apple modifier semantics');
-    await ipad.waitForFunction(() => document.fonts.check('14px "JetBrains Mono"') && getComputedStyle(document.body).fontFamily.startsWith('"JetBrains Mono"'));
+    await ipad.waitForFunction(() => document.fonts.check('14px "Iosevka Roomy"') && getComputedStyle(document.body).fontFamily.startsWith('"Iosevka Roomy"'));
     await ipad.waitForFunction(() => document.getElementById('send').dataset.webHint === 'Ctrl+Enter / ⌘+Enter / Ctrl+s / ⌘+s');
     await ipad.keyboard.press('i');
     await ipad.keyboard.type('line one');

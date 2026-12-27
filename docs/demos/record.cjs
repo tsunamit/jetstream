@@ -50,7 +50,7 @@ function controls(page, clip, captions) {
 async function drawCaptions(browser, captions, frames) {
   const page = await browser.newPage({viewport:{width, height}, deviceScaleFactor:scale});
   await page.goto('file://' + path.join(__dirname, 'overlay.html'));
-  const fonts = [400, 700].map(weight => '@font-face{font-family:Demo;font-weight:' + weight + ';src:url(data:font/woff2;base64,' + fs.readFileSync(path.join(app, 'fonts/jetbrains-mono-latin-' + weight + '-normal.woff2')).toString('base64') + ')}');
+  const fonts = [400, 700].map(weight => '@font-face{font-family:Demo;font-weight:' + weight + ';src:url(data:font/woff2;base64,' + fs.readFileSync(path.join(app, 'fonts/iosevka-roomy-' + weight + '-normal.woff2')).toString('base64') + ')}');
   await page.addStyleTag({content:fonts.join('')});
   for (const [index, caption] of captions.entries()) {
     await page.evaluate(async caption => { show(caption); await document.fonts.ready; }, caption);

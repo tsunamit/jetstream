@@ -70,7 +70,7 @@ const path = require('node:path');
     assert.deepEqual(result, {pwned:false,scripts:0,links:[],diagrams:1,failures:3,events:0});
     const diagramFonts = await page.locator('.diagram svg text').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).fontFamily));
     assert.ok(diagramFonts.length > 0);
-    for (const font of diagramFonts) assert.match(font, /^ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace$/);
+    for (const font of diagramFonts) assert.match(font, /^"Iosevka Roomy", ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace$/);
     assert.equal(await page.locator('#hostile').getByRole('button',{name:/Open remote image/}).count(),1);
     await page.evaluate(async () => {
       document.getElementById('entries').append(await richText.render({text:'',attachments:[{file:{fileId:'missing',name:'missing.png',mediaType:'image/png',sizeBytes:5}}]},'t1'));
