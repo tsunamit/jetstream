@@ -287,7 +287,7 @@ document.addEventListener('keydown', event => {
   if (passive && !selecting) { clearKeySequence(); return; }
   if (scope === 'editorPrompt') { clearKeySequence(); return; }
   if (scope === 'chatControl' && event.key === 'Escape') { event.preventDefault(); returnChatControl(); clearKeySequence(); return; }
-  if (scope === 'chatControl' && target.matches('#entries [data-reference]') && !keySequence.length) {
+  if (scope === 'chatControl' && target.matches('#transcript [data-reference]') && !keySequence.length) {
     const token=Keymaps.eventKey(event),starts=keyBindings.filter(b=>b.keys[0]===token);
     if(!['Enter',' '].includes(token)&&starts.some(b=>b.scope==='chat')&&!starts.some(b=>b.id!=='chatReference'&&bindingInContext(b,{scope,inComposer,target}))&&
       leaveReferenceControl(target,starts.some(b=>b.id==='chatReference')))scope='chat';

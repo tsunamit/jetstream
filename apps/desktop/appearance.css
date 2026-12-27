@@ -62,7 +62,7 @@
   #navigator #threads button[aria-current=true] {
     background: var(--orbit-current-row); color: #b8c5df; box-shadow: inset 2px 0 #7993c9;
   }
-  #conversation:not(.workspace-active) #entries {
+  #conversation:not(.workspace-active) :is(#entries,#working-crew) {
     --ink: #dae1ee;
     --hl-cursorline: var(--orbit-message-dim);
   }

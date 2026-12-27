@@ -76,7 +76,7 @@ const messageMenu = {
   current() {
     const piece = chatText().pieces.find(part => part.start <= chatPosition && part.end > chatPosition);
     const node = piece?.node.nodeType === Node.TEXT_NODE ? piece.node.parentElement : piece?.node;
-    return node?.closest('article');
+    return node?.closest('#entries > article');
   },
   at(node) {
     const box = node.getBoundingClientRect(), view = $('conversation').getBoundingClientRect();

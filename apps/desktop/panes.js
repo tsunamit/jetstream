@@ -3,7 +3,7 @@ let chatPosition = 0, chatAnchor = null, chatLineVisual = false, chatQuery = '';
 let chatProjection = null;
 let chatTextCache = null;
 const chatTextObserver = new MutationObserver(() => { chatTextCache = null; });
-chatTextObserver.observe($('entries'), {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['class','hidden','open']});
+chatTextObserver.observe(transcript, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['class','hidden','open']});
 function resetChatProjection() {
   chatTextObserver.takeRecords();
   chatTextCache = null;
@@ -12,7 +12,7 @@ function resetChatProjection() {
 const chatGeometry=new ChatGeometry.Controller(transcript);
 new ResizeObserver(()=>chatGeometry.reset()).observe(transcript);
 new ResizeObserver(()=>chatGeometry.reset()).observe($('entries'));
-new MutationObserver(()=>chatGeometry.reset()).observe($('entries'),{childList:true,characterData:true,subtree:true});
+new MutationObserver(()=>chatGeometry.reset()).observe(transcript,{childList:true,characterData:true,subtree:true});
 new MutationObserver(()=>chatGeometry.reset()).observe(document.body,{attributes:true,attributeFilter:['class','style','data-centered-reading']});
 window.addEventListener('resize',()=>chatGeometry.reset());
 document.fonts.addEventListener('loadingdone',()=>chatGeometry.reset());
@@ -34,6 +34,7 @@ function restorePaneState(id, snapshot) {
   if (snapshot?.editor) composer.restore(snapshot.editor);
   paintChat(false); keyboardMode();
 }
+const chatArticles = () => [...$('entries').children, $('working-crew')];
 function chatText() {
   if (chatTextObserver.takeRecords().length) chatTextCache = null;
   if (chatTextCache) return chatTextCache;
@@ -45,7 +46,7 @@ function chatText() {
   function add(node, value, object = false) {
     pieces.push({node,start:length,end:length + value.length,object}); append(value);
   }
-  for (const article of $('entries').children) {
+  for (const article of chatArticles()) {
     const walker = document.createTreeWalker(article, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
@@ -56,7 +57,7 @@ function chatText() {
           if (node.nodeType === Node.ELEMENT_NODE && node.matches('.diagram,.image-button')) return NodeFilter.FILTER_ACCEPT;
           return NodeFilter.FILTER_REJECT;
         }
-        if (el.closest('button,.code-toolbar,.image-hint,summary,article > header,svg,[hidden]') || el.closest('details:not([open])')) return NodeFilter.FILTER_REJECT;
+        if (el.closest('button,.work-indicator,.code-toolbar,.image-hint,summary,article > header,svg,[hidden]') || el.closest('details:not([open])')) return NodeFilter.FILTER_REJECT;
         if (node.nodeType === Node.ELEMENT_NODE && node.matches('br')) return NodeFilter.FILTER_ACCEPT;
         if (node.nodeType !== Node.TEXT_NODE || !node.textContent.length || !el.closest('.markdown')) return NodeFilter.FILTER_SKIP;
         if (!node.textContent.trim() && !el.closest('p,pre,li,h1,h2,h3,h4,h5,h6,td,th,blockquote')) return NodeFilter.FILTER_REJECT;
@@ -93,11 +94,11 @@ function chatLocation(position) {
   const text = piece.object ? piece.node.matches('.diagram') ? 'diagram' : 'image' : piece.node.textContent;
   const same = pieces.filter(p => article.contains(p.node) && (p.object ? p.node.matches('.diagram') ? 'diagram' : 'image' : p.node.textContent) === text && p.object === piece.object);
   const first = pieces.find(p => article.contains(p.node));
-  return {messageId:article.dataset.messageId,clientKey:article.dataset.clientKey,...(!piece.object && piece.node.parentElement.matches('.tool-run') ? {run:true} : {}),index:[...$('entries').children].indexOf(article),text,object:piece.object,occurrence:same.indexOf(piece),offset:position - piece.start,messageOffset:position - first.start};
+  return {messageId:article.dataset.messageId,clientKey:article.dataset.clientKey,...(!piece.object && piece.node.parentElement.matches('.tool-run') ? {run:true} : {}),index:chatArticles().indexOf(article),text,object:piece.object,occurrence:same.indexOf(piece),offset:position - piece.start,messageOffset:position - first.start};
 }
 function restoreChatLocation(location) {
   if (!location) return null;
-  const article = location.messageId ? [...$('entries').children].find(node => node.dataset.messageId === location.messageId || location.clientKey&&node.dataset.clientKey===location.clientKey) : $('entries').children[location.index];
+  const article = location.messageId ? chatArticles().find(node => node.dataset.messageId === location.messageId || location.clientKey&&node.dataset.clientKey===location.clientKey) : $('entries').children[location.index];
   if (!article) return null;
   const piece = chatText().pieces.filter(p => article.contains(p.node) && Boolean(p.object) === Boolean(location.object) && (p.object ? p.node.matches('.diagram') ? 'diagram' : 'image' : p.node.textContent) === location.text)[location.occurrence];
   if (piece) return piece.start + Math.min(location.offset,piece.end - piece.start - 1);
@@ -178,7 +179,7 @@ function paintChat(scroll = true) {
 }
 function chatSelected() {
   const selection = window.getSelection();
-  return chatAnchor !== null || selection?.isCollapsed === false && selection.containsNode($('entries'),true);
+  return chatAnchor !== null || selection?.isCollapsed === false && selection.containsNode(transcript,true);
 }
 function chatMove(motion,count=1) {
   const origin = chatPosition;
@@ -388,7 +389,7 @@ $('chat-copy').onclick = () => yank(true).catch(fail);
 draft.addEventListener('input',keyboardMode);
 draft.addEventListener('select',keyboardMode);
 document.addEventListener('focusin', event => { if(['conversation','transcript'].includes(event.target.id))reconcileChatCursor();paintChat(false); keyboardMode(); });
-$('entries').addEventListener('pointerdown', () => { chatAnchor = null; chatLineVisual = false; paintChat(false); keyboardMode(); });
+for (const host of [$('entries'),$('working-crew')]) host.addEventListener('pointerdown', () => { chatAnchor = null; chatLineVisual = false; paintChat(false); keyboardMode(); });
 let chatPaintPending = false;
 new MutationObserver(() => {
   if (chatPaintPending) return;
@@ -405,7 +406,7 @@ new MutationObserver(() => {
     chatPosition = restore(chatPosition); chatAnchor = restore(chatAnchor);
     paintChat(false); keyboardMode();
   });
-}).observe($('entries'),{childList:true,subtree:true,characterData:true});
+}).observe(transcript,{childList:true,subtree:true,characterData:true});
 
 function chatHalfPage(direction, fraction = 0.5) {
   const projection=chatText();
@@ -448,6 +449,7 @@ window.ConversationBuffer?.configure({
   scope:() => providerInfo?.scope ?? (demoMode ? 'mock' : 'loading'),
   id:() => thread?.id,
   entries:$('entries'),
+  folds:() => transcript.querySelectorAll('.conversation-fold'),
   viewport:transcript,
   selected:chatSelected,
   capture:() => captureReadingLayout(true, false),
@@ -477,3 +479,4 @@ transcript.addEventListener('scroll', () => window.ConversationBuffer?.scrolled(
 const tailObserver = new ResizeObserver(() => { window.ConversationBuffer?.scrolled(); window.ConversationBuffer?.tail(); });
 tailObserver.observe(transcript);
 tailObserver.observe($('entries'));
+tailObserver.observe($('working-crew'));
