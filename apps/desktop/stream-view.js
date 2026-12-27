@@ -1,53 +1,3 @@
-function renderWorkingCrew(data,id) {
-  const panel=$('working-crew');
-  const rows=data?ActivityState.workingCrew(data,id):[];
-  const stale=workTree.enabled&&(!navigator.onLine||!workTree.lastSync||Date.now()-workTree.lastSync>=120000);
-  const owner=JSON.stringify([providerInfo?.scope,id]);
-  const key=JSON.stringify([owner,stale,rows.map(r=>[r.id,r.code,r.title,r.lastActivityAt,r.updatedAt,r.activityMinutes])]);
-  if(panel.renderKey===key)return;
-  const sameThread=panel.owner===owner;
-  panel.renderKey=key;panel.owner=owner;
-  const restore=sameThread?window.ConversationBuffer?.captureUpdate():null;
-  const position=chatLocation(chatPosition),anchor=chatLocation(chatAnchor),control=referenceFocus();
-  panel.hidden=!rows.length;
-  panel.toggleAttribute('data-stale',stale);
-  panel.replaceChildren();
-  if(rows.length) {
-    const body=document.createElement('div'),list=document.createElement('ul');
-    body.className='markdown';body.append(list);
-    list.append(...rows.map(item=>{
-      const li=document.createElement('li'),link=document.createElement('a'),name=document.createElement('span'),detail=document.createElement('span');
-      name.className='crew-name';
-      name.textContent=[item.code,titleOf(item)].filter(Boolean).join(' · ');
-      bindReference(link,{kind:'thread',id:item.id,label:name.textContent});
-      const at=Date.parse(item.lastActivityAt||item.updatedAt);
-      let activity=stale?'Last seen working':'Working';
-      if(Number.isFinite(at))activity=(item.lastActivityAt?'Active ':'Updated ')+new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-      else if(Number.isFinite(item.activityMinutes))activity='Active '+item.activityMinutes+'m ago';
-      detail.textContent=' · '+activity;
-      link.append(name,detail);
-      const icon=document.createElement('span');
-      icon.className='work-indicator';icon.setAttribute('aria-hidden','true');
-      if(stale)icon.textContent='◇';
-      else WorkingSpinner.mount(icon,'tree:'+item.id);
-      li.append(icon,link);
-      return li;
-    }));
-    const label=(stale?'Last known: ':'')+rows.length+' subthread'+(rows.length===1?'':'s')+' working';
-    const fold=ConversationBuffer.wrapTool(body,{source:'tool',id:'working-crew',tool:label,text:rows.map(titleOf).join(', '),open:true},id);
-    fold.querySelector('.tool-name').setAttribute('role','status');
-    panel.append(fold);
-  }
-  if(!sameThread)return;
-  chatPosition=restoreChatLocation(position)??chatPosition;
-  if(chatAnchor!==null)chatAnchor=restoreChatLocation(anchor);
-  if(control&&document.activeElement===document.body) {
-    restoreReferenceFocus(control);
-    if(document.activeElement===document.body)$('conversation').focus({preventScroll:true});
-  }
-  paintChat(false);
-  restore?.();
-}
 const liveStream = {
   token:null, id:null, state:'mock', record:new StreamRecord(), timer:null, rendering:false, dirty:false, revision:0, statusTimer:null, observed:new Map(), phases:new Map(), phase:null,
   select(item) {
@@ -240,8 +190,7 @@ window.addEventListener('online',()=>{if(!document.hidden)liveStream.select(thre
 setInterval(()=>{
   if(document.hidden)return;
   liveStream.paintPhase();
-  if(workTree.enabled&&!$('working-crew').hidden&&!$('working-crew').hasAttribute('data-stale')&&Date.now()-workTree.lastSync>=120000)
-    renderWorkingCrew(workTree.state.data,thread?.id);
+  if(workTree.enabled&&crewPane.visible())crewPane.render(workTree.state.data,thread?.id);
 },1000);
 window.addEventListener('desk-events-open',()=>{if(thread&&liveStream.token&&!document.hidden){liveStream.select(thread);scheduleMessages();}});
 window.addEventListener('desk-events-lost',()=>{

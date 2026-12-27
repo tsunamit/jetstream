@@ -51,3 +51,18 @@ test('new view and mark keys compile beside the existing defaults', () => {
   assert.deepEqual(bindings.find(b => b.id === 'markCut').keys, ['d', 'd']);
   assert.equal(K.continuationGroups(bindings, [' ']).find(group => group.key === 'r').label, '+ Recent');
 });
+
+test('a glimpse is the end of the chat plus your last message', () => {
+  const item = (n, source, extra) => ({id:source + n, source, text:source + n, createdAt:at(n), ...extra});
+  const mine = item(2, 'user'), items = [item(1, 'assistant'), mine, item(3, 'user', {sender:{id:'x'}}), item(4, 'tool'), item(5, 'assistant', {text:' '}), item(6, 'assistant')];
+  const ids = list => list.map(entry => entry.id);
+  assert.equal(R.glimpse(items).mine, mine); assert.equal(R.glimpse(items).more, false);
+  assert.deepEqual(ids(R.glimpse(items).chat), ['assistant1', 'user2', 'user3', 'tool4', 'assistant6']);
+  assert.deepEqual(ids(R.glimpse(items, 1).chat), ['assistant6']); assert.equal(R.glimpse(items, 1).more, true); assert.equal(R.glimpse(items, 1).mine, mine);
+  assert.deepEqual(R.glimpse([]), {mine:undefined, chat:[], more:false});
+});
+test('a refresh keeps earlier messages already loaded, unless there is a gap', () => {
+  const list = text => [...text].map(id => ({id})), key = item => item.id, join = items => items?.map(key).join('');
+  assert.equal(join(R.refresh(list('abcd'), list('cdef'), key)), 'abcdef');
+  assert.equal(R.refresh(list('ab'), list('ef'), key), null);
+});

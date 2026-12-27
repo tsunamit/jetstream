@@ -5,29 +5,31 @@ let pickerQuerySnapshot = null;
 let pickerRequest = 0, pickerLoading = false, pickerError = '';
 let commandContext = null;
 const pickerCollections = new Map();
-let pickerBrowsing = false;
+let pickerBrowsing = false, previewFocused = false;
 function cyclePickerCollection(delta) {
   const tabs=[...$('picker-tabs').querySelectorAll('button')].filter(button=>!button.disabled);
   const index=tabs.findIndex(button=>button.dataset.picker===collection);
   showPicker(tabs[(index+delta+tabs.length)%tabs.length].dataset.picker);
 }
 function pickerHints() {
-  if (document.activeElement === search || document.activeElement === $('picker-list')) pickerBrowsing = document.activeElement !== search;
   const hint = (id, action) => [primaryMappingLabel(id), action].filter(Boolean).join(' ');
+  if (document.activeElement === search || document.activeElement === $('picker-list')) pickerBrowsing = document.activeElement !== search;
+  if (!$('picker-keys').contains(document.activeElement)) previewFocused = $('picker-preview').contains(document.activeElement);
+  $('picker-focus').textContent = previewFocused ? hint('pickerPreviewLeave','list') : hint('pickerPreviewFocus','preview');
   $('picker-browse').textContent = pickerBrowsing ? hint('pickerBrowseQuery','insert') : hint('pickerBrowseMode','normal');
   $('picker-open').textContent = hint('pickerOpen',collection === 'commands' ? 'run' : 'open');
-  $('close-picker').textContent = pickerQuerySnapshot ? 'Esc restore' : 'Esc close';
+  $('close-picker').textContent = previewFocused ? 'Esc list' : pickerQuerySnapshot ? 'Esc restore' : 'Esc close';
   $('picker-help-toggle').textContent = hint(pickerBrowsing && primaryMappingLabel('pickerBrowseHelp') ? 'pickerBrowseHelp' : 'pickerHelp','pickers & keys');
 }
 function openPickerHelp() {
   const keys = $('picker-mappings');
   keys.replaceChildren();
   for (const [id,[label,scope]] of Object.entries(Keymaps.actions)) {
-    if (!['picker','pickerBrowse'].includes(scope) || (id.startsWith('mark') && collection !== 'pins')) continue;
+    if (!['picker','pickerBrowse','pickerPreview'].includes(scope) || (id.startsWith('mark') && collection !== 'pins')) continue;
     const term = document.createElement('dt'), description = document.createElement('dd');
     term.textContent = mappingLabel(id) || 'Unmapped';
-    const action = label.replace(/^picker(?: ?browse)?: /i,'').replace(' (search focus)','');
-    description.textContent = (scope === 'pickerBrowse' ? 'Normal: ' : '') + action;
+    const action = label.replace(/^picker(?: ?(?:browse|preview))?: /i,'').replace(' (search focus)','');
+    description.textContent = ({pickerBrowse:'Normal: ', pickerPreview:'Preview: '}[scope] ?? '') + action;
     keys.append(term,description);
   }
   for (const button of $('picker-tabs').children) button.textContent = labels[button.dataset.picker] + keyHint(button.dataset.picker);
@@ -210,6 +212,166 @@ function pickerPreview(item, context) {
   return item.detail;
 }
 
+const glimpses = new Map(), glimpseFresh = 15000, glimpsePages = 5;
+let glimpseTimer = null;
+const showsGlimpse = () => ['threads','captains'].includes(collection);
+function glimpseItems(id) {
+  const cached = messageCache.get(id);
+  if (thread?.id === id && cached?.caughtUp && RecentViews.mine(cached.items)) return {items:Transcript.live(cached.items), live:true};
+  const entry = glimpses.get(id);
+  return {...entry, items:Transcript.live(entry?.items ?? cached?.items ?? [])};
+}
+async function loadGlimpse(id) {
+  const entry = glimpses.get(id) ?? {};
+  glimpses.delete(id); glimpses.set(id, entry);
+  if (glimpses.size > 50) glimpses.delete(glimpses.keys().next().value);
+  entry.loading = true; entry.error = '';
+  const wanted = () => picker.open && showsGlimpse() && matches[selected]?.threadId === id;
+  let items = [], before, pages = 0;
+  try {
+    do {
+      const page = await client.content(id, before ? {latest:true, before} : {latest:true});
+      items = [...page.items, ...items]; pages++;
+      const next = page.beforeCursor ?? null;
+      const done = RecentViews.mine(items) || !next || next === before || pages >= glimpsePages;
+      const joined = entry.items && RecentViews.refresh(entry.items, items, Transcript.key);
+      if (joined) { if (joined.length === items.length) entry.before = next; entry.items = joined; }
+      else if (done || !entry.at) { entry.items = items; entry.before = next; }
+      if (done || joined && RecentViews.mine(joined)) { entry.at = Date.now(); break; }
+      before = next;
+      if (wanted()) paintPreview();
+    } while (wanted());
+  } catch (error) { entry.error = error.message || 'Loading failed'; entry.at = Date.now(); }
+  entry.loading = false;
+  if (wanted()) paintPreview();
+}
+function queueGlimpse() {
+  clearTimeout(glimpseTimer);
+  const id = matches[selected]?.threadId;
+  if (!picker.open || !showsGlimpse() || !id || pickerLoading) return;
+  const entry = glimpseItems(id);
+  if (entry.live || entry.loading || Date.now() - (entry.at ?? 0) < glimpseFresh) return;
+  glimpseTimer = setTimeout(() => {
+    if (picker.open && showsGlimpse() && matches[selected]?.threadId === id && !glimpses.get(id)?.loading) loadGlimpse(id);
+  }, 150);
+}
+let glimpseShown = null, glimpseAtTail = true;
+async function olderGlimpse() {
+  const shown = glimpseShown;
+  if (!shown || shown.growing || !picker.open || !showsGlimpse()) return;
+  shown.growing = true;
+  const {id} = shown, entry = glimpses.get(id);
+  try {
+    if (!shown.more) {
+      if (glimpseItems(id).live || !entry?.before || entry.loading) return;
+      const page = await client.content(id, {latest:true, before:entry.before}), known = new Set(entry.items.map(Transcript.key));
+      const older = page.items.filter(item => !known.has(Transcript.key(item)));
+      entry.items = [...older, ...entry.items];
+      entry.before = page.beforeCursor && page.beforeCursor !== entry.before ? page.beforeCursor : null;
+    }
+    if (glimpseShown?.id !== id) return;
+    glimpseShown.limit += 30;
+    await paintGlimpse(id);
+  } catch (error) { if (entry) entry.before = null; fail(error); }
+  finally { shown.growing = false; }
+}
+async function paintGlimpse(id) {
+  const host = $('preview-text'), pin = $('preview-mine'), view = $('picker-preview'), moved = glimpseShown?.id !== id;
+  const limit = moved ? 30 : glimpseShown.limit, state = glimpseItems(id), seen = RecentViews.glimpse(state.items.filter(visibleMessage), limit);
+  const accepted = [...outgoing.items.values()].findLast(entry => entry.threadId === id && entry.state === 'accepted');
+  const pending = accepted && (!seen.mine || Date.parse(accepted.createdAt) > Date.parse(seen.mine.createdAt)) ? {id:accepted.receiptId, source:'user', text:accepted.text, createdAt:accepted.createdAt} : null;
+  const last = pending ?? (seen.mine && {...seen.mine, attachments:undefined, references:undefined}), chat = pending ? [...seen.chat, pending] : seen.chat;
+  const note = chat.length ? '' : state.error ? 'Couldn’t load messages: ' + state.error : state.loading || !state.live && !state.at ? 'Loading…' : 'No messages yet.';
+  const key = JSON.stringify([last, chat, note]);
+  if (!moved && glimpseShown.key === key) { glimpseShown.more = seen.more; return; }
+  if (moved) { glimpseShown = {id, limit}; glimpseAtTail = true; host.replaceChildren(); pin.replaceChildren(); pin.hidden = true; }
+  const shown = glimpseShown;
+  Object.assign(shown, {key, more:seen.more});
+  const card = async item => messageCard(item, await window.richText.render(item, id, () => null));
+  const prior = new Map([...host.querySelectorAll('article')].map(node => [node.entryValue, node]));
+  const [mine, ...nodes] = await Promise.all([last && card(last), ...chat.map(async item => {
+    const value = JSON.stringify(item), node = prior.get(value) ?? await card(item);
+    node.entryValue = value;
+    return node;
+  })]);
+  if (glimpseShown !== shown || shown.key !== key) return;
+  const height = view.scrollHeight, top = view.scrollTop, first = host.querySelector('article')?.entryValue;
+  const grew = first !== undefined && nodes[0]?.entryValue !== first && nodes.some(node => node.entryValue === first);
+  pin.replaceChildren(...(mine ? [mine] : []));
+  if (note) { host.textContent = note; return; }
+  const body = document.createElement('div');
+  body.className = 'preview-entries';
+  body.append(...nodes);
+  groupGlimpse(nodes);
+  for (const node of body.querySelectorAll('a,button,summary,[tabindex]')) node.tabIndex = -1;
+  host.replaceChildren(body);
+  fitGlimpse();
+  if (!glimpseAtTail) view.scrollTop = grew ? top + view.scrollHeight - height : top;
+  glimpseSize.disconnect(); glimpseSize.observe(body); glimpseSize.observe(view);
+}
+function groupGlimpse(nodes) {
+  let answered = false;
+  for (const node of [...nodes].reverse()) {
+    if (node.dataset.role === 'user') answered = false;
+    const answer = !answered && node.dataset.source === 'assistant';
+    node.classList.toggle('turn-answer', answer);
+    answered ||= answer;
+    node.querySelector(':scope > .tool-run')?.remove();
+  }
+  const runs = [];
+  nodes.forEach((node, index) => {
+    if (node.dataset.source !== 'tool') return;
+    if (nodes[index - 1]?.dataset.source === 'tool') runs.at(-1).push(node); else runs.push([node]);
+  });
+  for (const run of runs) {
+    const grouped = run.length > 1, header = document.createElement('div');
+    const open = value => {
+      header.setAttribute('aria-expanded', String(value));
+      run.forEach((node, index) => { node.hidden = !value && index > 0; node.querySelector(':scope > .conversation-fold').hidden = !value; node.classList.toggle('tool-run-member', grouped); });
+    };
+    if (grouped) {
+      header.className = 'tool-run'; header.setAttribute('role', 'button');
+      header.textContent = window.ConversationBuffer.runLabel(run);
+      header.onclick = () => open(header.getAttribute('aria-expanded') !== 'true');
+      run[0].prepend(header);
+    }
+    open(!grouped);
+  }
+}
+function fitGlimpse() {
+  const view = $('picker-preview'), pin = $('preview-mine'), top = view.scrollTop;
+  if (!glimpseShown || !$('preview-text').querySelector('article')) return;
+  pin.hidden = true;
+  pin.hidden = !pin.firstChild || view.scrollHeight <= view.clientHeight;
+  view.scrollTop = glimpseAtTail ? view.scrollHeight : top;
+}
+function scrollPreview(direction, pages = 0) {
+  const view = $('picker-preview');
+  if (Number.isFinite(direction)) view.scrollTop += direction * (pages ? pages * (view.clientHeight - (glimpseShown ? $('preview-head').offsetHeight : 0)) : 3 * parseFloat(getComputedStyle(view).fontSize));
+  else view.scrollTop = direction < 0 ? 0 : view.scrollHeight;
+  if (glimpseShown && direction < 0 && view.scrollTop < 200) olderGlimpse();
+}
+const glimpseSize = new ResizeObserver(fitGlimpse);
+$('picker-preview').addEventListener('scroll', () => {
+  const view = $('picker-preview'), up = view.scrollTop < (glimpseShown?.top ?? 0);
+  if (!glimpseShown) return;
+  glimpseShown.top = view.scrollTop;
+  glimpseAtTail = view.scrollHeight - view.clientHeight - view.scrollTop <= 2;
+  if (up && view.scrollTop < 200) olderGlimpse();
+});
+$('preview-text').addEventListener('click', event => {
+  if (glimpseShown && event.target.closest('a,button')) { event.preventDefault(); event.stopPropagation(); }
+}, true);
+$('picker-focus').onclick = () => effectiveScope().scope === 'pickerPreview' || previewFocused ? browsePicker() : $('picker-preview').focus();
+function paintPreview() {
+  const item = matches[selected], host = $('preview-text');
+  if (item && showsGlimpse()) { paintGlimpse(item.threadId).catch(fail); return; }
+  glimpseShown = null; $('preview-mine').hidden = true;
+  if (!item) { host.textContent = collection === 'pins' && !search.value.trim() ? (primaryMappingLabel('pin') || 'Mark current thread') + ' marks the open thread.' : ''; return; }
+  const context = CentralSearch.contexts(catalog ?? {threads:[],captains:[]}).find(entry => entry.id === item.threadId) ?? (['views','pins'].includes(collection) ? knownContext(item.threadId) : undefined);
+  host.textContent = pickerPreview(item, context);
+}
+
 function pickerTitle(node, title) {
   const phrase = search.value.toLowerCase().replace(/\s/g,'');
   if (!phrase) { node.textContent = title; return; }
@@ -337,14 +499,15 @@ function renderPicker(preserve = true, reveal = !preserve) {
   for (const button of $('mark-actions').children) button.disabled = button.dataset.mark !== 'cut' && Boolean(search.value.trim());
   if (!item) $('preview-meta').textContent = pickerError;
   $('preview-title').textContent = item?.title ?? (pickerLoading ? 'Loading available contexts…' : pickerError ? 'Catalog unavailable' : collection === 'pins' && !search.value.trim() ? 'No marks yet' : 'Try a different search');
-  $('preview-text').textContent = item ? pickerPreview(item,contextOf(item)) : collection === 'pins' && !search.value.trim() ? (primaryMappingLabel('pin') || 'Mark current thread') + ' marks the open thread.' : '';
+  paintPreview();
+  queueGlimpse();
   if (item) {
     search.setAttribute('aria-activedescendant', 'picker-option-' + selected);
     if(reveal)$('picker-option-' + selected).scrollIntoView({ block:'nearest',inline:'nearest' });
   } else search.removeAttribute('aria-activedescendant');
   if(item)$('picker-list').setAttribute('aria-activedescendant','picker-option-'+selected);else $('picker-list').removeAttribute('aria-activedescendant');
   if(!reveal)$('picker-list').scrollTop=scroll;
-  $('picker-preview').scrollTop = $('picker-preview').dataset.item === item?.id ? previewScroll : 0;
+  if (!glimpseShown) $('picker-preview').scrollTop = $('picker-preview').dataset.item === item?.id ? previewScroll : 0;
   $('picker-preview').dataset.item = item?.id ?? '';
   pickerHints();keyboardMode();
 }
@@ -441,7 +604,7 @@ $('find').onclick = () => {
   findOrigin=null;
   showPicker('centralSearch');
 };
-$('close-picker').onclick = () => { if (!cancelPickerQuery()) picker.close(); };
+$('close-picker').onclick = () => { if (previewFocused) browsePicker(); else if (!cancelPickerQuery()) picker.close(); };
 picker.onclose = () => {
   if (picker.open) return;
   closePickerHelp();

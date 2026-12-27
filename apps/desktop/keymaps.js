@@ -35,7 +35,7 @@
     conversation: ['Legacy: focus conversation', 'navigation', []],
     windowLeft: ['Window: left', 'windows', ['<leader>wh','<C-w>h','<C-h>']],
     windowDown: ['Window: down to reply', 'windows', ['<leader>wj','<C-w>j','<C-j>']],
-    windowUp: ['Window: up to chat', 'windows', ['<leader>wk','<C-w>k','<C-k>']],
+    windowUp: ['Window: up to chat, then subthreads', 'windows', ['<leader>wk','<C-w>k','<C-k>']],
     windowRight: ['Window: right', 'windows', ['<leader>wl','<C-w>l','<C-l>']],
     down: ['Next thread', 'navigator', ['j', '<Down>', '<C-n>']],
     navigatorHalfDown:['Navigator: half-page down','navigator',['<C-d>']], navigatorHalfUp:['Navigator: half-page up','navigator',['<C-u>']],
@@ -103,14 +103,17 @@
     actions[prefix + 'Up'][2].push('<Up>', '<C-p>');
   }
   for (const [id,action] of Object.entries(actions)) if(id.startsWith('draft')) action[2]=[];
-  for (const [prefix,scope] of [['navigator','navigator'],['chat','chat'],['pickerBrowse','pickerBrowse']]) {
+  for (const [prefix,scope] of [['navigator','navigator'],['chat','chat'],['crew','crew'],['pickerBrowse','pickerBrowse']]) {
     for (const [suffix,label,keys] of [
       ['First','first loaded item',['gg']],['Last','last loaded item',['G']],
       ['PageDown','page down',['<C-f>']],['PageUp','page up',['<C-b>']],
       ['Find',prefix==='chat'?'search loaded text':'filter items',['/']]
-    ]) if (!(prefix==='chat' && ['First','Last','Find'].includes(suffix))) actions[prefix+suffix]=[prefix+': '+label,scope,keys];
+    ]) if (!(prefix==='chat' && ['First','Last','Find'].includes(suffix) || prefix==='crew' && suffix==='Find')) actions[prefix+suffix]=[(prefix==='crew'?'Subthreads':prefix)+': '+label,scope,keys];
   }
   Object.assign(actions,{
+    crewDown:['Subthreads: next','crew',['j','<Down>','<C-n>']], crewUp:['Subthreads: previous','crew',['k','<Up>','<C-p>']],
+    crewHalfDown:['Subthreads: half-page down','crew',['<C-d>']], crewHalfUp:['Subthreads: half-page up','crew',['<C-u>']],
+    crewOpen:['Subthreads: open','crew',['<Enter>','gd']], crewFold:['Subthreads: fold / unfold','crew',['za']],
     navigatorCollapse:['Navigator: collapse / parent','navigator',['h','<Left>']],
     navigatorExpand:['Navigator: expand','navigator',['l','<Right>']],
     treeMenu:['Tree: open action menu','navigator',['m']],
@@ -135,6 +138,19 @@
     pickerBrowsePrevious:['Picker browse: previous row','pickerBrowse',['k']],
     pickerBrowseMode:['Picker: browse results','picker',['<C-g>']],
     pickerBrowseQuery:['Picker browse: edit query','pickerBrowse',['i']],
+    pickerPreviewFocus:['Picker: focus preview','picker',['<C-l>']],
+    pickerPreviewDown:['Picker preview: scroll down','pickerPreview',['j','<Down>']],
+    pickerPreviewUp:['Picker preview: scroll up','pickerPreview',['k','<Up>']],
+    pickerPreviewHalfDown:['Picker preview: half page down','pickerPreview',['<C-d>']],
+    pickerPreviewHalfUp:['Picker preview: half page up','pickerPreview',['<C-u>']],
+    pickerPreviewPageDown:['Picker preview: page down','pickerPreview',['<C-f>','<PageDown>']],
+    pickerPreviewPageUp:['Picker preview: page up','pickerPreview',['<C-b>','<PageUp>']],
+    pickerPreviewFirst:['Picker preview: top of loaded chat','pickerPreview',['gg','<Home>']],
+    pickerPreviewLast:['Picker preview: end','pickerPreview',['G','<End>']],
+    pickerPreviewLeave:['Picker preview: back to list','pickerPreview',['<C-h>']],
+    pickerPreviewFind:['Picker preview: edit query','pickerPreview',['/','i']],
+    pickerPreviewOpen:['Picker preview: open result','pickerPreview',['<Enter>']],
+    pickerPreviewHelp:['Picker preview: switch or show keys','pickerPreview',['?']],
     markCut:['Marks list: cut','pickerBrowse',['dd']],
     markPaste:['Marks list: paste below','pickerBrowse',['p']],
     markPasteAbove:['Marks list: paste above','pickerBrowse',['P']],
@@ -169,10 +185,10 @@
   }
   function activeScopes(scope) {
     if(scope==='localMatch')return ['localMatch','localWindow'];
-    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse'].includes(scope) ? ['global'] : [])];
+    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','crew','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','crew','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse','pickerPreview'].includes(scope) ? ['global'] : [])];
   }
   function overlaps(a, b) {
-    return ['navigator','chat','composerNormal','createNormal','composer','picker','pickerBrowse','text','localMatch'].some(scope => {
+    return ['navigator','chat','crew','composerNormal','createNormal','composer','picker','pickerBrowse','pickerPreview','text','localMatch'].some(scope => {
       const active = activeScopes(scope); return active.includes(a) && active.includes(b);
     });
   }
@@ -209,13 +225,13 @@
     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
     const bindings = [];
-    const soft = id => (id.startsWith('chatFold') || ['chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp'].includes(id)) && !Object.hasOwn(config.mappings, id);
+    const soft = id => (id.startsWith('chatFold') || ['crewFold','chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp','pickerPreviewFocus'].includes(id)) && !Object.hasOwn(config.mappings, id);
     for (const [id, [label, scope]] of Object.entries(actions)) {
       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');
       for (const value of values) {
         let keys;
-        try { keys = parse(value, config.leader, mac, scope === 'windows'); } catch (error) { throw Error(label + ': ' + error.message); }
+        try { keys = parse(value, config.leader, mac, scope === 'windows' || id === 'pickerPreviewFocus'); } catch (error) { throw Error(label + ': ' + error.message); }
         if (scope === 'global' && (keys.length !== 1 || !/[CM]:/.test(keys[0]))) throw Error(label + ': global binding must be one Ctrl/Meta chord.');
         if (['composer','picker'].includes(scope) && keys.some(k => k.length === 1) && !(id === 'normal' && keys.every(k => k.length === 1))) throw Error(label + ': text scopes require named or modified keys.');
         if (keys.includes('Escape') && !(['normal','chatCancel','draftExit'].includes(id) && keys.length === 1)) throw Error('Escape is reserved for cancellation.');
