@@ -63,7 +63,7 @@
       this.data={...data,pinned:data.pinned??this.data.pinned};this.stale=false;this.error='';this.updated=at;
     }
     fail(error){this.stale=true;this.error=error.message||String(error);this.seen.clear();}
-    ordered(c){return [...this.data.threads,...this.data.captains].sort(comparator(c)).map(item=>item.id);}
+    ordered(c,items=[...this.data.threads,...this.data.captains]){return [...items].sort(comparator(c)).map(item=>item.id);}
     pins(c){const place=new Map(c.pinOrder.map((id,index)=>[id,index]));return [...(this.data.pinned||[])].sort((a,b)=>(place.get(a)??c.pinOrder.length)-(place.get(b)??c.pinOrder.length));}
     rows(c,current,now=Date.now()){
       const all=[...this.data.threads,...this.data.captains];
