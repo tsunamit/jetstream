@@ -1,14 +1,15 @@
 [data-theme$="orbit"] {
   --primary: #033dfc;
   --window-outline: #4f7dff;
-  --hl-fg: #f7f9ff;
+  --hl-fg: #c9cfdb;
+  --hl-strong: #f3f5fc;
   --hl-nontext: var(--hl-comment);
   --hl-select: #abc7ff;
   --hl-select-fg: #000;
   --hl-info: #c4b7f3;
   --hl-warn: #ffc6e8;
   --hl-statusline: var(--hl-winbar-nc);
-  --hl-winbar-fg: #fff;
+  --hl-winbar-fg: var(--hl-strong);
   --hl-visual: var(--primary);
   --hl-current-search: var(--primary);
 }
@@ -64,7 +65,7 @@
     background: var(--orbit-current-row); color: #b8c5df; box-shadow: inset 2px 0 #7993c9;
   }
   #conversation:not(.workspace-active) #entries {
-    --ink: #dae1ee;
+    --ink: #bac1ce;
     --hl-cursorline: var(--orbit-message-dim);
   }
   #conversation.workspace-active #conversation-winbar {
@@ -98,7 +99,10 @@
   }
   #threads button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .markdown th, .markdown code, .code-toolbar, .badge { background: var(--hl-winbar); }
-  .markdown th, .markdown blockquote { color: #e1e7ff; }
+  .markdown strong, .markdown th { color: var(--hl-strong); }
+  .markdown a strong { color: inherit; }
+  .markdown blockquote { color: var(--ink); }
+  .thread-unread:not([aria-current=true]) .thread-name { color: var(--hl-strong); }
   .markdown blockquote { border-left: 3px solid var(--hl-info); }
   .markdown pre code { background: none; }
   .diagram svg :is(.node :is(rect,polygon,circle,ellipse,path), rect.actor) {
