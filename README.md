@@ -1,6 +1,6 @@
 # Jetstream
 
-Lightweight nvim style agent orchestration client/wrapper.
+Lightweight agent orchestration client/wrapper for nvim power users. Work your agent threads with buffers, windows, marks, a jump list and a leader key.
 
 <a href="docs/images/hero.mp4"><img src="docs/images/hero.gif" alt="Marking a thread, opening the marks list, jumping between marks with Space 1, 2 and 3, then finding another thread, replying with Vim keys, and jumping back to mark 1" width="100%"></a>
 
