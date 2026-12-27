@@ -191,12 +191,13 @@
       <div class="picker-frame" id="picker-detail">
         <span class="picker-caption">Preview</span>
         <div id="picker-preview" tabindex="0" role="region" aria-label="Selected result preview">
-          <h3 id="preview-title"></h3><div id="preview-meta" class="muted"></div><p id="preview-text"></p>
+          <div id="preview-head"><h3 id="preview-title"></h3><div id="preview-meta" class="muted"></div><div id="preview-mine" class="preview-entries" inert hidden></div></div><div id="preview-text"></div>
           <div id="mark-actions" hidden><button type="button" data-mark="up">Move up</button> <button type="button" data-mark="down">Move down</button> <button type="button" data-mark="cut">Remove</button></div>
         </div>
       </div>
       <div id="picker-keys">
         <button id="picker-browse"></button>
+        <button id="picker-focus"></button>
         <button id="picker-open"></button>
         <button id="close-picker">Esc close</button>
         <button id="picker-help-toggle" aria-controls="picker-help" aria-expanded="false"></button>

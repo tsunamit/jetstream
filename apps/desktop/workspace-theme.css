@@ -141,7 +141,7 @@ body[data-layout] #composer .composer-actions { margin-top: 3px; }
 .tree-row:focus, li button:focus { background: var(--hl-cursorline); outline: 1px solid var(--focus); outline-offset: -1px; }
 li button[aria-current="true"] { color: var(--hl-select); border-color: transparent; background: transparent; }
 li button[aria-current="true"]:focus { background: var(--hl-cursorline); }
-#entries { gap: 0; margin-top: 0; }
+:is(#entries,.preview-entries) { gap: 0; margin-top: 0; }
 article { padding: 7px 0; }
 article[data-role="user"] { background: #1c2229; }
 article header { margin-bottom: 0; color: var(--hl-comment); }

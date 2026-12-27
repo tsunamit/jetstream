@@ -5,6 +5,10 @@ if (process.argv[2] === '--host') {
   const rows = [thread('a', 'Fix the login redirect', '09:00'), thread('b', 'Speed up the build', '08:00', {status:'working'}), thread('c', 'Tidy the settings page', '07:00'), thread('crew', 'Inspect the signed bundle', '06:00', {captain:{jamId:'cap'}}), thread('old', 'Archived work', '09:30', {archived:true, status:'archived'})];
   const captains = [thread('cap', 'Release captain', '05:00', {name:'Release captain'}), thread('cap2', 'Docs captain', '05:30', {name:'Docs captain'})];
   const messages = {c:[{id:'c1', source:'user', text:'Please tidy the spacing', createdAt:'2026-12-23T10:00:00Z'}, {id:'c2', source:'user', sender:{id:'cap', relation:'captain'}, text:'Agent nudge', createdAt:'2026-12-24T07:00:00Z'}], cap:[{id:'p1', source:'user', text:'Ship on Friday', createdAt:'2026-12-23T12:00:00Z'}]};
+  const event = n => '01J' + String(n).padStart(23, '0'), step = (n, item) => ({id:event(n), createdAt:'2026-12-24T05:' + String(n).padStart(2, '0') + ':00Z', ...item});
+  const long = [step(1, {source:'user', text:'Oldest request'}), ...[2, 3, 4, 5, 6, 7, 8].map(n => step(n, {source:'assistant', text:'Old note ' + n})), step(9, {source:'user', text:'Check the signature\nThen the checksum\nThen notarization\nThen the ticket\nThen the staple\nThen tell me'}),
+    ...[10, 11, 12].map(n => step(n, {source:'assistant', text:'Bundle update ' + n})), ...[20, 21, 22, 23, 24, 25].map(n => step(n, {source:'tool', tool:'bash', text:'Verify part ' + n})),
+    step(30, {source:'assistant', text:'## Bundle is signed\n\n' + Array.from({length:14}, (_, i) => '- Part **' + (i + 1) + '** matches').join('\n') + '\n\n```sh\ncodesign --verify Jetstream.app\n```\n\nFinal line of the reply.'})];
   globalThis.fetch = async (input, init) => {
     const url = new URL(input), path = url.pathname.replace('/api/v1/', ''), parts = path.split('/');
     if (url.origin !== 'https://api.capy.ai') throw Error('Wrong origin');
@@ -14,6 +18,13 @@ if (process.argv[2] === '--host') {
     if (path === 'folders' || path === 'models') return Response.json({items:[], cursor:null});
     if (path === 'threads') return Response.json({items:rows, cursor:null});
     if (path === 'captains') return Response.json({items:captains, cursor:null});
+    if (path === 'threads/crew/messages') {
+      const before = url.searchParams.get('before');
+      if (!before) return Response.json({items:long.slice(0, 1), cursor:long[0].id, beforeCursor:null});
+      const older = long.filter(item => item.id < before), items = older.slice(-9);
+      return Response.json({items, cursor:null, beforeCursor:older.length > 9 ? items[0].id : null});
+    }
+    if (path === 'threads/a/messages' && url.searchParams.get('before')) return Response.json({_tag:'capy/Unavailable'}, {status:500});
     if (path.endsWith('/messages')) return Response.json({items:messages[parts[1]] ?? [], cursor:null, beforeCursor:null});
     return Response.json([...rows, ...captains].find(item => item.id === parts[1]));
   };
@@ -52,12 +63,28 @@ if (process.argv[2] === '--host') {
     await visit('c'); await visit('cap'); await visit('a');
     await open('r t'); assert.equal(await ids(), 'cap c a b crew cap2', 'your messages lead and agent messages do not count');
     assert.equal(await kinds(), 'captain thread thread thread thread captain');
-    await checkAges(); assert.match(await page.locator('#preview-text').innerText(), /Ship on Friday/);
+    await checkAges(); await page.locator('#preview-text').getByText('Ship on Friday').waitFor();
+    await press('G k'); await page.waitForFunction(() => matches[selected].threadId === 'crew' && !$('preview-mine').hidden && document.querySelector('#preview-text .turn-answer'));
+    assert.match(await page.locator('#preview-mine').innerText(), /Check the signature/, 'pages back to a message older than the newest page');
+    assert.equal(await page.evaluate(() => { const box = document.querySelector('#preview-mine .markdown'); return box.scrollHeight > box.clientHeight && box.clientHeight < 130; }), true, 'your message is cut to a few lines');
+    const chat = () => page.locator('#preview-text').innerText();
+    assert.match(await chat(), /Bundle update 11/); assert.match(await chat(), /6 tools · bash ×6/); assert.match(await chat(), /Final line of the reply/);
+    const tail = () => page.evaluate(() => { const host = $('picker-preview'), box = host.getBoundingClientRect(), end = document.querySelector('#preview-text .turn-answer').getBoundingClientRect(), head = $('preview-mine').getBoundingClientRect(); return {scrolls:host.scrollHeight > host.clientHeight, end:end.bottom <= box.bottom + 1, pinned:head.top >= box.top && head.bottom < box.bottom}; });
+    assert.deepEqual(await tail(), {scrolls:true, end:true, pinned:true}, 'the preview ends at the last line with your message above it');
+    assert.equal(await page.evaluate(() => thread.id), 'a', 'previewing does not open the thread'); await shot('recent-glimpse');
+    await press('Control+l'); assert.equal(await page.evaluate(() => effectiveScope().scope), 'pickerPreview'); assert.match(await page.locator('#mode').innerText(), /PICKER PREVIEW/);
+    const top = () => page.evaluate(() => $('picker-preview').scrollTop), end = await top();
+    await press('k k'); const up = await top(); assert.ok(up < end); await press('j'); assert.ok(await top() > up); await press('Control+u'); assert.ok(await top() < up); await shot('preview-focused');
+    const reading = await top(); await page.evaluate(() => renderPicker()); assert.equal(await top(), reading, 'a refresh keeps your reading position'); assert.equal(await page.evaluate(() => matches[selected].threadId), 'crew');
+    assert.equal(await page.locator('#preview-text').getByText('Oldest request').count(), 0);
+    await press('g g'); await page.locator('#preview-text').getByText('Oldest request').waitFor(); await press('Shift+G'); assert.ok(await page.evaluate(() => glimpseAtTail || $('picker-preview').scrollTop > 0));
+    await press('Escape'); assert.equal(await page.evaluate(() => picker.open && document.activeElement.id), 'picker-list', 'Escape returns to the list');
+    await press('/'); await page.keyboard.type('bundle'); await press('Control+l Control+h'); assert.equal(await page.locator('#picker-search').inputValue(), 'bundle'); assert.equal(await page.evaluate(() => document.activeElement.id), 'picker-list');
     await press('Escape');
     await visit('b'); await page.evaluate(() => { draft.value = 'Try the cache'; updateSend(); $('composer').requestSubmit($('send')); });
     await page.waitForFunction(() => sent.get('b'));
     await open('r t'); assert.equal(await ids(), 'b cap c a crew cap2', 'sending moves a thread to the top'); await shot('recent');
-    assert.match(await page.locator('#preview-text').innerText(), /Try the cache/);
+    await page.locator('#preview-text').getByText('Try the cache').waitFor();
     const layout = () => page.evaluate(() => {
       const bounds = id => $(id).getBoundingClientRect();
       const list = bounds('picker-results'), prompt = bounds('picker-prompt'), detail = bounds('picker-detail');
@@ -72,7 +99,7 @@ if (process.argv[2] === '--host') {
     await press('/'); await page.keyboard.type('rls');
     assert.equal(await ids(), 'cap', 'placeholder text does not produce false matches');
     assert.equal(await page.locator('#picker-list mark').allTextContents().then(chars => chars.join('')), 'Rls');
-    assert.match(await page.locator('#preview-text').innerText(), /Ship on Friday/);
+    await page.locator('#preview-text').getByText('Ship on Friday').waitFor();
     await shot('filtered');
     await press('Control+/'); await page.locator('#picker-help').waitFor(); await shot('help');
     await press('Escape'); assert.equal(await page.evaluate(() => document.activeElement === search), true);

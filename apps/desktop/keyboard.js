@@ -59,7 +59,10 @@ Object.assign(keyHandlers, {
 });
 for(const [id,[surface,action]] of Object.entries(navigationActions))keyHandlers[id]=count=>navigationFrames[surface].perform(action,count);
 keyHandlers.pickerBrowseMode=browsePicker;
-keyHandlers.pickerHelp=keyHandlers.pickerBrowseHelp=openPickerHelp;
+Object.assign(keyHandlers,{pickerPreviewFocus:()=>$('picker-preview').focus(),pickerPreviewLeave:browsePicker,pickerPreviewFind:editPickerQuery,pickerPreviewOpen:()=>commitPicker(),
+  pickerPreviewDown:()=>scrollPreview(1),pickerPreviewUp:()=>scrollPreview(-1),pickerPreviewHalfDown:()=>scrollPreview(1,.5),pickerPreviewHalfUp:()=>scrollPreview(-1,.5),
+  pickerPreviewPageDown:()=>scrollPreview(1,1),pickerPreviewPageUp:()=>scrollPreview(-1,1),pickerPreviewFirst:()=>scrollPreview(-Infinity),pickerPreviewLast:()=>scrollPreview(Infinity)});
+keyHandlers.pickerHelp=keyHandlers.pickerBrowseHelp=keyHandlers.pickerPreviewHelp=openPickerHelp;
 const activeEditor = () => newThread.active ? newThread.editor : composer;
 function focusWindow(target) {
   if(newThread.active && target!=='navigator') {newThread.focus();return;}
@@ -212,6 +215,7 @@ function composerBindingActive(binding,scope) {
 }
 function effectiveScope(target = document.activeElement) {
   const dialog = target.closest('dialog[open]') ?? document.querySelector('dialog[open]');
+  if (dialog===picker && target.closest('#picker-preview') && !target.closest('#mark-actions')) return {scope:'pickerPreview',dialog,inComposer:false};
   if (dialog) return {scope:dialog===picker && [search,$('picker-list')].includes(target) ? target===search?'picker':'pickerBrowse' : 'dialog',dialog,inComposer:false};
   if(target.closest('#attention-list') && !target.matches('input,textarea,select,button,a') && !target.isContentEditable)return {scope:'attention',inComposer:false};
   if(target.closest('#crew-pane'))return {scope:'crew',inComposer:false};
@@ -278,9 +282,9 @@ document.addEventListener('keydown', event => {
   }
   if(event.key==='Escape'&&layoutView.drag){event.preventDefault();layoutView.finish(true);clearKeySequence();return;}
   if(scope==='separator'){layoutView.key(event);if(event.defaultPrevented){clearKeySequence();return;}}
-  if (dialog && event.key === 'Escape' && !event.repeat) { event.preventDefault(); clearKeySequence(); if(dialog===picker&&(closePickerHelp()||cancelPickerQuery()))return;dialog.requestClose(); return; }
-  const passive = dialog && (dialog !== picker || ![search,$('picker-list')].includes(target));
-  const selecting = (passive || !dialog && !inComposer && !['navigator','chat'].includes(scope)) && yankable(target);
+  if (dialog && event.key === 'Escape' && !event.repeat) { event.preventDefault(); clearKeySequence(); if(dialog===picker&&(closePickerHelp()||scope==='pickerPreview'&&(browsePicker(),true)||cancelPickerQuery()))return;dialog.requestClose(); return; }
+  const passive = dialog && scope !== 'pickerPreview' && (dialog !== picker || ![search,$('picker-list')].includes(target));
+  const selecting = (passive || scope === 'pickerPreview' || !dialog && !inComposer && !['navigator','chat'].includes(scope)) && yankable(target);
   if (passive && !selecting) { clearKeySequence(); return; }
   if (scope === 'editorPrompt') { clearKeySequence(); return; }
   if (scope === 'chatControl' && event.key === 'Escape') { event.preventDefault(); returnChatControl(); clearKeySequence(); return; }
@@ -308,7 +312,7 @@ document.addEventListener('keydown', event => {
   if (event.repeat) {
     const active = Keymaps.activeScopes(scope), token = Keymaps.eventKey(event);
     const bindings = keyBindings.filter(b => active.includes(b.scope) && b.keys[0] === token);
-    const safe = bindings.find(b => b.keys.length === 1 && (repeatNavigation(b.id) || ['treeMoveUp','treeMoveDown','markMoveUp','markMoveDown','windowLeft','windowDown','windowUp','windowRight','chatLeft','chatRight','chatWord','chatBackWord','chatStart','chatEnd','chatPreviousMessage','chatNextMessage','draftLeft','draftRight','draftDown','draftUp','draftWord','draftBackWord','draftStart','draftEnd'].includes(b.id)));
+    const safe = bindings.find(b => b.keys.length === 1 && (repeatNavigation(b.id) || ['pickerPreviewDown','pickerPreviewUp','pickerPreviewHalfDown','pickerPreviewHalfUp','pickerPreviewPageDown','pickerPreviewPageUp','treeMoveUp','treeMoveDown','markMoveUp','markMoveDown','windowLeft','windowDown','windowUp','windowRight','chatLeft','chatRight','chatWord','chatBackWord','chatStart','chatEnd','chatPreviousMessage','chatNextMessage','draftLeft','draftRight','draftDown','draftUp','draftWord','draftBackWord','draftStart','draftEnd'].includes(b.id)));
     const pending = keySequence.length > 0;
     if (bindings.length || pending) event.preventDefault();
     clearKeySequence();
