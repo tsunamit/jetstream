@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, Menu, safeStorage } = require('electron');
 const { Connection } = require('./connection.cjs');
+const { macStorage } = require('./mac-storage.cjs');
 const fs = require('node:fs/promises');
 const { safeURL, saveName } = require('./media.cjs');
 const { pathToFileURL } = require('node:url');
@@ -74,7 +75,8 @@ const { provider } = desk;
 app.whenReady().then(async () => {
   const productName = identity.display(app, Boolean(dev));
   connection = new Connection({ directory: app.getPath('userData'),
-    storage: hiddenTest || process.platform !== 'darwin' ? { isEncryptionAvailable: () => false } : safeStorage,
+    storage: hiddenTest || process.platform !== 'darwin' ? { isEncryptionAvailable: () => false }
+      : macStorage({account:dev ? identity.devName : identity.stableName, legacy:safeStorage}),
     validate: validateKey, environment: environmentKey, flags: process.argv });
   desk.useConnection(connection);
   await connection.start(); desk.changed();

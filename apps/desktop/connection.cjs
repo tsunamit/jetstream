@@ -53,6 +53,9 @@ class Connection {
     if (bytes.length > 16384) throw Error('Invalid credential store.');
     const candidate = this.storage.decryptString(bytes);
     if (!/^capy_[A-Za-z0-9_-]{43}$/.test(candidate)) throw Error('Invalid credential store.');
+    if (this.storage.outdated?.(bytes)) {
+      try { await this.atomic('credential.bin', this.storage.encryptString(candidate)); } catch {}
+    }
     return candidate;
   }
   async transition(action) {
