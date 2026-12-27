@@ -55,7 +55,7 @@ main { --content-gutter: var(--pane-gutter); }
   > article[data-role=user] + article[data-role=user] { margin-top: 7px; }
 }
 :root[data-chat-layout="bubbles"][data-limit-reader] body[data-layout] #entries > article[data-role=user] {
-  max-width: calc(100% - 2 * var(--edge));
+  max-width: min(85%,calc(var(--reader-width) * .85));
 }
 
 :root[data-chat-layout="cards"] body[data-layout] :is(#entries,.preview-entries) {

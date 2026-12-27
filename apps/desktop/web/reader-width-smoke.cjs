@@ -45,7 +45,9 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-reader-width-'));
         assert.ok(Math.abs(look[part].right - look[part].left - width) < 2, at + ': ' + part + ' is ' + columns + ' characters wide');
         assert.ok(Math.abs(look[part].left - look.pane.left - (look.pane.right - look[part].right)) < 2, at + ': ' + part + ' is centered');
       }
-      for (const side of ['left', 'right']) assert.ok(Math.abs(look.mine[side] - look.reply[side]) < 2, at + ': your message fills the same column as the reply box');
+      const indent = at.includes('bubbles') ? width * .15 : 0;
+      assert.ok(Math.abs(look.mine.right - look.reply.right) < 2, at + ': your message ends at the right edge of the column');
+      assert.ok(Math.abs(look.mine.left - look.reply.left - indent) < 2, at + ': your message starts ' + (indent ? 'in from' : 'at') + ' the left edge of the column');
       assert.deepEqual(look.paragraph, look.text, at + ': reply text uses the full column');
       assert.ok(look.left >= look.reply.left - 1 && look.right <= look.reply.right + 1, at + ': messages stay inside the column');
       assert.ok(look.overflow <= 0, at + ' fits');
