@@ -1,5 +1,6 @@
 :root {
-  --ui-font: ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  --system-font: ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  --ui-font: var(--system-font);
   --ui-size: 14px;
   --ui-line: 21px;
   --bar-height: 28px;

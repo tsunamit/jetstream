@@ -1,5 +1,6 @@
 (() => {
   const key = 'jetstream.theme';
+  const fontKey = 'jetstream.font';
   const chatLayoutKey = 'jetstream.chatLayout';
   const spinnerKey = 'jetstream.workingSpinner';
   function save(name, value) {
@@ -14,6 +15,11 @@
     ['tokyo-night', 'Tokyo Night', 'Blue · Midnight'],
     ['classic', 'Classic', 'Sage · Charcoal']
   ];
+  const fonts = [
+    ['jetbrains-mono', 'JetBrains Mono', 'Wide · Tall lowercase'],
+    ['iosevka-term', 'Iosevka Term', 'Narrow · More text per line'],
+    ['system', 'System', 'Default on this device']
+  ];
   const chatLayouts = [
     ['compact', 'Compact', 'Dense rows with names in a side column'],
     ['bubbles', 'Bubbles', 'Yours on the right, replies on the left'],
@@ -21,6 +27,14 @@
     ['page', 'Page', 'Yours as headings, replies as body text']
   ];
   const root = document.documentElement;
+  const defaultFont = root.classList.contains('web-host') ? 'jetbrains-mono' : 'system';
+  function applyFont(value) {
+    root.dataset.font = fonts.some(([id]) => id === value) ? value : defaultFont;
+    const radio = document.querySelector(`#font-options input[value="${root.dataset.font}"]`);
+    if (radio) radio.checked = true;
+    const family = getComputedStyle(root).getPropertyValue('--ui-font');
+    document.fonts.load(`14px ${family}`).catch(() => {}).then(() => window.dispatchEvent(new Event('ui-font-change')));
+  }
   function applyChatLayout(value) {
     const id = chatLayouts.some(([id]) => id === value) ? value : 'compact';
     if (root.dataset.chatLayout === id) return;
@@ -44,8 +58,10 @@
     if (meta) meta.content = getComputedStyle(root).getPropertyValue('--hl-normal').trim();
   }
   try { apply(localStorage.getItem(key)); } catch { apply(null); }
+  try { applyFont(localStorage.getItem(fontKey)); } catch { applyFont(null); }
   try { applyChatLayout(localStorage.getItem(chatLayoutKey)); } catch { applyChatLayout(null); }
   window.addEventListener('storage', event => {
+    if (event.key === fontKey || event.key === null) applyFont(event.newValue);
     if (event.key === key || event.key === null) apply(event.newValue);
     if (event.key === chatLayoutKey || event.key === null) applyChatLayout(event.newValue);
   });
@@ -81,6 +97,18 @@
         save(key, id);
       };
       options.append(label);
+    }
+    for (const [id, name, description] of fonts) {
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="radio" name="font" value="${id}">
+        <span data-font="${id}"><strong>${name}</strong><small>${description}</small></span>`;
+      const radio = label.querySelector('input');
+      radio.checked = id === root.dataset.font;
+      radio.onchange = () => {
+        applyFont(id);
+        save(fontKey, id);
+      };
+      document.getElementById('font-options').append(label);
     }
     for (const [id, name, description] of chatLayouts) {
       const label = document.createElement('label');

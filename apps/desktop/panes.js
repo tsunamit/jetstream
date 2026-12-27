@@ -16,6 +16,7 @@ new MutationObserver(()=>chatGeometry.reset()).observe($('entries'),{childList:t
 new MutationObserver(()=>chatGeometry.reset()).observe(document.body,{attributes:true,attributeFilter:['class','style','data-centered-reading']});
 window.addEventListener('resize',()=>chatGeometry.reset());
 document.fonts.addEventListener('loadingdone',()=>chatGeometry.reset());
+window.addEventListener('ui-font-change',()=>chatGeometry.reset());
 const paneStates = new Map();
 function paneSnapshot() {
   return {chatPosition, chatAnchor, chatLocation:chatLocation(chatPosition), anchorLocation:chatLocation(chatAnchor), chatLineVisual, buffer:window.ConversationBuffer?.snapshot(), editor:composer.snapshot(), selection:[draft.selectionStart,draft.selectionEnd]};
