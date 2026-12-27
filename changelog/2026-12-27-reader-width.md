@@ -1,1 +1,1 @@
-Press Space v w to limit how wide chats get. Set the maximum in Settings → Appearance.
+Chats now stay in a centered column. Press Space v w for full width, or set the maximum in Settings → Appearance.

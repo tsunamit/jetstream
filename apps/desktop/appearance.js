@@ -56,7 +56,7 @@
     if (radio) radio.checked = true;
   }
   function applyReaderLimit(value) {
-    const on = value === 'true';
+    const on = value !== 'false';
     respace(() => root.toggleAttribute('data-limit-reader', on));
     const checkbox = document.getElementById('limit-reader');
     if (!checkbox) return;

@@ -18,7 +18,7 @@ and keeps your place in the chat. The choice stays in local storage, like the th
 
 **Settings → Appearance → Limit reader width** centers the conversation and reply in
 a column no wider than **Maximum width**: 60 to 160 characters, 100 by default. The
-column is the same width in every chat layout. It is off by default. `Space v w` turns it on and off and keeps your place in the chat.
+column is the same width in every chat layout. It is on by default. `Space v w` turns it off and on and keeps your place in the chat.
 Both choices stay in local storage, like the theme.
 
 **Settings → Appearance → Letter spacing** is Narrow, Standard (default) or Wide,
