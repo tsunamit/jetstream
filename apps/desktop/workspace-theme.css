@@ -26,6 +26,14 @@
   --hl-error: #ed9691;
   --hl-warn: #e3c482;
   --hl-info: #a6c7e8;
+  --code-text: var(--hl-fg);
+  --code-comment: var(--hl-comment);
+  --code-keyword: #c9b1e0;
+  --code-string: #a8c7b0;
+  --code-number: #e3c482;
+  --code-function: #a6c7e8;
+  --code-type: #8fd0c8;
+  --code-property: #b9d3dc;
   --hl-statusline: #2b3540;
   --bg: var(--hl-normal);
   --panel: var(--hl-normal-nc);
@@ -49,6 +57,13 @@
   --hl-warn: #e0af68;
   --hl-code: #7dcfff;
   --hl-success: #9ece6a;
+  --code-comment: #7f88b0;
+  --code-keyword: #bb9af7;
+  --code-string: #9ece6a;
+  --code-number: #ff9e64;
+  --code-function: #7aa2f7;
+  --code-type: #2ac3de;
+  --code-property: #73daca;
 }
 [data-theme="oled"] {
   --hl-normal: #000;
@@ -63,6 +78,12 @@
   --hl-warn: #e4bf87;
   --hl-code: #80cfff;
   --hl-success: #75e5c4;
+  --code-keyword: #b9a6ff;
+  --code-string: #75e5c4;
+  --code-number: #e4bf87;
+  --code-function: #80cfff;
+  --code-type: #a4ffdf;
+  --code-property: #a9d4e0;
 }
 :root:is([data-theme="tokyo-night"], [data-theme="oled"]) {
   --hl-nontext: var(--hl-comment);
@@ -77,6 +98,19 @@
   .markdown blockquote { border-color: var(--hl-warn); color: var(--ink); }
   .markdown strong, .markdown li::marker, #status-connection { color: var(--hl-success); }
   #threads button[aria-current="true"] .thread-name { color: var(--hl-select); }
+}
+:root .markdown pre code[data-colored] {
+  color: var(--code-text);
+  :is(.hljs-comment, .hljs-quote, .hljs-meta) { color: var(--code-comment); }
+  :is(.hljs-keyword, .hljs-operator, .hljs-selector-tag, .hljs-section, .hljs-doctag) { color: var(--code-keyword); }
+  :is(.hljs-string, .hljs-regexp, .hljs-link, .hljs-addition) { color: var(--code-string); }
+  :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) { color: var(--code-number); }
+  :is(.hljs-title, .hljs-name, .hljs-selector-id, .hljs-selector-class) { color: var(--code-function); }
+  :is(.hljs-type, .hljs-built_in, .hljs-title.class_) { color: var(--code-type); }
+  :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-variable, .hljs-template-variable) { color: var(--code-property); }
+  .hljs-deletion { color: var(--hl-error); }
+  .hljs-literal * { color: inherit; }
+  .hljs-subst { color: var(--code-text); }
 }
 body *, .markdown, .markdown code, .markdown pre, .diagram svg text {
   font-family: var(--ui-font) !important;

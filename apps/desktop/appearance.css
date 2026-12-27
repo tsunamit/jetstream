@@ -16,6 +16,14 @@
   --hl-statusline: var(--hl-winbar-nc);
   --hl-winbar-fg: var(--hl-strong);
   --orbit-code-block: #b9c7ea;
+  --code-text: var(--orbit-code-block);
+  --code-comment: var(--orbit-dim);
+  --code-keyword: #bda4ff;
+  --code-string: #9ece6a;
+  --code-number: #ffc58a;
+  --code-function: #7fa6ff;
+  --code-type: #7fdbe6;
+  --code-property: #82cfff;
   --hl-visual: var(--primary);
   --hl-current-search: var(--primary);
 }
