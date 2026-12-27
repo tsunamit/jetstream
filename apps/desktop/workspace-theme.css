@@ -130,7 +130,7 @@ main, #conversation { position: relative; }
 main:has(> :is(#navigator,#composer).workspace-active)::after,
 #conversation.workspace-active::after,
 [data-workspace-pane].workspace-active::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; z-index: 4; border: 2px solid var(--window-outline,var(--focus)); pointer-events: none; }
-main:has(> #navigator.workspace-active)::after { grid-column: 1; grid-row: 1 / -1; }
+main:has(> #navigator.workspace-active)::after { grid-column: 1 / 2; grid-row: 1 / -1; }
 main:has(> #composer.workspace-active)::after { grid-column: 3; grid-row: -2; }
 #conversation.workspace-active:has(> #crew-pane:not([hidden]))::after { grid-row: 3 / auto; }
 #conversation:focus,#navigator:focus,#composer:focus { outline: none; }
