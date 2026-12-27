@@ -1,4 +1,4 @@
-#navigator { --ui-size:13px; --ui-line:18px; --tree-step:15px; padding:0; scroll-padding-top:var(--bar-height); }
+#navigator { --ui-size:13px; --ui-line:round(calc(18px * var(--line-scale)),1px); --tree-step:15px; padding:0; scroll-padding-top:var(--bar-height); }
 #tree-winbar { margin:0; padding:0; gap:0; }
 #tree-winbar #projects { flex:1; min-width:0; margin:0; color:inherit; background-color:transparent; }
 #tree-winbar > button { min-width:40px; }
@@ -20,8 +20,8 @@
 #threads .tree-work-slot { display:flex; flex:0 0 16px; justify-content:center; color:var(--mint); }
 #threads [data-kind=project] { color:var(--hl-select); }
 #threads [data-kind=captain] { color:var(--hl-info); }
-#threads [aria-expanded] .thread-name { line-height:24px!important; }
-#navigator #threads .tree-disclosure { color:inherit; flex:0 0 16px; line-height:24px!important; }
+#threads [aria-expanded] .thread-name { line-height:var(--row-height)!important; }
+#navigator #threads .tree-disclosure { color:inherit; flex:0 0 16px; line-height:var(--row-height)!important; }
 #navigator #threads [data-kind=captain] .tree-disclosure {
   display:grid; place-items:center; flex-basis:12px; height:24px;
 }

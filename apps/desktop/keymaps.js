@@ -15,7 +15,7 @@
     chatLayout: ['Chat layout: next', 'navigation', ['<leader>vl']],
     changelog: ['Changelog', 'navigation', ['<leader>vc']],
     usage: ['Usage: subscriptions, cloud and devices', 'navigation', ['<leader>vu']],
-    appSettings: ['Settings: theme, font, chat layout and sounds', 'navigation', ['<leader>vs']],
+    appSettings: ['Settings: theme, font, spacing, chat layout and sounds', 'navigation', ['<leader>vs']],
     connection: ['Connection: Mock or Live, and API key', 'navigation', []],
     yankSystem: ['Yank to system clipboard', 'navigation', ['<leader>y']],
     reloadThread: ['Reload thread', 'navigation', ['<leader>tr']],

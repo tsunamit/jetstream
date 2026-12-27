@@ -16,6 +16,11 @@ desktop profile. To add a bundled font, see [Fonts](README.md#fonts).
 Compact (default), Bubbles, Cards or Page. `Space v l` switches to the next one
 and keeps your place in the chat. The choice stays in local storage, like the theme.
 
+**Settings → Appearance → Letter spacing** is Narrow, Standard (default) or Wide,
+and **Line height** runs from 80% to 140%. Both apply to the whole app and every
+font, and stay in local storage, like the theme. Narrow and Wide turn off
+ligatures, so symbols such as `=>` show as separate characters.
+
 **Settings → Sound effects** picks a sound, or None, for each action that can
 have one, and sets one volume for all of them. These also stay in local storage
 for this browser or desktop profile. To add an action or a bundled sound, see
