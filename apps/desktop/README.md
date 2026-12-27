@@ -59,11 +59,13 @@ Other devices need HTTPS. Over plain `http://<LAN address>` the browser withhold
 
 ## Fonts
 
-**Settings → Appearance → Font** offers JetBrains Mono, Iosevka Term and System. The choice is saved per device, like the theme. Both apps load the bundled files from `fonts/`; each font's SIL OFL 1.1 license is next to it.
+**Settings → Appearance → Font** offers JetBrains Mono, Iosevka Term, Iosevka Roomy and System. The choice is saved per device, like the theme. Both apps load the bundled files from `fonts/`; each font's SIL OFL 1.1 license is next to it.
 
 To add a font, put regular and bold `.woff2` files and the license in `fonts/`, add its `@font-face` rules and a `[data-font="<id>"]` rule to `fonts.css`, then add it to `fonts` in `appearance.js`.
 
-Iosevka Term is version 34.9.2, cut down to Latin, Greek, punctuation, arrows, math, box drawing and common symbols. Other characters use the system font.
+Iosevka Roomy is a custom Iosevka Term: 548 units wide instead of 500, with a base on `1` and a tail on `l`. To rebuild it, copy `fonts/iosevka-roomy.toml` to `private-build-plans.toml` in the Iosevka source and run `npm run build -- ttf-unhinted::IosevkaRoomy`. It uses the license in `fonts/iosevka-term-OFL.txt`.
+
+Both Iosevka fonts are version 34.9.2, cut down to Latin, Greek, punctuation, arrows, math, box drawing and common symbols. Other characters use the system font.
 
 `npm run fonts-smoke -- [capture-directory]` checks the setting in both apps. On Linux, put `xvfb-run -a` first.
 

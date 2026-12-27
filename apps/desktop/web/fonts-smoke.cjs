@@ -31,15 +31,15 @@ async function check(name, page, restart, initial) {
   assert.deepEqual(await state(), [initial, initial, null], name + ': default font');
   await page.evaluate(() => { composer.insert(); composer.view.dispatch({changes:{from:0, insert:'measure the cursor in this line'}, selection:{anchor:31}}); });
   await openSettings();
-  assert.deepEqual(await page.locator('#font-options strong').allTextContents(), ['JetBrains Mono', 'Iosevka Term', 'System']);
+  assert.deepEqual(await page.locator('#font-options strong').allTextContents(), ['JetBrains Mono', 'Iosevka Term', 'Iosevka Roomy', 'System']);
   const families = await page.locator('#font-options strong').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fontFamily.split(',')[0].replaceAll('"', '')));
-  assert.deepEqual(families, ['JetBrains Mono', 'Iosevka Term', 'ui-monospace'], name + ': each choice previews its own font');
+  assert.deepEqual(families, ['JetBrains Mono', 'Iosevka Term', 'Iosevka Roomy', 'ui-monospace'], name + ': each choice previews its own font');
 
   const cursorAligned = () => page.waitForFunction(() => {
     const cursor = composer.view.dom.querySelector('.cm-cursor-primary, .cm-fat-cursor'), caret = composer.view.coordsAtPos(composer.view.state.selection.main.head);
     return cursor && caret && Math.abs(cursor.getBoundingClientRect().left - caret.left) <= 2;
   });
-  for (const [id, family, width] of [['jetbrains-mono', 'JetBrains Mono', .6], ['iosevka-term', 'Iosevka Term', .5]]) {
+  for (const [id, family, width] of [['jetbrains-mono', 'JetBrains Mono', .6], ['iosevka-roomy', 'Iosevka Roomy', .55], ['iosevka-term', 'Iosevka Term', .5]]) {
     await page.locator('#font-options input[value="' + id + '"]').check();
     await page.waitForFunction(family => document.fonts.check('14px "' + family + '"') && getComputedStyle(document.body).fontFamily.replaceAll('"', '').startsWith(family), family);
     assert.equal(await loaded(family), true, name + ': bundled ' + family + ' loads');
@@ -106,7 +106,7 @@ async function check(name, page, restart, initial) {
       const page = browser.pages()[0]; await page.goto(base); return page;
     };
     await check('web', await launchWeb(), async () => { await browser.close(); return launchWeb(); }, 'jetbrains-mono');
-    console.log('PASS fonts on Mac and web: defaults, previews, JetBrains Mono, Iosevka Term, System, cursor position, restart and other tabs');
+    console.log('PASS fonts on Mac and web: defaults, previews, JetBrains Mono, Iosevka Term, Iosevka Roomy, System, cursor position, restart and other tabs');
   } finally {
     await browser?.close(); await app?.close(); host.kill();
     for (const directory of [macData, webData, webProfile]) fs.rmSync(directory, {recursive:true, force:true});
