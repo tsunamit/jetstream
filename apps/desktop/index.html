@@ -176,7 +176,11 @@
       <h3 id="notifications-title">Notifications</h3>
       <div class="setting-row">
         <label for="notification-banners">Banners<small>When a chat finishes, fails or needs you. The list keeps every one.</small></label>
-        <select id="notification-banners"><option value="all">All chats</option><option value="top">Skip crew threads</option><option value="off">Off</option></select>
+        <input id="notification-banners" type="checkbox">
+      </div>
+      <div class="setting-row">
+        <label for="notification-crew">Crew thread banners<small>Also show banners for threads that belong to a captain</small></label>
+        <input id="notification-crew" type="checkbox">
       </div>
     </section>
     <section aria-labelledby="sounds-title">

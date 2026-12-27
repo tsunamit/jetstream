@@ -96,7 +96,7 @@ A banner slides in across the top when a chat finishes, fails or needs you. It s
 
 The list is a normal picker: newest first, with the chat in the preview. Unseen rows are bold and say `new`, so typing `new`, `failed` or `needs` filters to them. Opening a thread marks its notifications as seen. The last 200 are kept per account in this browser or desktop profile, without message text.
 
-**Settings → Notifications** shows banners for all chats, skips crew threads, or turns banners off. The list records every one either way.
+**Settings → Notifications** has two switches, both on by default and saved per device: **Banners**, and **Crew thread banners** for threads that belong to a captain. The list records every one either way.
 
 - **Timing.** Other threads are read by the 60-second workspace refresh, so a banner can be up to a minute late. Refresh stops while the window is hidden; when you return, or after a restart, chats that finished in the meantime appear then.
 - **What counts.** Finished means a working or waiting chat became idle, or an idle chat gained an unread reply between two refreshes. It is a finished turn, not a claim that the task is complete. A chat that is waiting, queued or archived does not count. The chat you are looking at is recorded as seen, with no banner.

@@ -86,7 +86,7 @@ if (process.argv[2] === '--host') {
     await page.mouse.move(640, 700); await page.waitForTimeout(7000); assert.equal((await titles()).length, 4); await gone();
 
     await update({crew:{status:'working'}, b:{status:'working'}}); await page.evaluate(() => openThread(knownContext('home'), {projectId:'p', focus:'conversation'}));
-    await page.evaluate(() => { $('notification-banners').value = 'top'; $('notification-banners').dispatchEvent(new Event('change')); });
+    await page.evaluate(() => { $('notification-crew').click(); });
     await update({crew:{status:'idle'}, b:{status:'idle'}}); await count(1); assert.deepEqual(await titles(), ['Speed up the build'], 'crew threads can be skipped');
     await press('Space r x'); await gone(); await update({a:{status:'working'}});
     await page.goto('about:blank'); await change({a:{status:'idle'}}); await load();
@@ -97,10 +97,14 @@ if (process.argv[2] === '--host') {
     const narrow = await page.locator('.notification-banner').boundingBox(); assert.ok(narrow.x >= 0 && narrow.x + narrow.width <= 390);
     await page.evaluate(() => notifications.clear()); await gone(); await page.setViewportSize({width:1280, height:800});
     await page.locator('#workspace-actions > summary').click(); await page.locator('#open-settings').click(); await page.locator('#notification-banners').scrollIntoViewIfNeeded();
-    assert.equal(await page.locator('#notification-banners').inputValue(), 'top'); await shot('settings');
-    await page.locator('#notification-banners').selectOption('off'); await page.keyboard.press('Escape');
+    const checks = () => page.evaluate(() => ['notification-banners', 'notification-crew'].map(id => [$(id).checked, $(id).disabled]));
+    assert.deepEqual(await checks(), [[true, false], [false, false]], 'the crew choice survives a reload'); await shot('settings');
+    await page.locator('#notification-crew').check(); await page.keyboard.press('Escape');
+    await update({crew:{status:'working'}}); await update({crew:{status:'idle'}}); await count(1); assert.deepEqual(await titles(), ['Inspect the signed bundle'], 'crew banners come back');
+    await page.evaluate(() => $('notification-crew').click()); await gone();
+    await page.evaluate(() => $('notification-banners').click()); assert.deepEqual(await checks(), [[false, false], [false, true]]);
     await update({b:{status:'working'}}); await update({b:{status:'idle'}}); await page.waitForTimeout(1700); assert.deepEqual(await titles(), []); assert.equal(await page.evaluate(() => notifications.log.items[0].threadId), 'b');
-    await page.emulateMedia({reducedMotion:'reduce'}); await page.locator('#notification-banners').evaluate(node => { node.value = 'all'; node.dispatchEvent(new Event('change')); });
+    await page.emulateMedia({reducedMotion:'reduce'}); await page.evaluate(() => $('notification-banners').click());
     await update({b:{status:'working'}}); await update({b:{status:'idle'}}); await count(1);
     assert.equal(await page.locator('.notification').evaluate(node => getComputedStyle(node).transform), 'none', 'reduced motion only fades');
     assert.deepEqual(errors, []);

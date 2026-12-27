@@ -1,7 +1,13 @@
 const notifications = {
   log:new NotificationState.Log(), key:'', toasts:[], limit:4, excerptWait:1500,
-  choices:['all', 'top', 'off'], settingKey:'jetstream.notification-banners',
-  banners() { const saved = readStored(this.settingKey); return this.choices.includes(saved) ? saved : 'all'; },
+  settings:{'notification-banners':'jetstream.notification-banners', 'notification-crew':'jetstream.notification-crew'},
+  enabled(id) { return readStored(this.settings[id]) !== 'false'; },
+  allowed(threadId) { return this.enabled('notification-banners') && (this.enabled('notification-crew') || !threadId || !knownContext(threadId)?.parentId); },
+  applySettings() {
+    for (const id of Object.keys(this.settings)) $(id).checked = this.enabled(id);
+    $('notification-crew').disabled = !this.enabled('notification-banners');
+    for (const toast of this.toasts) if (!this.allowed(toast.threadId)) this.dismiss(toast);
+  },
   ready() {
     if (this.key || !providerInfo?.scope) return Boolean(this.key);
     this.key = 'notifications-' + providerInfo.scope;
@@ -19,8 +25,7 @@ const notifications = {
     this.save();
     if (!events.length) return;
     this.repaint();
-    const mode = this.banners();
-    const shown = events.filter(event => !event.seen && (mode === 'all' || mode === 'top' && !knownContext(event.threadId)?.parentId));
+    const shown = events.filter(event => !event.seen && this.allowed(event.threadId));
     if (shown.length) this.announce(shown).catch(fail);
   },
   visit(id) {
@@ -51,7 +56,7 @@ const notifications = {
     const over = events.length > this.limit, latest = over ? events.slice(1 - this.limit) : events;
     const texts = await Promise.all(latest.map(event => Promise.race([this.words(event).catch(() => ''), new Promise(resolve => setTimeout(resolve, this.excerptWait))])));
     if (over) this.summarize(events.length - latest.length);
-    latest.forEach((event, index) => { if (!event.seen) this.banner(event, texts[index]); });
+    latest.forEach((event, index) => { if (!event.seen && this.allowed(event.threadId)) this.banner(event, texts[index]); });
   },
   banner(event, text) {
     const [icon, label] = NotificationState.kinds[event.kind];
@@ -110,11 +115,11 @@ notifications.host = $('notifications');
 notifications.host.onpointerenter = () => { for (const toast of notifications.toasts) clearTimeout(toast.timer); };
 notifications.host.onpointerleave = () => { for (const toast of notifications.toasts) notifications.start(toast); };
 $('open-notifications').onclick = () => showPicker('notifications');
-$('notification-banners').value = notifications.banners();
-$('notification-banners').onchange = event => { store(notifications.settingKey, event.target.value); if (event.target.value === 'off') notifications.clear(); };
+for (const [id, key] of Object.entries(notifications.settings)) $(id).onchange = event => { store(key, String(event.target.checked)); notifications.applySettings(); };
+notifications.applySettings();
 window.addEventListener('focus', () => { if (thread && notifications.watching(thread.id)) notifications.visit(thread.id); });
 window.addEventListener('storage', event => {
-  if (event.key === notifications.settingKey) $('notification-banners').value = notifications.banners();
+  if (event.key === null || Object.values(notifications.settings).includes(event.key)) notifications.applySettings();
   if (!notifications.key || event.key !== notifications.key) return;
   notifications.log.merge(event.newValue);
   const fresh = new Set(notifications.log.items.filter(item => !item.seen).map(item => item.threadId));
