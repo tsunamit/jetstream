@@ -29,6 +29,7 @@
   const dollars=value=>'$'+(Number.isInteger(value)?String(value):value.toFixed(2));
   const tools={claude:'Claude Code',codex:'Codex CLI'};
   function service(model){
+    if(model?.service)return model.service;
     if(model?.route!=='member_seat'||/copilot|grok/i.test(model.billing||''))return null;
     return /^anthropic\//.test(model.id)?'claude':/^openai\//.test(model.id)?'codex':null;
   }
@@ -41,7 +42,7 @@
     if(!windows.length)return unknown(billing,(limits.error==='missing'?'Install '+tool+' and sign in':'Check that '+tool+' is up to date and signed in')+' on the computer running Jetstream to see this limit.');
     const reset=w=>/^\d{4}-/.test(w.resets||'')?new Date(w.resets).toLocaleString():w.resets;
     return {
-      billing,note:'Read from '+tool+' on the computer running Jetstream. Use the same account there as in Capy.',
+      billing,note:'Read from '+tool+' on the computer running Jetstream.'+(model.service?'':' Use the same account there as in Capy.'),
       limits:windows.map(w=>({short:w.label==='week'?'wk':w.label,label:(w.scope?w.scope+' ':'')+w.label,left:w.left,value:w.left+'%',low:w.left<=10,resets:reset(w)}))
     };
   }
@@ -70,11 +71,12 @@
     return shown.map(limit=>({...limit,tightest:limit===tightest}));
   }
   function host(metadata,docks=[]){
+    if(metadata?.folder)return {text:'this computer',title:'Works in '+metadata.folder+' on the computer running Jetstream.'};
     if(!metadata?.dock)return {text:'device ?',title:'The Capy API names a dock only. This thread may run in the cloud or on a paired device.'};
     const dock=docks.find(d=>d.id===metadata.dock),name=dock?.name||metadata.dock;
     return {text:'dock '+name+(dock?.online===false?' · offline':''),title:'This thread runs on the dock '+name+'.'};
   }
-  function runtime(metadata,docks){return metadata?.dock?'Agent host: '+host(metadata,docks).text:'Agent host: unknown (API)';}
+  function runtime(metadata,docks){return metadata?.dock||metadata?.folder?'Agent host: '+host(metadata,docks).text:'Agent host: unknown (API)';}
   const api={selection,runtime,current,describe,capacity,meters,service,host,find};
   if(typeof module==='object')module.exports=api;else root.ConversationSettings=api;
 })(globalThis);

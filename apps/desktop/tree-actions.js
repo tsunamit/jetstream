@@ -100,6 +100,7 @@ const treeActions = {
     if (['treeSort', 'treeArchived', 'treeExpandAll', 'treeCollapseAll', 'treeHints', 'treeUndo', 'treeMenu'].includes(id)) return '';
     if (!items.length) return 'choose a thread first';
     if (['treeMoveUp', 'treeMoveDown', 'treeSelect', 'open'].includes(id)) return '';
+    if (['treeCopyLink', 'treeYankLink', 'treeSource', 'treeAssign'].includes(id) && items.some(item => agentFor(item.id))) return 'this thread is only on this computer';
     if (['treeCopyLink', 'treeYankLink'].includes(id)) return providerInfo?.links?.url ? '' : 'this source has no link';
     if (id === 'markUnread') return capability('read').supported ? '' : capability('read').reason;
     if (id === 'treeSource') return demoMode ? 'connect live first' : !providerInfo?.links?.url ? 'this source has no link' : items.length > 1 ? 'one thread at a time' : '';
