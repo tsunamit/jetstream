@@ -534,6 +534,7 @@ async function showPicker(next) {
       originRow = origin.closest('#threads button')?.dataset.id;
       picker.showModal();
     }
+    if (wasOpen && next !== collection) Sounds.play('menuOpen');
     collection = next;
     const saved=pickerCollections.get(next);
     pickerQuerySnapshot=null;
@@ -585,9 +586,12 @@ async function commitPicker() {
     origin = null;
     picker.close();
     if (collection === 'pins') openMark(context).catch(fail);
-    else openThread(context, {
-      projectId: context.projectId, target: collection === 'results' ? item.id : null, focus: 'conversation'
-    }).catch(fail);
+    else {
+      await null;
+      openThread(context, {
+        projectId: context.projectId, target: collection === 'results' ? item.id : null, focus: 'conversation'
+      }).catch(fail);
+    }
     if (collection === 'results') {
       viewed.add(item.id);
     }

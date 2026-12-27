@@ -76,13 +76,17 @@ Both Iosevka fonts are version 34.9.2, cut down to Latin, Greek, punctuation, ar
 - **Add a sound:** put `sounds/<id>.wav` in place and add `<id>:'Name'` to `library`. It appears in every menu.
 - **Add an action:** add an entry to `actions`, then call `Sounds.play('<action>')` where the action happens. It starts at None unless the entry has a `sound`.
 
-A sound plays only when something changes: marking a thread that is already marked, or switching to the thread already open, is silent. Repeats restart the sound instead of stacking it. `node sounds/generate.cjs` makes Tap and Flick from sine waves.
+- **Add a menu:** add its selector to `menus`. It must be a `<dialog>` or `<details>`.
+
+A sound plays only when something changes: marking a thread that is already marked, or switching to the thread already open, is silent. Repeats restart the sound instead of stacking it. `node sounds/generate.cjs` makes Tap, Flick, Bump, Lift and Settle from sine waves.
+
+**Menus:** `sounds.js` watches the elements in `menus`, so a menu needs no sound code of its own. The close sound waits a moment for your choice to play its own sound, so opening a mark plays only Flick. The picker yields once before it draws a thread, so the close sound still comes before the drawing. Going from one menu to another, including between pickers, plays only the open sound. If pressing a button closes a menu, the close sound waits for the release, in case that button opens another menu. Dialogs such as Settings and Usage are silent.
 
 **Volume:** 100% plays each file as it is, and 0% is silent. Releasing the slider, or pressing an arrow key on it, plays a sound at the new level. Sounds played through `Sounds.play` follow it with no extra work. Safari on iPhone ignores `audio.volume`, so when a browser ignores it, `sounds.js` sets the level with a Web Audio gain node instead.
 
-Loudness between sounds is balanced in the files. Match new sounds to Tap: its loudest 50 ms measures -24.5 dB, K-weighted.
+Loudness between sounds is balanced in the files. Match new sounds to Tap: its loudest 50 ms measures -24.5 dB, K-weighted. Lift and Settle are 6 and 8 dB softer on purpose, because menus open often.
 
-`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, Preview, None, volume and a restart in both apps.
+`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, menus, Preview, None, volume and a restart in both apps.
 
 ## macOS standalone preview
 
