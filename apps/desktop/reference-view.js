@@ -208,8 +208,7 @@ async function openReference(target) {
   ++navigationRequest;
   closeReferenceView();
   referenceTarget=target;
-  history=history.slice(0,historyIndex+1);history.push(captureView());
-  if(history.length>100)history.shift();
+  history=RecentViews.visit(history,historyIndex,captureView());
   historyIndex=history.length-1;historyControls();
   return showReferenceView(target);
 }

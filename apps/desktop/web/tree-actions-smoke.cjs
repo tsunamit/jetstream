@@ -66,6 +66,56 @@ if (process.argv[2] === '--host') {
     await load();
     assert.equal(await ids(), 'b a c d e cap', 'Capy pins lead the tree');
     assert.deepEqual(await page.locator('.tree-section').allTextContents(), ['PINNED', 'THREADS · MY ORDER', 'CAPTAINS · MY ORDER']);
+    await page.evaluate(() => {
+      const data = workTree.state.data;
+      const queuedAt = new Date().toISOString();
+      data.pinned = ['b', 'cap'];
+      workTree.config.expanded = ['cap'];
+      Object.assign(data.captains[0], {title:'Release checklist', status:'working', needsYou:true, queuedAt});
+      for (const [id, title, status] of [
+        ['b', 'Publish release notes', 'failed'], ['a', 'Refresh dependencies', 'idle'],
+        ['c', 'Update the browser integration tests', 'working'], ['d', 'Review copy', 'idle'],
+        ['e', 'Build the Mac app', 'working'], ['crew', 'Verify installer', 'working']
+      ]) Object.assign(data.threads.find(item => item.id === id), {title, status, needsYou:id === 'b' || id === 'c', queuedAt:['b','c'].includes(id) ? queuedAt : null});
+      for (const id of ['b','cap','c','e']) readState.model.get(id).value = true;
+      workTree.render();
+      const stale = data.threads.find(item => item.id === 'c');
+      workIndicator(document.querySelector('#threads [data-id=c]'), stale, false);
+      $('threads').style.width = '220px';
+    });
+    await focus('e');
+    const row = id => page.locator(`#threads [data-id="${id}"]`);
+    const signals = id => row(id).evaluate(button => [...button.querySelectorAll('.tree-pin,.work-indicator:not([hidden]),.attention-indicator,.unread-dot')]
+      .filter(node => node.getClientRects().length)
+      .sort((a,b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map(node => node.title || node.parentNode.title));
+    assert.deepEqual(await signals('b'), ['Unread','Pinned','Queued (last poll)','Failed','Needs input']);
+    assert.deepEqual(await signals('cap'), ['Working','Pinned','Queued (last poll)','Needs input']);
+    assert.deepEqual(await signals('c'), ['Unread','Last known working · not live','Queued (last poll)','Needs input']);
+    assert.equal(await row('cap').locator('.thread-meta').getAttribute('data-count'), '1');
+    assert.equal(await row('cap').locator('.tree-work-slot .working').count(), 1);
+    assert.match(await row('b').ariaSnapshot(), /Unread.*Publish release notes.*Pinned.*Queued.*Failed.*Needs input/);
+    assert.match(await row('cap').ariaSnapshot(), /Unread.*Release checklist.*Working/);
+    const titleX = async id => (await row(id).locator('.thread-name').boundingBox()).x;
+    assert.equal(await titleX('e'), await titleX('d'));
+    assert.equal(await titleX('c'), await titleX('d'));
+    for (const id of ['b','cap','c']) {
+      assert.equal(await row(id).evaluate(button => button.scrollWidth <= button.clientWidth && button.querySelector('.tree-work-slot .unread-dot').getBoundingClientRect().right < button.querySelector('.thread-name').getBoundingClientRect().left), true);
+      assert.equal(await row(id).locator('.thread-meta .unread-dot').count(), 0);
+    }
+    await shot('narrow');
+    await page.evaluate(() => $('threads').style.removeProperty('width'));
+    await shot('crowded');
+    const update = status => row('c').evaluate((button,status) => workIndicator(button,{id:'c',status}),status);
+    await update('working');
+    assert.deepEqual(await signals('c'), ['Working']);
+    assert.equal(await row('c').locator('.thread-name').evaluate(node => getComputedStyle(node).fontWeight), '800');
+    await update('idle');
+    assert.deepEqual(await signals('c'), ['Unread']);
+    await page.evaluate(() => { readState.model.get('c').value=false; readState.paint(); });
+    await update('idle');
+    assert.deepEqual(await signals('c'), []);
+    assert.equal(await titleX('c'), await titleX('d'));
+    await load();
     host.send({id:'e', active:'2026-12-24T09:30:00Z'}); await page.evaluate(() => workTree.refresh(true));
     assert.equal(await ids(), 'b a c d e cap', 'activity never moves a row by default');
     host.send({id:'e', active:'2026-12-24T09:05:00Z'}); await page.evaluate(() => workTree.refresh(true));

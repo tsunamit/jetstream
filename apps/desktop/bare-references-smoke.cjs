@@ -50,7 +50,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
       await locate('JET-103',offset);const source=await saved();
       await page.keyboard.type('gd');await page.waitForFunction(()=>thread.id==='t2');await settle();
       await page.keyboard.press('Control+o');await page.waitForFunction(()=>thread.id==='t1');await settle();
-      assert.deepEqual(await saved(),source,'Back restores semantic token position, Visual selection, draft, scroll and history');
+      assert.deepEqual(await saved(),{...source,index:0},'Back restores semantic token position, Visual selection, draft and scroll; the reopened thread left its older spot');
       await page.keyboard.press('Control+i');await page.waitForFunction(()=>thread.id==='t2');await settle();
       await page.keyboard.press('Control+o');await page.waitForFunction(()=>thread.id==='t1');await settle();
     }

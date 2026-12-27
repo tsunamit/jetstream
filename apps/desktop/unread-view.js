@@ -13,7 +13,13 @@ const readState = {
     row.classList.toggle('thread-unread',unread);
     row.classList.toggle('thread-read',value===false);
     const meta=row.querySelector('.thread-meta');if(!meta)return;
-    if(unread){const label=document.createElement('span');label.className='unread-label';label.title='Unread';const text=document.createElement('span');text.className='row-details';text.textContent='Unread';const dot=document.createElement('span');dot.className='unread-dot';dot.setAttribute('aria-hidden','true');label.append(dot,text);meta.append(label);}
+    if(unread){
+      const label=document.createElement('span');label.className='unread-label';label.title='Unread';
+      const text=document.createElement('span');text.className='row-details';text.textContent='Unread';
+      const dot=document.createElement('span');dot.className='unread-dot';dot.setAttribute('aria-hidden','true');
+      label.append(dot,text);
+      (row.querySelector('.tree-work-slot')||meta).append(label);
+    }
     meta.querySelector('.crew-unread-summary')?.remove();
     if(item.isCaptain){const count=workTree.state.data.threads.filter(i=>i.parentId===item.id&&this.value(i)===true).length;if(count){const label=document.createElement('span');label.className='row-details crew-unread-summary';label.textContent=count+' unread crew';meta.append(label);}}
   },

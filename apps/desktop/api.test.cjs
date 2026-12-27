@@ -40,3 +40,9 @@ test('unsend, send now and edits use the documented routes and explain refusals'
   const refused = api('fixture', async () => Response.json({_tag:'capy/EditNotAllowed', reason:'not_author', private:'secret'}, {status:409}));
   await assert.rejects(refused.send('t1', 'x', 'key', undefined, id), {message:'Edit refused. Only the person who sent this message can edit it.'});
 });
+
+test('the newest transcript page reads back from the highest event ID', async () => {
+  const calls = [], client = api('fixture', async url => { calls.push(Object.fromEntries(url.searchParams)); return Response.json({items:[], cursor:null, beforeCursor:null}); });
+  await client.messages('t1', {latest:true}); await client.messages('t1', {latest:true, before:'older'}); await client.messages('t1', {});
+  assert.deepEqual(calls, [{before:'7' + 'Z'.repeat(25), limit:'100'}, {before:'older', limit:'100'}, {limit:'200'}]);
+});

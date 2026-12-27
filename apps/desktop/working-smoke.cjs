@@ -29,6 +29,19 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     assert.equal(grid.frame,'0');assert.equal(grid.text,'');
     assert.deepEqual(grid.dots.map(dot=>dot.slice(0,4)),Array.from({length:9},(_,i)=>[1.2+i%3*5,1.2+Math.floor(i/3)*5,3.6,3.6]));
     assert.deepEqual(grid.dots.map(dot=>dot[4]),[1,0,0,1,1,1,1,0,0]);
+    await page.evaluate(()=>$('open-settings').click());
+    const fullSquare=page.getByRole('radio',{name:'Full square'}),wingtip=page.getByRole('radio',{name:'Wingtip'});
+    assert.equal(await fullSquare.isChecked(),true);
+    await wingtip.check();
+    const dots=selector=>page.locator(selector+' rect').evaluateAll(nodes=>nodes.map(node=>Number(node.getAttribute('opacity'))));
+    const wing=[1,1,1,1,1,0,1,0,0];
+    assert.deepEqual(await dots('[data-id="fresh"] .work-indicator'),wing);
+    assert.deepEqual(await dots('#spinner-options label:first-child'),grid.dots.map(dot=>dot[4]));
+    assert.deepEqual(await dots('#spinner-options label:last-child'),wing);
+    assert.equal(await page.evaluate(()=>WorkingSpinner.stats.running()),false);
+    await fullSquare.check();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>WorkingSpinner.stats.hosts()===1);
     await settle();await capture('working-spinner.png');
     if(process.argv[2]){const png=await app.evaluate(async({BrowserWindow},rect)=>{const w=BrowserWindow.getAllWindows()[0],image=await w.capturePage(),factor=image.getSize().width/w.getContentSize()[0];return image.crop(Object.fromEntries(Object.entries(rect).map(([key,value])=>[key,Math.round(value*factor)]))).toPNG().toString('base64');},native);await fs.writeFile(path.join(process.argv[2],'spinner-native.png'),Buffer.from(png,'base64'));}
     await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForFunction(()=>WorkingSpinner.stats.running());
@@ -82,6 +95,19 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
       if(zoom===1){await page.locator('[data-id="zoom"]').scrollIntoViewIfNeeded();await settle();await capture('spinner-minimum.png');}
       assert.deepEqual(await page.evaluate(()=>({x:scrollX,y:scrollY,w:document.documentElement.scrollWidth<=innerWidth,h:document.documentElement.scrollHeight<=innerHeight})),{x:0,y:0,w:true,h:true});
     }
+    await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+    await page.evaluate(()=>$('open-settings').click());
+    await wingtip.check();
+    await page.reload();
+    await page.evaluate(()=>$('open-settings').click());
+    assert.equal(await wingtip.isChecked(),true);
+    await page.evaluate(()=>{
+      const icon=document.createElement('span');
+      icon.id='persisted-spinner';
+      $('app-settings').prepend(icon);
+      WorkingSpinner.mount(icon,'fixture');
+    });
+    assert.deepEqual(await dots('#persisted-spinner'),wing);
     assert.deepEqual(errors,[]);console.log('PASS working indicator: fresh/stale/offline/archived/settled parity, unread/aria preservation, independent visible clocks across 81 rows, remount continuity, removal/offscreen stop, reduced motion, 16px footprint and 50–200% minimum-window root bounds');
     async function clockState(){return page.evaluate(()=>({frames:WorkingSpinner.stats.frames(),frame:document.querySelector('[data-id="fresh"] .work-indicator').dataset.frame}));}
     async function settle(){await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));}

@@ -3,6 +3,13 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { scope } = require('./workspace.cjs');
 
+// Stores the key as plain text. Connection.atomic writes the file with mode 0600.
+const fileStorage = {
+  isEncryptionAvailable: () => true,
+  encryptString: text => Buffer.from(text),
+  decryptString: bytes => bytes.toString()
+};
+
 class Connection {
   constructor({ directory, storage, validate, environment = '', flags = [] }) {
     this.directory = directory;
@@ -69,7 +76,7 @@ class Connection {
         if (!this.storage.isEncryptionAvailable()) warning = 'Secure storage unavailable. Connected for this session only; any previously saved key is unchanged.';
         else {
           try { await this.atomic('credential.bin', this.storage.encryptString(candidate)); this.saved = true; }
-          catch { throw Error('Could not save securely. Previous connection and saved key were kept. Uncheck Remember for a session-only connection.'); }
+          catch { throw Error('Could not save the key. Previous connection and saved key were kept. Uncheck Remember for a session-only connection.'); }
         }
       }
       try { await this.atomic('connection.json', JSON.stringify({ mode: 'live' })); }
@@ -85,7 +92,7 @@ class Connection {
       let source = this.source;
       if (mode === 'live') {
         try { if (!candidate) { candidate = this.environment || await this.read(); source = this.environment ? 'environment' : 'saved'; } }
-        catch { throw Error('Saved key could not be unlocked. Reconnect or forget it. Current mode was kept.'); }
+        catch { throw Error('Saved key could not be read. Reconnect or forget it. Current mode was kept.'); }
         if (!candidate) return { ...this.status(), needsKey: true };
         try { await this.validate(candidate); } catch { throw Error('Live connection failed. Reconnect or forget the saved key. Current mode was kept.'); }
       }
@@ -104,4 +111,4 @@ class Connection {
     });
   }
 }
-module.exports = { Connection };
+module.exports = { Connection, fileStorage };

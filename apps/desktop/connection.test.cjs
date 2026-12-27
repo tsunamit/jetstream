@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { Connection } = require('./connection.cjs');
+const { Connection, fileStorage } = require('./connection.cjs');
 const fixture = 'capy_' + 'x'.repeat(43), replacement = 'capy_' + 'y'.repeat(43);
 const secret = crypto.randomBytes(32);
 const storage = {
@@ -39,6 +39,19 @@ test('adapter encryption, permissions, restart and dormant mock never validate a
   const dormant = f.make(); assert.equal((await dormant.start()).demo, true); assert.equal(f.calls(), count); assert.equal(dormant.key, '');
   await dormant.mode('live'); assert.equal(dormant.key, fixture);
   assert.equal(JSON.stringify(dormant.status()).includes(fixture), false);
+});
+test('file storage survives a restart, stays private, and asks to reconnect after an older encrypted save', async t => {
+  const f = await setup(t), file = path.join(f.directory, 'credential.bin');
+  const c = f.make({ storage: fileStorage }); await c.start(); await c.connect(fixture);
+  assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
+  const next = f.make({ storage: fileStorage }); await next.start();
+  assert.equal(next.key, fixture); assert.equal(next.source, 'saved');
+  await fs.writeFile(file, Buffer.from('v10\xff\x00older ciphertext', 'latin1'));
+  const old = f.make({ storage: fileStorage }); await old.start();
+  assert.equal(old.status().connected, false); assert.match(old.warning, /Reconnect/);
+  await old.connect(replacement);
+  const again = f.make({ storage: fileStorage }); await again.start(); assert.equal(again.key, replacement);
+  await again.forget(); await assert.rejects(fs.stat(file), { code: 'ENOENT' });
 });
 test('invalid and rejected replacement preserve valid ciphertext and connection', async t => {
   const f = await setup(t), c = f.make(); await c.start(); await c.connect(fixture);

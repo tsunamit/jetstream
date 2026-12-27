@@ -8,8 +8,8 @@ test('every library sound ships as a file and every default is in the library', 
   for (const id of Object.keys(Sounds.library)) assert.equal(fs.readFileSync(path.join(__dirname, Sounds.file(id))).toString('latin1', 0, 4), 'RIFF');
   for (const {sound} of Object.values(Sounds.actions)) assert(sound === undefined || Object.hasOwn(Sounds.library, sound));
 });
-test('mark and switch start with a sound, and an action without one starts at None', t => {
-  assert.deepEqual(Object.keys(Sounds.actions).map(id => Sounds.selected({}, id)), ['tap', 'flick']);
+test('mark, switch and the end of the list start with a sound, and an action without one starts at None', t => {
+  assert.deepEqual(Object.keys(Sounds.actions).map(id => Sounds.selected({}, id)), ['tap', 'flick', 'bump']);
   Sounds.actions.later = {label:'Later'}; t.after(() => { delete Sounds.actions.later; });
   assert.equal(Sounds.selected({}, 'later'), 'none');
   assert.equal(Sounds.selected({later:'tap'}, 'later'), 'tap');
