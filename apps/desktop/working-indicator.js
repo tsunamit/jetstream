@@ -1,14 +1,14 @@
 (function(root){
-  const INTERVAL=80,hosts=new Map(),motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const INTERVAL=160,hosts=new Map(),motion=matchMedia('(prefers-reduced-motion: reduce)');
   const flicker=[.8,.23,.56,.14,.94,.68,.38,.84,.08,.52,.97,.44,.73,.12,.66];
   const flare=[.45,.96,.52,.22];
   const FRAMES=flicker.map((level,tick)=>Array.from({length:9},(_,i)=>{
-    if(i===2||i===8)return .09;
-    if(i===1||i===7)return flare[tick-(i===1?3:9)]??.09;
+    if(i===2||i===8)return 0;
+    if(i===1||i===7)return flare[tick-(i===1?3:9)]??0;
     const base=i===3?.8:i===4?.64:i===5?.34:.38;
     const heat=.4*level+.6*flicker[(tick+i*4)%flicker.length];
     return base+(1-base)*heat;
-  }));
+  }).map(value=>Math.min(1,value/.75)));
   let timer=0,index=0,frames=0;
   const stats={frames:()=>frames,hosts:()=>hosts.size,running:()=>!!timer};
   function render(host,dots){
@@ -33,10 +33,11 @@
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 16 16');
     const dots=FRAMES[0].map((_,i)=>{
-      const dot=document.createElementNS(svg.namespaceURI,'circle');
-      dot.setAttribute('cx',3+5*(i%3));
-      dot.setAttribute('cy',3+5*Math.floor(i/3));
-      dot.setAttribute('r',1.8);
+      const dot=document.createElementNS(svg.namespaceURI,'rect');
+      dot.setAttribute('x',1.2+5*(i%3));
+      dot.setAttribute('y',1.2+5*Math.floor(i/3));
+      dot.setAttribute('width',3.6);
+      dot.setAttribute('height',3.6);
       return dot;
     });
     svg.append(...dots);
