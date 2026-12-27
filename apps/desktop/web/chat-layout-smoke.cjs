@@ -28,6 +28,16 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-chat-layout-'));
     });
     await load();
     assert.equal(await layout(), 'compact', 'the current look stays the default');
+    for (const width of [1280, 420]) {
+      await page.setViewportSize({width, height:900}); await page.waitForTimeout(150);
+      const gaps = await page.evaluate(() => {
+        const text = id => { const range = document.createRange(); range.selectNodeContents(document.querySelector('#entries [data-message-id="' + id + '"]').querySelector('.markdown, .tool-run, .conversation-fold')); return range.getBoundingClientRect(); };
+        const gap = (above, below) => text(below).top - text(above).bottom;
+        return {turn:gap('done-1', 'ask-2'), reply:gap('ask-1', 'plan-1'), step:gap('plan-1', 'tool-1'), answer:gap('tool-6', 'done-1'), overflow:transcript.scrollWidth - transcript.clientWidth};
+      });
+      assert.ok(gaps.turn > gaps.reply && gaps.reply > gaps.step && gaps.step >= 10 && gaps.answer > gaps.step && gaps.overflow <= 0, 'compact at ' + width + ' spaces its sections: ' + JSON.stringify(gaps));
+    }
+    await page.setViewportSize({width:1280, height:900}); await page.waitForTimeout(150);
     await place('Follow-up 6');
     for (const name of ['bubbles', 'cards', 'page']) {
       const before = await cursor();
