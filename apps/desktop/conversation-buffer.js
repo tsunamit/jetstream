@@ -110,6 +110,7 @@
       });
       return fold;
     },
+    runLabel,
     updateTool(node, item) {
       const detail = node.querySelector('.tool-detail');
       if (detail) setText(detail, summarize(item));

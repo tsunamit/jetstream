@@ -1,1 +1,1 @@
-Recent and Captains previews show status, your last message, agent replies and latest work.
+Recent and Captains preview the chat with your last message pinned. Press Ctrl+l to focus and scroll it.

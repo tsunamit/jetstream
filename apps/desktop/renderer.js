@@ -243,7 +243,7 @@ const keyboardMode = () => {
     status.mode='ATTENTION';status.pane='attention';
     status.position='Row '+(attention?.items.length?attention.index+1:0)+'/'+(attention?.items.length??0)+' · '+(ActivityState.lenses[attention?.lens]??'Attention locations');
   }
-  if(typeof navigationStatus==='function'&&['chat','navigator','picker','pickerBrowse'].includes(resolved.scope))Object.assign(status,navigationStatus(status));
+  if(typeof navigationStatus==='function'&&['chat','navigator','picker','pickerBrowse','pickerPreview'].includes(resolved.scope))Object.assign(status,navigationStatus(status));
   if (['dialog','text','chatControl','editorPrompt'].includes(resolved.scope)) status.position = resolved.scope === 'editorPrompt' ? 'Vim search / Ex input' : resolved.scope === 'chatControl' ? 'Native chat action' : 'Native form controls';
   $('mode').textContent = status.mode;
   $('statusline').dataset.mode = inDraft && editor.mode() === 'insert' ? 'insert' : (inDraft ? editor.mode().startsWith('visual') : resolved.scope === 'chat' && chatAnchor !== null) ? 'visual' : 'normal';
@@ -587,6 +587,24 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
   }
 }
 
+function messageCard(item, text) {
+  const card = document.createElement('article');
+  card.dataset.role = item.source === 'user' ? 'user' : 'assistant';
+  card.dataset.source = item.source;
+  if (item.id) card.dataset.messageId = item.id;
+  if(item.clientKey)card.dataset.clientKey=item.clientKey;
+  const header = document.createElement('header');
+  const date = document.createElement('time');
+  const label = document.createElement('span');
+  label.textContent = ({ user:'YOU', assistant:'AI', agent:'AGENT' })[item.source] ?? String(item.source ?? 'EVENT').toUpperCase();
+  label.className = 'message-role';
+  if(item.liveDelivery){const status=document.createElement('span');status.className='send-status';status.textContent='Delivered live · history syncing';header.append(status);}
+  card.setAttribute('aria-label', label.textContent === 'YOU' ? 'Your message' : label.textContent + ' message');
+  date.textContent = item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+  header.append(label, date);
+  card.append(header, text);
+  return card;
+}
 async function messageNodes(items, id) {
     const visibility = showToolActivity;
     noteSent(id,RecentViews.mine(items)?.createdAt);
@@ -596,32 +614,17 @@ async function messageNodes(items, id) {
       const entryKey = Transcript.key(item), serialized = JSON.stringify(item);
       const prior = existing.get(entryKey);
       if (prior?.entryValue === serialized) return prior;
-      const card = document.createElement('article');
+      const card = messageCard(item, await window.richText.render(item, id, () => thread?.id === id ? navigationRequest : null));
       card.dataset.entryKey = entryKey;
       card.entryValue = serialized;
-      card.dataset.role = item.source === 'user' ? 'user' : 'assistant';
-      card.dataset.source = item.source;
-      if (item.id) card.dataset.messageId = item.id;
-      if(item.clientKey)card.dataset.clientKey=item.clientKey;
-      const header = document.createElement('header');
-      const date = document.createElement('time');
-      const label = document.createElement('span');
-      label.textContent = ({ user:'YOU', assistant:'AI', agent:'AGENT' })[item.source] ?? String(item.source ?? 'EVENT').toUpperCase();
-      label.className = 'message-role';
-      if(item.liveDelivery){const status=document.createElement('span');status.className='send-status';status.textContent='Delivered live · history syncing';header.append(status);}
-      card.setAttribute('aria-label', label.textContent === 'YOU' ? 'Your message' : label.textContent + ' message');
-      date.textContent = item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
-      const text=await window.richText.render(item, id, () => thread?.id === id ? navigationRequest : null);
-      header.append(label, date);
       if(item.sender?.id && ReferenceTargets.id(item.sender.id)) {
         const sender=document.createElement('a');sender.textContent='From '+(item.authorName || item.sender.relation || 'agent');
         const known=referenceNavigation.rows().find(row=>row.id===item.sender.id);
         referenceNavigation.bind(sender,{kind:known?.isCaptain||item.sender.relation==='captain'?'captain':'thread',id:item.sender.id,label:sender.textContent});
-        header.append(sender);
+        card.firstElementChild.append(sender);
       }
       const menu=document.createElement('button');menu.type='button';menu.className='message-menu';menu.textContent='⋯';menu.title='Message actions'+keyHint('chatMenu');menu.setAttribute('aria-label','Message actions');
-      menu.onclick=()=>messageMenu.open(card);header.append(menu);
-      card.append(header, text);
+      menu.onclick=()=>messageMenu.open(card);card.firstElementChild.append(menu);
       return card;
     }));
     return visibility === showToolActivity ? nodes : messageNodes(items, id);

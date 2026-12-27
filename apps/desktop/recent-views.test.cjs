@@ -36,12 +36,17 @@ test('new view and mark keys compile beside the existing defaults', () => {
   assert.equal(K.continuationGroups(bindings, [' ']).find(group => group.key === 'r').label, '+ Recent');
 });
 
-test('a glimpse keeps your last message, the newest replies and the newest work', () => {
-  const reply = n => ({id:'r' + n, source:'assistant', text:'Reply ' + n, createdAt:at(n)}), tool = n => ({id:'t' + n, source:'tool', tool:'bash', text:'Step ' + n, createdAt:at(n)});
-  const mine = {id:'u', source:'user', text:'Mine', createdAt:at(2)};
-  const seen = R.glimpse([reply(1), mine, {id:'n', source:'user', sender:{id:'x'}, text:'Nudge', createdAt:at(3)}, ...[4, 5, 6].map(reply), {...reply(7), text:' '}, ...[1, 2, 3, 4, 5, 6].map(tool)]);
-  assert.equal(seen.mine, mine);
-  assert.deepEqual(seen.replies.map(item => item.id), ['r6', 'r5', 'r4']);
-  assert.deepEqual(seen.work.map(item => item.id), ['t6', 't5', 't4', 't3', 't2']);
-  assert.deepEqual(R.glimpse([]), {mine:undefined, replies:[], work:[]});
+test('a glimpse is the end of the chat plus your last message', () => {
+  const item = (n, source, extra) => ({id:source + n, source, text:source + n, createdAt:at(n), ...extra});
+  const mine = item(2, 'user'), items = [item(1, 'assistant'), mine, item(3, 'user', {sender:{id:'x'}}), item(4, 'tool'), item(5, 'assistant', {text:' '}), item(6, 'assistant')];
+  const ids = list => list.map(entry => entry.id);
+  assert.equal(R.glimpse(items).mine, mine); assert.equal(R.glimpse(items).more, false);
+  assert.deepEqual(ids(R.glimpse(items).chat), ['assistant1', 'user2', 'user3', 'tool4', 'assistant6']);
+  assert.deepEqual(ids(R.glimpse(items, 1).chat), ['assistant6']); assert.equal(R.glimpse(items, 1).more, true); assert.equal(R.glimpse(items, 1).mine, mine);
+  assert.deepEqual(R.glimpse([]), {mine:undefined, chat:[], more:false});
+});
+test('a refresh keeps earlier messages already loaded, unless there is a gap', () => {
+  const list = text => [...text].map(id => ({id})), key = item => item.id, join = items => items?.map(key).join('');
+  assert.equal(join(R.refresh(list('abcd'), list('cdef'), key)), 'abcdef');
+  assert.equal(R.refresh(list('ab'), list('ef'), key), null);
 });

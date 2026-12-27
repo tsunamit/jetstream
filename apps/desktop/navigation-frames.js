@@ -70,7 +70,7 @@ for(const [prefix,surface] of [['navigator','navigator'],['picker','picker'],['p
 }
 const repeatNavigation = id => navigationActions[id] && ['Next','Previous','HalfDown','HalfUp','PageDown','PageUp'].includes(navigationActions[id][1]);
 function navigationStatus(status) {
-  if(picker.open) return {mode:document.activeElement===search?'PICKER QUERY':'PICKER BROWSE',position:'Row '+(matches.length?selected+1:0)+'/'+matches.length+' loaded',context:labels[collection]+' / '+(search.value||'no filter')};
+  if(picker.open) return {mode:document.activeElement===search?'PICKER QUERY':effectiveScope().scope==='pickerPreview'?'PICKER PREVIEW':'PICKER BROWSE',position:'Row '+(matches.length?selected+1:0)+'/'+matches.length+' loaded',context:labels[collection]+' / '+(search.value||'no filter')};
   if(pane==='conversation') return {position:status.position+' · loaded'+(messageState.before?' · earlier available':'')+(messageState.next?' · newer available':'')};
   if(pane==='navigator') {const rows=navigatorRows();return {position:'Row '+Math.max(0,rows.indexOf(document.activeElement)+1)+'/'+rows.length+' loaded'+(cursor&&!workTree.enabled?' · more available':'')+' / '+(workTree.enabled?workTree.config.mode:'list')+((workTree.enabled?workTree.config.text:navigatorQuery)?' / filter: '+(workTree.enabled?workTree.config.text:navigatorQuery):'')};}
   return {};
@@ -79,7 +79,7 @@ function navigationHints() {
   const {scope}=effectiveScope();
   if(scope==='dialog'||scope==='text')return 'Tab / Shift+Tab focus · Enter activate · Esc cancel dialog';
   if(scope==='editorPrompt')return 'Vim search / Ex · Enter apply · Esc return to editor';
-  if(scope==='picker'||scope==='pickerBrowse')return $('picker-keys').textContent;
+  if(['picker','pickerBrowse','pickerPreview'].includes(scope))return $('picker-keys').textContent;
   if(scope==='chat'&&currentReference())return referenceLabel(currentReference())+' · '+(primaryMappingLabel('chatReference')||'Unmapped')+' open reference · Enter '+(currentReference().matches('.diagram')?'inspect inline':currentReference().matches('.image-button')?'preview':'open')+' · '+primaryMappingLabel('back')+' back · '+primaryMappingLabel('forward')+' forward';
   if(scope==='chatControl'&&document.activeElement.matches('pre,table,.diagram'))return 'Arrow keys scroll content · Home / End horizontal bounds · Esc return to chat';
   if(scope==='chatControl')return (document.activeElement.matches('[data-reference],.image-button')?primaryMappingLabel('chatReference')+' open reference · ':'')+'Enter / Space activate · Esc return to chat · '+primaryMappingLabel('windowDown')+' reply window';
