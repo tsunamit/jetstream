@@ -66,11 +66,15 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-working-crew-'));
     assert.ok((await chat()).gap <= 2, 'the chat follows its tail when the pane grows');
     await page.evaluate(() => showCrew(crewRows)); await settle(); assert.ok((await chat()).gap <= 2);
 
-    await keys('Control+h'); assert.equal(await pane(), 'navigator');
-    await keys('Control+l'); assert.equal(await pane(), 'conversation');
+    const outline = selector => page.evaluate(selector => { const style = getComputedStyle(document.querySelector(selector), '::after'); return style.content === 'none' ? 0 : parseFloat(style.height); }, selector);
+    const outlines = async () => ({main:await outline('main') > 0, chat:await outline('#conversation') > 0, crew:await outline('#crew-pane') > 0});
+    assert.deepEqual(await outlines(), {main:false, chat:false, crew:true}, 'only the active window has an outline');
+    await keys('Control+h'); assert.equal(await pane(), 'navigator'); assert.deepEqual(await outlines(), {main:true, chat:false, crew:false}); await shot('outline-navigator');
+    await keys('Control+l'); assert.equal(await pane(), 'conversation'); assert.deepEqual(await outlines(), {main:false, chat:true, crew:false}); await shot('outline-chat');
+    assert.ok(await outline('#conversation') <= await page.evaluate(() => $('conversation').getBoundingClientRect().bottom - transcript.getBoundingClientRect().top) + 1, 'the chat outline leaves out the subthreads pane');
     await keys('Control+w', 'k'); assert.equal(await pane(), 'crew-pane');
     await keys('Control+j'); assert.equal(await pane(), 'conversation');
-    await keys('Control+j'); assert.equal(await pane(), 'composer');
+    await keys('Control+j'); assert.equal(await pane(), 'composer'); assert.deepEqual(await outlines(), {main:true, chat:false, crew:false}); await shot('outline-reply');
     await keys('Control+k', 'Control+k'); assert.equal(await pane(), 'crew-pane');
     await keys('g', 't'); assert.equal(await pane(), 'conversation', 'cycling goes from the pane to the chat');
     await keys('Control+k');

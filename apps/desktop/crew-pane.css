@@ -1,4 +1,4 @@
-#crew-pane { grid-row: 2; display: block; min-width: 0; background: var(--hl-normal-nc); border-bottom: 1px solid var(--hl-border); outline: none; }
+#crew-pane { grid-row: 2; position: relative; display: block; min-width: 0; background: var(--hl-normal-nc); border-bottom: 1px solid var(--hl-border); outline: none; }
 #crew-pane[hidden], #crew-list[hidden] { display: none; }
 #crew-winbar { justify-content: flex-start; padding-inline: var(--content-gutter,14px); cursor: pointer; }
 #crew-winbar::before { content: "▾"; }

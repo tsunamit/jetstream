@@ -116,7 +116,15 @@ body:not(.sidebar-hidden) #toggle-sidebar { display: none; }
 #connection-status { display: flex; align-items: center; gap: 14px; margin: 14px 0; }
 #navigator { padding: 0 12px 14px; background: var(--hl-normal-nc); }
 .workspace-winbar { background: var(--hl-winbar-nc); color: var(--hl-comment); border-bottom: 1px solid var(--hl-border); min-height: 29px; padding: 4px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.workspace-active>.workspace-winbar { background: var(--hl-winbar); color: var(--hl-winbar-fg); }
+.workspace-active>.workspace-winbar { color: var(--hl-winbar-fg); }
+main:has(> :is(#navigator,#composer).workspace-active)::after,
+#conversation.workspace-active::after,
+[data-workspace-pane].workspace-active::after { content: ""; z-index: 4; border: 2px solid var(--window-outline,var(--focus)); pointer-events: none; }
+main:has(> #navigator.workspace-active)::after { grid-column: 1; grid-row: 1 / -1; }
+main:has(> #composer.workspace-active)::after { grid-column: 3; grid-row: -2; }
+#conversation.workspace-active::after { grid-column: 1; grid-row: 1 / 6; }
+#conversation.workspace-active:has(> #crew-pane:not([hidden]))::after { grid-row: 3 / 6; }
+[data-workspace-pane].workspace-active::after { position: absolute; inset: 0; }
 #conversation:focus,#navigator:focus,#composer:focus { outline: none; }
 #threads button:focus { background: var(--hl-cursorline); color: var(--hl-fg); box-shadow: inset 2px 0 var(--hl-select); outline: none; }
 #threads button:focus .thread-meta { color: var(--hl-comment); }
@@ -186,5 +194,7 @@ article header { margin-bottom: 0; color: var(--hl-comment); }
   body #toggle-sidebar { display: block !important; }
   body[data-layout] #navigator { position: absolute; inset: 0 auto 0 0; width: min(300px,85vw); z-index: 15; transform: translateX(-105%); border-right: 1px solid var(--hl-border); }
   body[data-layout] #navigator:focus-within { transform: none; }
+  main:has(> #navigator.workspace-active)::after { content: none; }
+  body[data-layout] #navigator.workspace-active { border: 2px solid var(--window-outline,var(--focus)); }
   #chat-actions>div { position: fixed; top: 100px; right: 8px; max-height: calc(100vh - 130px); width: calc(100vw - 16px); }
 }

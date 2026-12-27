@@ -4,7 +4,7 @@ A keyboard-first Electron client for Capy. It browses projects, threads, and con
 
 ## Editor workspace
 
-The work tree, conversation, and reply are windows with active/inactive winbars. The conversation winbar shows only the title, **Reload** and a **⋯** menu for its details and actions; the statusline shows the project and thread code. A dot marks the open conversation; moving the tree cursor does not open another thread. Enter commits navigation. Typography uses one 14px/21px monospace grid across Markdown, controls, pickers, and CodeMirror; existing zoom still applies.
+The work tree, conversation, and reply are windows. An outline marks the active window. The conversation winbar shows only the title, **Reload** and a **⋯** menu for its details and actions; the statusline shows the project and thread code. A dot marks the open conversation; moving the tree cursor does not open another thread. Enter commits navigation. Typography uses one 14px/21px monospace grid across Markdown, controls, pickers, and CodeMirror; existing zoom still applies.
 
 - **Sidebar:** The compact work tree uses 13px text and 24px rows. Switch projects in the header and open **⋯** for filters, refresh, marks and activity. In the sample workspace, choose **⋯ → Work tree** to try the hierarchy. Use `j`/`k` or Ctrl-N/P to move, `h`/`l` to fold or expand, and Enter to open a conversation. The Mac and web apps share this layout.
 - **Workspace menu:** there is no top button row. **☰** in the sidebar header lists New thread, New Captain, Commands, Usage, Settings, Connection, Shortcuts and Hide sidebar with their keys. `Space v s` opens Settings. When the sidebar is hidden, **☰** in the conversation winbar brings it back.
