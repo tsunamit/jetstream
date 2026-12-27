@@ -114,7 +114,7 @@
 :root[data-theme$="orbit"]::highlight(local-find-current) { color: white; }
 #app-settings { width: 680px; padding: 20px; }
 #app-settings::backdrop, :root[data-theme$="orbit"] #picker::backdrop { background: #000a; }
-#app-settings header { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+#app-settings header { border-bottom: 1px solid var(--line); }
 #app-settings section { display: block; }
 #app-settings h3 { margin: 20px 0 12px; color: var(--hl-info); }
 #app-settings fieldset { margin: 0; padding: 0; border: none; min-width: 0; }

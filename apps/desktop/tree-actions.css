@@ -11,8 +11,8 @@
 #threads .tree-moved { color: var(--hl-warn); flex-shrink: 0; }
 [data-theme$="orbit"] #navigator #threads button.tree-selected:focus { background: var(--primary); }
 #tree-hints {
-  position: sticky; bottom: 0; z-index: 3; margin-top: auto; padding: 5px 9px;
-  display: flex; flex-wrap: wrap; gap: 0 12px;
+  position: sticky; bottom: 0; z-index: 3; margin-top: auto; min-height: var(--bar-height); padding: 4px 9px;
+  display: flex; flex-wrap: wrap; align-content: center; gap: 0 12px;
   background: var(--hl-winbar-nc); border-top: 1px solid var(--hl-border); color: var(--hl-comment);
 }
 #tree-hints[hidden] { display: none; }
@@ -24,7 +24,7 @@
 }
 #tree-menu[open] { display: flex; flex-direction: column; }
 #tree-menu::backdrop { background: #0004; }
-#tree-menu header { position: static; flex-shrink: 0; padding: 4px 12px; background: var(--hl-winbar); color: var(--hl-info); }
+#tree-menu header { position: static; flex-shrink: 0; padding: 3px 12px; background: var(--hl-winbar); color: var(--hl-info); }
 #tree-menu-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tree-menu-detail { flex-shrink: 0; color: var(--hl-comment); }
 #tree-menu-query { flex-shrink: 0; margin: 0; padding: 7px 12px; border: 0; border-bottom: 1px solid var(--hl-border); background: transparent; color: var(--hl-fg); outline: none; }
@@ -35,7 +35,7 @@
 #tree-menu-list [aria-disabled="true"] { opacity: .6; cursor: default; }
 #tree-menu-list [aria-selected="true"], #tree-menu-list [aria-selected="true"] kbd { background: var(--hl-select); color: var(--hl-select-fg); }
 [data-theme$="orbit"] #tree-menu-list :is([aria-selected="true"], [aria-selected="true"] kbd) { background: var(--primary); color: white; }
-#tree-menu footer { display: block; flex-shrink: 0; padding: 5px 12px; border-top: 1px solid var(--hl-border); background: var(--hl-winbar-nc); color: var(--hl-comment); }
+#tree-menu footer { display: block; flex-shrink: 0; padding: 3px 12px; border-top: 1px solid var(--hl-border); background: var(--hl-winbar-nc); color: var(--hl-comment); }
 #tree-menu footer p { margin: 0; }
 #tree-menu-learn { color: var(--hl-warn); }
 #tree-menu-learn:empty { display: none; }
