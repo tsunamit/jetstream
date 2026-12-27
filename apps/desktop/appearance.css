@@ -91,6 +91,13 @@
   }
   #threads button:is(:focus,[aria-current=true]) *,
   #tree-winbar * { color: inherit; }
+  #navigator #threads button:not(:focus) {
+    .working { color:#648dff; }
+    .unread-dot { color:#65efbd; }
+    .attention-indicator { color:var(--orbit-dim); }
+    .attention-indicator[data-state=input] { color:var(--hl-warn); }
+    .attention-indicator[data-state=failed] { color:var(--hl-error); }
+  }
   #threads button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .markdown th, .markdown code, .code-toolbar, .badge { background: var(--hl-winbar); }
   .markdown th, .markdown blockquote { color: #e1e7ff; }

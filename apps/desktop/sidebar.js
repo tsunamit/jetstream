@@ -20,6 +20,23 @@ function treeWorkSlot() {
   slot.className='tree-work-slot';
   return slot;
 }
+const treeStatusIcons={
+  queued:['Queued (last poll)','M2 4h12M2 8h9M2 12h6',2],
+  waiting:['Waiting','M2.5 2h11m-11 12h11M4 2v2.6L7.4 8 4 11.4V14m8-12v2.6L8.6 8l3.4 3.4V14',1.6],
+  failed:['Failed','M3 3l10 10M13 3 3 13',2.2],
+  input:['Needs input','M8 2v8M8 11.5V14',2.5],
+};
+function treeStatusIcon(kind){
+  const [title,d,width]=treeStatusIcons[kind];
+  const mark=document.createElement('span');
+  mark.className='attention-indicator';mark.dataset.state=kind;mark.title=title;mark.setAttribute('aria-label',title);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d',d);path.setAttribute('stroke-width',width);
+  svg.append(path);mark.append(svg);
+  return mark;
+}
 function workIndicator(button,item,fresh = true,key = 'tree:'+button.dataset.id) {
   const meta=button.querySelector('.thread-meta');if(!meta)return;
   const slot=button.querySelector('.tree-work-slot');
@@ -45,9 +62,10 @@ function workIndicator(button,item,fresh = true,key = 'tree:'+button.dataset.id)
     const mark=document.createElement('span');mark.className='attention-indicator';mark.textContent=symbol;mark.title=title;mark.setAttribute('aria-label',title);meta.append(mark);
   }
   if(slot){
-    if(queued)badge('◷','Queued (last poll)');
-    if(failed)badge('×','Failed');
-    if(attention)badge('!','Needs input');
+    if(queued)meta.append(treeStatusIcon('queued'));
+    if(item.status==='waiting')meta.append(treeStatusIcon('waiting'));
+    if(failed)meta.append(treeStatusIcon('failed'));
+    if(attention)meta.append(treeStatusIcon('input'));
   }else if(failed)badge('×','Failed');
   else if(attention)badge('!','Needs input');
   else if(queued)badge('◷','Queued (last poll)');
