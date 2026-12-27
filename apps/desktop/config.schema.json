@@ -33,11 +33,12 @@
       "additionalProperties": false,
       "properties": {
         "volume": {"type": "integer", "minimum": 0, "maximum": 100},
-        "mark": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
-        "markSwitch": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
-        "jumpEnd": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
-        "menuOpen": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
-        "menuClose": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]}
+        "mark": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle", "chime"]},
+        "markSwitch": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle", "chime"]},
+        "jumpEnd": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle", "chime"]},
+        "menuOpen": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle", "chime"]},
+        "menuClose": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle", "chime"]},
+        "notification": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle", "chime"]}
       }
     },
     "showToolActivity": {"type": "boolean", "default": true},

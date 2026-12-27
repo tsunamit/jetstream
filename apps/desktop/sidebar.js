@@ -127,9 +127,9 @@ const workTree = {
         if(typeof treeActions!=='undefined')treeActions.overlay(data,started);
         const selected=data.threads.concat(data.captains).find(i=>i.id===thread?.id);
         if(selected){thread.status=selected.status;thread.archived=selected.archived;}
-        this.state.accept(data);catalog=this.state.data;notifications.observe(catalog);this.lastSync=this.state.updated;
+        this.state.accept(data);catalog=this.state.data;notifications.observe(catalog);this.lastSync=notifications.liveAt=this.state.updated;
         if(changed)this.controls();this.render();if(!demoMode)renderPins().catch(fail);return data;
-      }catch(error){this.lastSync=0;this.state.fail(error);this.render();throw error;}
+      }catch(error){this.lastSync=notifications.liveAt=0;this.state.fail(error);this.render();throw error;}
       finally{this.busy=null;this.schedule();}
     })();
     return this.busy;
@@ -235,6 +235,6 @@ $('toggle-tree-options').onclick=()=>{
   row?.focus({preventScroll:true});row?.scrollIntoView({block:'nearest'});
 };
 $('work-tree-button').onclick=()=>{if(workTree.enabled&&$('tree-options'))$('tree-options').open=!$('tree-options').open;else workTree.refresh(true).catch(fail);};
-document.addEventListener('visibilitychange',()=>{if(!workTree.enabled)return;if(document.hidden){clearTimeout(workTree.timer);workTree.state.seen.clear();}else if(Date.now()-workTree.state.updated>60000)workTree.refresh(true).catch(()=>{});else workTree.schedule();});
+document.addEventListener('visibilitychange',()=>{if(!workTree.enabled)return;if(document.hidden){clearTimeout(workTree.timer);workTree.state.seen.clear();}else if(Date.now()-workTree.state.updated>60000){notifications.liveAt=0;workTree.refresh(true).catch(()=>{});}else workTree.schedule();});
 window.addEventListener('offline',()=>{if(workTree.enabled){workTree.state.fail(Error('Offline. Last-known statuses retained.'));workTree.render();}});
-window.addEventListener('online',()=>{if(workTree.enabled)workTree.refresh(true).catch(()=>{});});
+window.addEventListener('online',()=>{notifications.liveAt=0;if(workTree.enabled)workTree.refresh(true).catch(()=>{});});
