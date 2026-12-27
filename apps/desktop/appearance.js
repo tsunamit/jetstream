@@ -1,5 +1,10 @@
 (() => {
   const key = 'jetstream.theme';
+  const spinnerKey = 'jetstream.workingSpinner';
+  function save(name, value) {
+    try { localStorage.setItem(name, value); }
+    catch { document.getElementById('theme-storage').textContent = 'Storage unavailable. Changes apply to this tab only.'; }
+  }
   const themes = [
     ['deep-orbit', 'Deep Orbit', 'Electric blue · Black'],
     ['orbit', 'Orbit', 'Electric blue · Obsidian'],
@@ -23,6 +28,22 @@
   document.addEventListener('DOMContentLoaded', () => {
     const dialog = document.getElementById('app-settings');
     const options = document.getElementById('theme-options');
+    const spinners = document.querySelectorAll('#spinner-options input');
+    function applySpinner(value) {
+      const style = value === 'wingtip' ? value : 'full-square';
+      for (const radio of spinners) radio.checked = radio.value === style;
+      WorkingSpinner.setStyle(style);
+    }
+    try { applySpinner(localStorage.getItem(spinnerKey)); } catch { applySpinner(null); }
+    window.addEventListener('storage', event => {
+      if (event.key === spinnerKey || event.key === null) applySpinner(event.newValue);
+    });
+    for (const radio of spinners) {
+      radio.onchange = () => {
+        applySpinner(radio.value);
+        save(spinnerKey, radio.value);
+      };
+    }
     for (const [id, name, description] of themes) {
       const label = document.createElement('label');
       label.dataset.theme = id;
@@ -33,15 +54,18 @@
       radio.checked = id === root.dataset.theme;
       radio.onchange = () => {
         apply(id);
-        try { localStorage.setItem(key, id); }
-        catch { document.getElementById('theme-storage').textContent = 'Storage unavailable. Theme applies to this tab only.'; }
+        save(key, id);
       };
       options.append(label);
     }
     document.getElementById('open-settings').onclick = () => {
       dialog.showModal();
+      for (const radio of spinners) WorkingSpinner.mount(radio.parentElement.querySelector('.work-indicator'), radio.value, radio.value);
       options.querySelector(':checked').focus();
     };
+    dialog.addEventListener('close', () => {
+      for (const icon of document.querySelectorAll('#spinner-options .work-indicator')) WorkingSpinner.unmount(icon);
+    });
     document.getElementById('close-settings').onclick = () => dialog.close();
     for (const [id, target] of [['settings-keymaps','keymaps-button'], ['settings-help','help']]) {
       document.getElementById(id).onclick = () => {
