@@ -27,6 +27,7 @@
 #threads .tree-pin { order:-1; }
 #threads .unread-label { display:flex; align-items:center; }
 #threads .working + .unread-label .unread-dot { display:none; }
+#threads .attention-indicator svg { display:block; width:16px; height:16px; fill:none; stroke:currentColor; }
 #threads button:focus .unread-label { color:var(--hl-comment); }
 #navigator #threads .tree-row[aria-level]::before,
 #navigator #threads .tree-row[aria-level]::after { content:none; }
