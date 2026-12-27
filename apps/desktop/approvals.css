@@ -1,0 +1,9 @@
+#approval { grid-row: 6; display: grid; grid-template-rows: none; gap: 6px; max-height: 40vh; overflow: auto; padding: 8px var(--content-gutter,24px); background: var(--hl-normal-nc,#191e24); border-top: 1px solid var(--hl-warn,#e3c482); outline: none; }
+#approval[hidden] { display: none; }
+#approval:focus { box-shadow: inset 2px 0 var(--hl-warn,#e3c482); }
+#approval strong { color: var(--hl-warn,#e3c482); overflow-wrap: anywhere; }
+#approval .approval-error { color: var(--hl-error,#e79a9a); }
+#approval pre { margin: 0; max-height: 24vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.approval-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.approval-actions button { padding: 2px 1ch; background: transparent; color: inherit; border: 1px solid var(--hl-border,#353e48); font: inherit; }
+.approval-actions button:is(:hover,:focus-visible) { background: var(--hl-cursorline,#2b3540); }

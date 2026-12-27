@@ -15,10 +15,14 @@ const conversationControls={
       this.error='Model metadata unavailable';this.loading=false;this.render();
     });
   },
+  source:'',
   async refreshAccount(){
+    const id=agentFor(thread?.id)?thread.id:undefined,source=agentFor(id)?.id||'';
+    if(source!==this.source)Object.assign(this,{source,catalog:[],account:null,accountAt:0});
     if(!capability('capacity').supported&&!capability('modelSelection').supported||Date.now()-this.accountAt<60000)return;
     this.accountAt=Date.now();this.accountLoading=true;
-    const [models,account]=await Promise.allSettled([client.models(),client.capacity()]);
+    const [models,account]=await Promise.allSettled([client.models(id),id?null:client.capacity()]);
+    if(source!==this.source)return;
     if(models.status==='fulfilled')this.catalog=models.value.items;
     this.account=account.status==='fulfilled'?account.value:null;this.accountLoading=false;
     this.render();
@@ -104,7 +108,7 @@ const conversationControls={
     };
     newThread.openPicker(picker);
     try{
-      const {items}=await client.models();
+      const {items}=await client.models(agentFor(target.id)?target.id:undefined);
       if(this.picker!==picker)return;
       this.catalog=items;catalog.ready=true;
     }catch(error){

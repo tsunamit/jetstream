@@ -74,6 +74,23 @@ test('an approval marks the thread, takes one listed answer and can be withdrawn
   assert.throws(() => control.emit(id, {type:'approval', approval:{id:'2', title:'Edit', options:[{id:'x', label:'X', kind:'maybe'}]}}), /Invalid approval/);
 });
 
+test('a request too long to show in full is declined, never cut and offered', async t => {
+  const {host, start, control, calls} = fixture(t);
+  const {id} = await start('Go'); await settle();
+  control.emit(id, {type:'approval', approval:{id:'0', title:'Run a command', detail:'x'.repeat(20000), options}});
+  assert.equal(host.stateOf(host.threads.get(id)).data.approvals[0].detail.length, 20000, 'The longest allowed request is shown whole');
+  control.emit(id, {type:'approval-withdrawn', approvalId:'0'});
+  control.emit(id, {type:'approval', approval:{id:'1', title:'Run a command', detail:'x'.repeat(20001), options}});
+  await settle();
+  assert.deepEqual(calls.at(-1), ['answer', '1', 'no']);
+  assert.equal((await host.conversations())[0].needsYou, undefined);
+  assert.match((await host.page(id)).items.at(-1).text, /Declined a request that was too long/);
+  assert.match(host.stateOf(host.threads.get(id)).data.error, /too long to show in full/);
+  control.emit(id, {type:'approval', approval:{id:'2', title:'y'.repeat(301), options:[options[0]]}});
+  await settle();
+  assert.deepEqual(calls.at(-1), ['interrupt', id], 'With no way to decline, the turn stops');
+});
+
 test('only a subscription sign-in can start or continue a thread', async t => {
   const {host, start, control, calls} = fixture(t, 'signed-out');
   await assert.rejects(start('Go'), {code:'unauthorized', message:/codex login/});

@@ -55,6 +55,7 @@
     "record-demos": "node ../../docs/demos/record.cjs",
     "parity-smoke": "node web/parity-smoke.cjs",
     "web-smoke": "node web/web-smoke.cjs",
+    "agents-smoke": "node web/agents-smoke.cjs",
     "create-smoke": "node web/create-smoke.cjs",
     "links-smoke": "node web/links-smoke.cjs",
     "link-sync-smoke": "node web/link-sync-smoke.cjs",

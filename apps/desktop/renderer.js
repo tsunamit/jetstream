@@ -4,7 +4,8 @@ const client = Object.fromEntries(Object.entries(desk.provider).map(([name,call]
   return result.value;
 }]));
 let providerInfo = null;
-const capability = name => providerInfo?.capabilities[name] || {supported:false,reason:'Provider is loading.'};
+const agentFor = id => providerInfo?.agents?.find(agent => String(id ?? '').startsWith(agent.id + '_'));
+const capability = (name, id = thread?.id) => agentFor(id)?.capabilities[name] || providerInfo?.capabilities[name] || {supported:false,reason:'Provider is loading.'};
 const $ = id => document.getElementById(id);
 const projectPicker = $('projects'), draft = $('draft'), transcript = $('transcript');
 let project, thread, cursor, before, demoMode, pane = 'navigator', pending = false;
@@ -453,6 +454,7 @@ function displayThread(item, savedMessages) {
   $('thread-code').textContent = item?.code || item?.id || 'WORKSPACE';
   $('title').textContent = item ? titleOf(item) : 'Open a thread';
   conversationControls.select(item);
+  if (typeof approvalBar !== 'undefined') approvalBar.select(item?.id);
   for (const button of $('threads').querySelectorAll('button')) {
     if (button.dataset.id === item?.id) button.setAttribute('aria-current', 'true');
     else button.removeAttribute('aria-current');
