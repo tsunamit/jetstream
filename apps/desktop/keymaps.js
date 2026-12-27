@@ -35,7 +35,7 @@
     conversation: ['Legacy: focus conversation', 'navigation', []],
     windowLeft: ['Window: left', 'windows', ['<leader>wh','<C-w>h','<C-h>']],
     windowDown: ['Window: down to reply', 'windows', ['<leader>wj','<C-w>j','<C-j>']],
-    windowUp: ['Window: up to chat', 'windows', ['<leader>wk','<C-w>k','<C-k>']],
+    windowUp: ['Window: up to chat, then subthreads', 'windows', ['<leader>wk','<C-w>k','<C-k>']],
     windowRight: ['Window: right', 'windows', ['<leader>wl','<C-w>l','<C-l>']],
     down: ['Next thread', 'navigator', ['j', '<Down>', '<C-n>']],
     navigatorHalfDown:['Navigator: half-page down','navigator',['<C-d>']], navigatorHalfUp:['Navigator: half-page up','navigator',['<C-u>']],
@@ -103,14 +103,17 @@
     actions[prefix + 'Up'][2].push('<Up>', '<C-p>');
   }
   for (const [id,action] of Object.entries(actions)) if(id.startsWith('draft')) action[2]=[];
-  for (const [prefix,scope] of [['navigator','navigator'],['chat','chat'],['pickerBrowse','pickerBrowse']]) {
+  for (const [prefix,scope] of [['navigator','navigator'],['chat','chat'],['crew','crew'],['pickerBrowse','pickerBrowse']]) {
     for (const [suffix,label,keys] of [
       ['First','first loaded item',['gg']],['Last','last loaded item',['G']],
       ['PageDown','page down',['<C-f>']],['PageUp','page up',['<C-b>']],
       ['Find',prefix==='chat'?'search loaded text':'filter items',['/']]
-    ]) if (!(prefix==='chat' && ['First','Last','Find'].includes(suffix))) actions[prefix+suffix]=[prefix+': '+label,scope,keys];
+    ]) if (!(prefix==='chat' && ['First','Last','Find'].includes(suffix) || prefix==='crew' && suffix==='Find')) actions[prefix+suffix]=[(prefix==='crew'?'Subthreads':prefix)+': '+label,scope,keys];
   }
   Object.assign(actions,{
+    crewDown:['Subthreads: next','crew',['j','<Down>','<C-n>']], crewUp:['Subthreads: previous','crew',['k','<Up>','<C-p>']],
+    crewHalfDown:['Subthreads: half-page down','crew',['<C-d>']], crewHalfUp:['Subthreads: half-page up','crew',['<C-u>']],
+    crewOpen:['Subthreads: open','crew',['<Enter>','gd']], crewFold:['Subthreads: fold / unfold','crew',['za']],
     navigatorCollapse:['Navigator: collapse / parent','navigator',['h','<Left>']],
     navigatorExpand:['Navigator: expand','navigator',['l','<Right>']],
     treeMenu:['Tree: open action menu','navigator',['m']],
@@ -169,10 +172,10 @@
   }
   function activeScopes(scope) {
     if(scope==='localMatch')return ['localMatch','localWindow'];
-    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse'].includes(scope) ? ['global'] : [])];
+    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','crew','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','crew','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse'].includes(scope) ? ['global'] : [])];
   }
   function overlaps(a, b) {
-    return ['navigator','chat','composerNormal','createNormal','composer','picker','pickerBrowse','text','localMatch'].some(scope => {
+    return ['navigator','chat','crew','composerNormal','createNormal','composer','picker','pickerBrowse','text','localMatch'].some(scope => {
       const active = activeScopes(scope); return active.includes(a) && active.includes(b);
     });
   }
@@ -209,7 +212,7 @@
     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
     const bindings = [];
-    const soft = id => (id.startsWith('chatFold') || ['chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp'].includes(id)) && !Object.hasOwn(config.mappings, id);
+    const soft = id => (id.startsWith('chatFold') || ['crewFold','chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp'].includes(id)) && !Object.hasOwn(config.mappings, id);
     for (const [id, [label, scope]] of Object.entries(actions)) {
       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');
