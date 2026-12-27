@@ -101,9 +101,11 @@ Mode/account changes reload only the renderer after main commits the connection,
 
 ## Automatic conversation history
 
-Threads stay chronological and land at the newest loaded message. The API returns the oldest page first. Jetstream follows forward cursors automatically in batches of up to five requests, including sparse or tool-only pages. History loads quietly. If a cursor repeats or cycles, Jetstream retries once after a second, then offers **Retry** in the activity bar. After 200 pages, use **Reload** to continue.
+Threads stay chronological and land at the newest loaded message. The API returns the oldest page first. Jetstream asks for 200 events per page, the API maximum, and follows forward cursors automatically in batches of up to five requests, including sparse or tool-only pages. History loads quietly. If a cursor repeats or cycles, Jetstream retries once after a second, then offers **Retry** in the activity bar. After 200 pages, use **Reload** to continue.
 
 The active account/mode renderer caches up to 30 transcripts in memory. Reopening shows cached history immediately and checks the tail. Visible live threads check for updates every 15 seconds (60 seconds while the live stream is healthy), independently of sidebar refreshes. Errors retain the previous complete batch and retry up to three times with exponential backoff or the server’s numeric Retry-After, then offer explicit retry. Thread/mode changes and hidden windows cancel/discard stale loads. Existing message nodes, semantic selections and scroll positions stay stable; appends follow only while already at the bottom without a Visual selection. Earlier/Newer buttons remain exception/retry tools, not the normal path.
+
+`npm run long-thread-smoke` checks order, live updates, reconnects, edits and reload in a 650-message thread. `npm run thread-load-bench` times first open, reopen and restart against a simulated API; `--events`, `--latency`, `--mbps`, `--runs` and `--no-stream` change the setup.
 
 `node connection-smoke.cjs` and `node autoload-smoke.cjs` exercise isolated fake-API lifecycle/history behavior. Credential units use an AES-GCM adapter to test encrypted persistence/restart, permissions, corruption, rejection, unavailability and forget. Hidden app tests force secure storage unavailable rather than touching native Keychain. Actual macOS Keychain encryption/decryption, authenticated API behavior and native OS focus are not verified.
 

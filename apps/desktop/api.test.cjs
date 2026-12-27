@@ -15,8 +15,8 @@ test('uses the documented paths, pagination, and queue delivery', async () => {
   await client.messages('t1', {after:'next+page'});
   assert.deepEqual(calls.map(([url, init]) => [url.replace('https://api.capy.ai/api/v1/', ''), init.method]), [
     ['projects', 'GET'], ['threads?projectId=p1&cursor=page%2B1&limit=30', 'GET'],
-    ['threads/t1/messages?before=earlier&limit=30', 'GET'], ['threads/t1/message', 'POST'],
-    ['threads/t1/messages?after=next%2Bpage&limit=30','GET']
+    ['threads/t1/messages?before=earlier&limit=200', 'GET'], ['threads/t1/message', 'POST'],
+    ['threads/t1/messages?after=next%2Bpage&limit=200','GET']
   ]);
   assert.equal(calls[3][1].headers.Authorization, 'Bearer fixture');
   assert.equal(calls[3][1].redirect, 'error');

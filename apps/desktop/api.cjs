@@ -83,7 +83,7 @@ function api(key, fetcher = fetch, signal) {
     messages: (id, page) => {
       const query=typeof page==='string'?{before:page}:page??{};
       if(query.before&&query.after)throw Error('Choose one transcript direction.');
-      return request(messages(id) + '/messages', { before:query.before, after:query.after, limit:30 });
+      return request(messages(id) + '/messages', { before:query.before, after:query.after, limit:200 });
     },
     attachment: (id, fileId) => {
       if (typeof fileId !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(fileId)) throw new Error('Invalid file ID.');
