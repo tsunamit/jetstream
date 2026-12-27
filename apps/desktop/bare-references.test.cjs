@@ -1,5 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const R=require('./reference-targets.js');
+const {capyProvider}=require('./provider-capy.cjs');
+const targets=require('./reference-targets.js'),{code}=capyProvider({emit(){}}).links;
+const R={...targets,tokens:(text,context)=>targets.tokens(text,{code,...context})};
 test('provider project projection retains explicit code prefixes without backend metadata',()=>{
   const project=require('./provider-shapes.cjs').project({id:'p1',name:'Workspace',code:'ONE',privateSchema:'discard'});
   assert.deepEqual(project,{id:'p1',name:'Workspace',code:'ONE'});

@@ -1,5 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const R=require('./reference-targets.js'),K=require('./keymaps.js');
+const targets=require('./reference-targets.js'),K=require('./keymaps.js');
+const {links}=require('./provider-capy.cjs').capyProvider({emit(){}});
+const R={...targets,resolve:(value,context)=>targets.resolve(value,{links,...context})};
 test('references resolve only fixed internal routes, exact Drive copies and safe external HTTPS',()=>{
   const context={attachments:[{file:{fileId:'f1',name:'proof.png'}}],references:[{location:'captain-one',path:'renders/proof.png',version:'v1',fileId:'f1'}]};
   assert.deepEqual(R.resolve('capy://thread/jam_abc'),{kind:'thread',id:'jam_abc',label:'thread jam_abc'});
@@ -61,4 +63,16 @@ test('code lookup accepts only a thread identity from the provider',async()=>{
   assert.match(urls[0],/\/threads\/JETS-79$/);
   await assert.rejects(provider('JETS-79').context('code','JETS-79'),/destination changed/);
   await assert.rejects(provider('x').context('code','../JETS-79'),/Unsupported/);
+});
+test('link and code formats come from the provider, and a provider without them still opens web links',()=>{
+  const other={id:'chat/[0-9]+',code:'#(?<prefix>[a-z]+)[.][0-9]+',urls:['https://chat\\.example/c/(?<code>#?[a-z]+-[0-9]+)','https://chat\\.example/i/(?<id>[0-9]+)'],url:'https://chat.example/c/{ref}'};
+  assert.deepEqual(targets.resolve('https://chat.example/i/42?tab=1',{links:other}),{kind:'thread',id:'42',label:'thread 42',anyContext:true});
+  assert.deepEqual(targets.resolve('https://chat.example/c/web-7',{links:other}),{kind:'code',id:'web-7',label:'web-7'});
+  assert.equal(targets.resolve('https://capy.ai/thread/JETS-79',{links:other}).kind,'external');
+  assert.deepEqual(targets.tokens('See #web.12 and JETS-79',{code:other.code,prefixes:['web','JETS']}).map(row=>row.code),['#web.12']);
+  assert.equal(targets.url(other,'a b'),'https://chat.example/c/a%20b');
+  assert.equal(targets.openable(other,'chat/1'),true);assert.equal(targets.openable(links,'chat/1'),false);
+  assert.equal(targets.resolve('https://capy.ai/thread/JETS-79').kind,'external');
+  assert.deepEqual(targets.tokens('JETS-79',{prefixes:['JETS']}),[]);
+  assert.equal(targets.url(null,'x'),null);assert.equal(targets.openable(null,'x'),false);
 });

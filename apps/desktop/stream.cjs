@@ -86,10 +86,10 @@ class Streams {
     if (shared) for (const key of ['cursors','cooldowns','blocked','limited']) this[key] = shared[key];
   }
   stop() { const a = this.active; this.active = null; if (a) { a.controller.abort(); clearTimeout(a.flushTimer); } }
-  start({id, token, scope, key, mock = false, demoFetch}) {
+  start({id, token, scope, key, mock = false, demoFetch, path = 'threads/' + id + '/stream?frames=subagent'}) {
     if (!identifier(id) || !identifier(token) || !identifier(scope)) throw Error('Invalid stream subscription.');
     this.stop();
-    const a = {id, token, scope, key, mock, controller:new AbortController(), queue:[], bytes:0, sequence:0, serial:++this.serial};
+    const a = {id, token, scope, key, mock, path, controller:new AbortController(), queue:[], bytes:0, sequence:0, serial:++this.serial};
     this.active = a;
     if (this.blocked.has(scope) || this.blocked.has(scope+':'+id)) { this.queue(a,{event:'connection',data:{state:'access'}}); this.flush(a); return; }
     if (this.limited.has(scope+':'+id)) {this.queue(a,{event:'connection',data:{state:'limited'}});this.flush(a);return;}
@@ -142,7 +142,7 @@ class Streams {
       const touch = () => {clearTimeout(watchdog); watchdog = setTimeout(() => controller.abort(),this.stall);};
       state(failures ? 'reconnecting' : 'connecting'); touch();
       try {
-        const url = new URL('threads/' + a.id + '/stream?frames=subagent', BASE);
+        const url = new URL(a.path, BASE);
         const headers = {Accept:'text/event-stream'};
         if (!a.mock) headers.Authorization = 'Bearer ' + a.key;
         const last = this.cursors.get(a.scope + ':' + a.id);

@@ -106,7 +106,7 @@ async function render(item, threadId, scope = () => true) {
   if (item.callId || item.source === 'tool' && item.id) root.dataset.conversationCall = item.callId || item.id;
   const images = [];
   const targets = [];
-  const context = {attachments:item.attachments,references:item.references};
+  const context = {attachments:item.attachments,references:item.references,links:providerInfo?.links};
   const targetFor = href => {
     const target = ReferenceTargets.resolve(href,context);
     if(target?.kind==='attachment') {

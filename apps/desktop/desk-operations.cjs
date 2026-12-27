@@ -5,13 +5,15 @@ const {ProviderSession, ProviderError, opaque} = require('./provider.cjs');
 const {demo} = require('./demo.cjs');
 const {download, isHTML, isAudio, Previews} = require('./media.cjs');
 const changelog = require('./changelog.cjs');
+const {LinkIndex} = require('./link-index.cjs');
 const WorkTree = require('./sidebar-state.js');
 const Workspace = require('./workspace.cjs');
 const ConversationSettings = require('./conversation-settings.js');
 
 const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
 const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
-const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','rate-limited'];
+const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','not-found','rate-limited'];
+const linkSyncEvery = 30 * 60000, linkRetryAfter = 60000;
 const redact = message => message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]');
 
 function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider}) {
@@ -19,7 +21,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
   const previews = new Previews();
   const fixture = demo();
   const attachments = new Map(), creates = new Map(), sends = new Map(), sessionDrafts = new Map();
-  let connection, userConfig, workspaceRead;
+  let connection, userConfig, workspaceRead, links;
   let readController = new AbortController(), transcriptController = new AbortController();
   let configWrite = Promise.resolve();
 
@@ -29,6 +31,38 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       const file = attachment?.file;
       if (typeof file?.fileId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(file.fileId)) attachments.set(id + ':' + file.fileId, file);
     }
+  }
+  const linkable = () => provider.describe().capabilities.links;
+  function linkSession() {
+    const index = links, generation = provider.generation;
+    const call = async (...args) => {
+      if (generation !== provider.generation) throw new ProviderError('stale', 'Provider or account changed.');
+      return provider.call(...args);
+    };
+    return {index, call, sync:maxAge => index.sync(() => call('linkMatches'), maxAge)};
+  }
+  async function resolveLink(code) {
+    if (!opaque(code)) throw Error('Invalid thread code.');
+    if (!linkable()?.supported) throw new ProviderError('unsupported', linkable()?.reason || 'This provider has no thread links.');
+    const {index, call, sync} = linkSession();
+    const known = async () => {
+      const id = await index.get(code);
+      if (!id) return;
+      try {
+        const item = await call('context', 'thread', id);
+        if (!item.code || item.code === code) return item;
+      } catch (error) { if (error.code !== 'not-found') throw error; }
+      await index.forget(code, id);
+    };
+    const lookup = async () => {
+      try {
+        const item = await call('context', 'code', code);
+        await index.learn([{code, id:item.id}]);
+        return item;
+      } catch (error) { if (error.code !== 'not-found') throw error; }
+    };
+    const item = await known() ?? await lookup() ?? await sync(linkRetryAfter).then(known, error => { if (error.code === 'stale') throw error; });
+    return item ? {item} : {url:provider.describe().links?.url?.replace('{ref}', encodeURIComponent(code)) ?? null};
   }
   function abortReads() {
     provider.stop();
@@ -47,6 +81,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     };
     const adapter = createAdapter({key:connection.key, mock:connection.demo, fixture, signal:() => readController.signal, transcriptSignal:() => transcriptController.signal, emit});
     provider.use(adapter, Workspace.scope(connection.key, connection.demo));
+    links = new LinkIndex(path.join(directory, 'links-' + provider.scope + '.json'));
     creates.clear(); sends.clear(); attachments.clear();
     return connection.status();
   }
@@ -92,6 +127,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     hostStats: () => require('./host-stats.cjs').read(),
     providerLimits: service => require('./provider-limits.cjs').limits(service),
     referenceContext: (kind, id) => provider.call('context', kind, id),
+    resolveLink,
     threadReadState: async id => {
       if (!opaque(id)) throw Error('Invalid conversation ID.');
       const result = await provider.call('readState', id);
@@ -139,7 +175,11 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     },
     workspace: () => {
       if (!workspaceRead) {
-        const read = provider.call('workspace').finally(() => { if (workspaceRead === read) workspaceRead = null; });
+        const {index, sync} = linkSession();
+        const read = provider.call('workspace').then(data => {
+          if (linkable()?.supported) index.learn([...data.threads, ...data.captains]).then(() => sync(linkSyncEvery)).catch(() => {});
+          return data;
+        }).finally(() => { if (workspaceRead === read) workspaceRead = null; });
         workspaceRead = read;
       }
       return workspaceRead;

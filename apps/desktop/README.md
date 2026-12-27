@@ -364,13 +364,28 @@ Supported identities are structured message senders, exact available workspace c
 
 Bare codes are recognized from exact workspace mappings or numeric tokens with a known workspace project prefix. Prefixes come from project `code` data or exact mapped codes, never Captain titles or a hardcoded project name. Recognition spans inline emphasis but not code, existing links, URLs, paths, or block boundaries. Confirmed mappings use solid accent underlines; unresolved or ambiguous candidates use muted dotted underlines. Mouse, Enter and `gd` all re-check the current workspace map, including when the semantic cursor is inside a token split across markup. In Mock an unresolved candidate only explains the limitation. In Live, opening one looks it up (see below). Unknown prefixes stay plain text.
 
-The public OpenAPI checked on 2026-12-24 still has no display-code field on `ThreadEncoded` or `CaptainEncoded` and no documented code lookup, so live rows never carry codes. Opening a code in Live therefore tries `GET /threads/<code>` once and accepts only a response with a `jam_` ID. If the API does not know the code, `https://capy.ai/thread/<code>` opens in the browser. Whether the live API accepts a code there is not documented and has not been verified. Issue codes share this shape. The client does not derive IDs from numbers or guess by title. Parsing and decoration are local, bounded to the existing 200,000-character rendered body and 1,000 decorated tokens; they make no network requests until a code is opened, and add no persistent cross-account cache. The scanner/decorator takes explicit provider-neutral rows/prefixes; Capy's current workspace supplies that context.
+Opening a code in Live goes through the provider (`resolveLink`), in this order:
+
+1. The saved code index, checked against the live thread before it opens. An entry whose thread is gone, or now reports another code, is dropped.
+2. `GET /threads/<code>`, which counts only if the answer has a thread ID. A hit is saved.
+3. A sync, unless one ran in the last minute.
+4. The browser, at the provider's own URL for the code.
+
+The index is one file per provider and account, `links-<scope>.json`, in Jetstream's data folder. It holds codes and thread IDs only. It syncs after a workspace refresh, at most every 30 minutes. If two answers in one sync disagree about a code, that code is not used.
+
+**What Capy can supply (public OpenAPI checked on 2026-12-27):** threads, Captains, messages and streams still have no code field. The Issues API does: an issue's thread assignees carry both ID and code. The sync reads the issue list, up to the 5,000 most recently updated issues. Threads never assigned an issue are therefore not covered. Whether the live API accepts a code at `GET /threads/<code>` is not documented and has not been verified. The client never derives an ID from a code's number and never guesses by title.
+
+A link or message sender that is a subagent opens as a read-only thread with its messages and live stream. It is not added to the thread list.
+
+Finding codes in text stays local, bounded to the existing 200,000-character rendered body and 1,000 decorated tokens. The code and URL formats come from the provider's `links` description.
 
 `capy-file:<fileId>` links resolve only to attachments carried by that message. A `drive://<location>/<path>` link resolves only through the message's exact structured Drive reference and its attached copy. It opens the delivered copy, not live Drive browsing. Raster images have an internal view; other files show an honest unsupported-viewer message and the existing explicit Save file action. Diagram `gd` and its Open diagram source link open read-only source. Existing image-click/Enter previews and diagram Enter inline inspection remain transient previews: Escape returns without adding history. The attachment name link or `gd` explicitly commits an exploration view.
 
 All reference types share one target resolver and view history; object entries contain IDs and labels, never image bytes or presigned download URLs. Leaving a loading view cancels/discards stale results, and old responses cannot take focus. Raw HTML, executable schemes, arbitrary local paths and unmatched Drive paths never become filesystem reads. Remote images are not auto-fetched. Automatic attachment previews, streaming body projection and read-receipt guards remain unchanged; an object preview cannot automatically mark a thread read.
 
 `node references-smoke.cjs [capture-directory]` uses isolated hidden fixture windows to cover exact thread/Captain/code/message targets, mouse and remapped keyboard jumps, source and object history, semantic Visual/draft return, delayed/error recovery, unsafe links and editor key ownership. This does not verify real account permissions, authenticated remote file downloads, native OS shortcut delivery or a packaged foreground window.
+
+`npm run link-sync-smoke` runs the web client against a fake live API: a crew thread known only from the sync, restart, stale recovery, a subagent and the browser fallback.
 
 `npm run links-smoke` runs the web client against a local fake live API: codes, capy.ai links, same-line lookup, return, keys after a click, external links and missing codes.
 

@@ -99,9 +99,10 @@ const treeActions = {
   blocked(id, items = this.targets()) {
     if (['treeSort', 'treeArchived', 'treeExpandAll', 'treeCollapseAll', 'treeHints', 'treeUndo', 'treeMenu'].includes(id)) return '';
     if (!items.length) return 'choose a thread first';
-    if (['treeMoveUp', 'treeMoveDown', 'treeCopyLink', 'treeYankLink', 'treeSelect', 'open'].includes(id)) return '';
+    if (['treeMoveUp', 'treeMoveDown', 'treeSelect', 'open'].includes(id)) return '';
+    if (['treeCopyLink', 'treeYankLink'].includes(id)) return providerInfo?.links?.url ? '' : 'this source has no link';
     if (id === 'markUnread') return capability('read').supported ? '' : capability('read').reason;
-    if (id === 'treeSource') return demoMode ? 'connect live first' : providerInfo?.id !== 'capy' ? 'this source has no link' : items.length > 1 ? 'one thread at a time' : '';
+    if (id === 'treeSource') return demoMode ? 'connect live first' : !providerInfo?.links?.url ? 'this source has no link' : items.length > 1 ? 'one thread at a time' : '';
     if (!capability('manage').supported) return capability('manage').reason || 'not available from this provider';
     if (id === 'treePin' && !Array.isArray(workTree.state.data.pinned)) return 'pins have not loaded';
     if (id === 'treeRename') return items.length > 1 ? 'one thread at a time' : items[0].isCaptain ? 'not for captains' : '';
@@ -327,11 +328,11 @@ const treeActions = {
     setTimeout(() => workTree.refresh(true).catch(() => {}), 1500);
   },
   async treeSource([item]) {
-    await desk.openLink('https://capy.ai/thread/' + item.id);
+    await desk.openLink(ReferenceTargets.url(providerInfo.links, item.id));
     say('Opened ' + this.name(item) + ' in ' + providerInfo.name + '.', 4000);
   },
   async copyLinks(items, system) {
-    await storeYank(items.map(item => 'https://capy.ai/thread/' + item.id).join('\n'), system, items.length > 1);
+    await storeYank(items.map(item => ReferenceTargets.url(providerInfo.links, item.id)).join('\n'), system, items.length > 1);
     const verb = system ? 'Copied ' : 'Yanked ';
     say(verb + (items.length > 1 ? items.length + ' links.' : 'link to ' + this.name(items[0]) + '.'), 4000);
   },

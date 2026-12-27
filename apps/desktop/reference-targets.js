@@ -1,5 +1,13 @@
 (function(root) {
   const id = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(value);
+  const patterns = new Map();
+  function pattern(source, before = '^(?:', after = ')$', flags = '') {
+    const key = before + source;
+    if (!patterns.has(key)) patterns.set(key, new RegExp(before + source + after, flags));
+    return patterns.get(key);
+  }
+  const openable = (links, value) => Boolean(links?.id && typeof value === 'string' && pattern(links.id).test(value));
+  const url = (links, ref) => links?.url ? links.url.replace('{ref}', encodeURIComponent(ref)) : null;
   function resolve(value, context = {}) {
     if (typeof value !== 'string' || value.length > 16000) return null;
     const files = Array.isArray(context.attachments)?context.attachments:[], references = Array.isArray(context.references)?context.references:[];
@@ -17,8 +25,10 @@
     }
     try {
       const url = new URL(value);
-      const context = /^(?:www\.)?capy\.ai$/.test(url.host) && /^\/(?:thread|captain)\/(?:(jam_[A-Za-z0-9]{26})|([A-Z][A-Z0-9]{0,31}-[0-9]+))\/?$/.exec(url.pathname);
-      if (context && url.protocol === 'https:' && !url.username && !url.password) return context[1] ? {kind:'thread',id:context[1],label:'thread ' + context[1],anyContext:true} : {kind:'code',id:context[2],label:context[2]};
+      if (url.protocol === 'https:' && !url.username && !url.password) for (const source of context.links?.urls || []) {
+        const match = pattern(source).exec(url.origin + url.pathname)?.groups;
+        if (match) return match.id ? {kind:'thread',id:match.id,label:'thread ' + match.id,anyContext:true} : {kind:'code',id:match.code,label:match.code};
+      }
       if (url.protocol === 'https:' && !url.username && !url.password && (!url.port || url.port === '443')) return {kind:'external',url:url.href,label:'External website'};
     } catch {}
     return null;
@@ -31,13 +41,14 @@
     if (target.kind === 'captain' && !item.isCaptain || target.kind === 'thread' && item.isCaptain && !target.anyContext) return {error:'Reference type does not match this context.'};
     return {item};
   }
-  function tokens(text, {rows = [], prefixes = []} = {}) {
-    if (typeof text !== 'string') return [];
+  function tokens(text, {rows = [], prefixes = [], code:format} = {}) {
+    if (typeof text !== 'string' || !format) return [];
+    const codes = pattern(format, '(?<![\\p{L}\\p{N}_-])(?:', ')(?![\\p{L}\\p{N}_-])', 'gu');
     const known = new Set(rows.map(row=>row.code).filter(code=>typeof code==='string'));
-    const allowed = new Set(prefixes.filter(prefix=>typeof prefix==='string' && /^[A-Z][A-Z0-9]{0,31}$/.test(prefix)));
+    const allowed = new Set(prefixes);
     for (const code of known) {
-      const match=/^([A-Z][A-Z0-9]{0,31})-[0-9]+$/.exec(code);
-      if(match)allowed.add(match[1]);
+      const prefix=pattern(format).exec(code)?.groups?.prefix;
+      if(prefix)allowed.add(prefix);
     }
     const identities=new Map();
     for(const row of rows)if(known.has(row.code)) {
@@ -46,7 +57,7 @@
     }
     const result=[], source=text.slice(0,200000);
     let wordStart=0,wordEnd=0,wordBlocked=false,colon=-1;
-    for (const match of source.matchAll(/(?<![\p{L}\p{N}_-])[A-Z][A-Z0-9]{0,31}-[A-Z0-9]{1,32}(?![\p{L}\p{N}_-])/gu)) {
+    for (const match of source.matchAll(codes)) {
       const code=match[0], start=match.index, end=start+code.length;
       if(start>=wordEnd) {
         wordStart=start;while(wordStart>0&&!/\s/.test(source[wordStart-1]))wordStart--;
@@ -56,7 +67,7 @@
       }
       if (wordBlocked || colon>=0 && wordStart+colon<start) continue;
       if (end===source.length && /[\p{L}\p{N}_-]/u.test(text[end]||'')) continue;
-      if (!known.has(code) && !(/^[A-Z][A-Z0-9]*-[0-9]+$/.test(code) && allowed.has(code.slice(0,code.lastIndexOf('-'))))) continue;
+      if (!known.has(code) && !allowed.has(match.groups?.prefix)) continue;
       result.push({start,end,code,confirmed:identities.get(code)?.size===1});
       if(result.length===1000)break;
     }
@@ -100,6 +111,6 @@
       offset++;
     }
   }
-  const api = {id,resolve,entity,tokens,decorate};
+  const api = {id,openable,url,resolve,entity,tokens,decorate};
   if (typeof module !== 'undefined') module.exports=api; else root.ReferenceTargets=api;
 })(globalThis);

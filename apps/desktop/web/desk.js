@@ -56,7 +56,7 @@
     if (name === 'providerInfo' && !providerContext) providerContext = result.value;
     return withPlatform(result.value);
   };
-  const providerMethods = {info:'providerInfo', workspace:'workspace', workspaceSettings:'workspaceConfig', saveWorkspaceSettings:'saveWorkspaceConfig', projects:'projects', conversations:'threads', content:'messages', send:'send', models:'models', creationOptions:'creationOptions', createConversation:'createThread', createCaptain:'createCaptain', metadata:'conversationMetadata', capacity:'capacity', usage:'usage', readState:'threadReadState', markRead:'threadReceipt', manage:'threadAction',messageAction:'messageAction', reference:'referenceContext', activity:'activity', stream:'stream', ack:'streamAck', cancelContent:'cancelMessages'};
+  const providerMethods = {info:'providerInfo', workspace:'workspace', workspaceSettings:'workspaceConfig', saveWorkspaceSettings:'saveWorkspaceConfig', projects:'projects', conversations:'threads', content:'messages', send:'send', models:'models', creationOptions:'creationOptions', createConversation:'createThread', createCaptain:'createCaptain', metadata:'conversationMetadata', capacity:'capacity', usage:'usage', readState:'threadReadState', markRead:'threadReceipt', manage:'threadAction',messageAction:'messageAction', reference:'referenceContext', resolveLink:'resolveLink', activity:'activity', stream:'stream', ack:'streamAck', cancelContent:'cancelMessages'};
   const providerInvoke = operation => async (...args) => {
     try {
       if (operation === 'providerInfo') return {value:await invoke(operation)()};

@@ -4,8 +4,8 @@ class ProviderError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 const opaque = value => typeof value === 'string' && value.length > 0 && value.length <= 256;
-const methods = ['workspace','projects','threads','messages','send','messageAction','models','creationOptions','create','createCaptain','metadata','capacity','usage','readState','receipt','manage','context','attachment'];
-const required = {send:'send',messageAction:'unsend',models:'models',capacity:'capacity',usage:'capacity',creationOptions:'create',create:'create',createCaptain:'captainCreation',receipt:'read',manage:'manage',readState:'read',context:'hierarchy',attachment:'attachments'};
+const methods = ['workspace','projects','threads','messages','send','messageAction','models','creationOptions','create','createCaptain','metadata','capacity','usage','readState','receipt','manage','context','linkMatches','attachment'];
+const required = {send:'send',messageAction:'unsend',models:'models',capacity:'capacity',usage:'capacity',creationOptions:'create',create:'create',createCaptain:'captainCreation',receipt:'read',manage:'manage',readState:'read',context:'links',linkMatches:'links',attachment:'attachments'};
 
 class ProviderSession {
   constructor() { this.generation = 0; this.adapter = null; }
@@ -16,7 +16,7 @@ class ProviderSession {
     this.scope = createHash('sha256').update(JSON.stringify([adapter.id,accountScope])).digest('hex').slice(0,24);
   }
   describe() {
-    return {id:this.adapter.id, name:this.adapter.name, scope:this.scope, generation:this.generation, capabilities:this.adapter.capabilities};
+    return {id:this.adapter.id, name:this.adapter.name, scope:this.scope, generation:this.generation, capabilities:this.adapter.capabilities, links:this.adapter.links ?? null};
   }
   async call(method, ...args) {
     if (!methods.includes(method)) throw new ProviderError('invalid','Unknown provider operation.');

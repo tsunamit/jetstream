@@ -18,7 +18,7 @@ function referenceRows() {
 }
 function referenceCodeContext() {
   const data=workTree.enabled ? workTree.state.data : catalog;
-  return {rows:referenceRows(),prefixes:(data?.projects??[]).map(item=>item.code).filter(Boolean),lookup:!demoMode};
+  return {rows:referenceRows(),prefixes:(data?.projects??[]).map(item=>item.code).filter(Boolean),code:providerInfo?.links?.code,lookup:capability('links').supported};
 }
 function currentReference() {
   const focused=document.activeElement.closest('[data-reference],.image-button');
@@ -43,15 +43,16 @@ function leaveReferenceControl(node,opening) {
 async function openCodeReference(code) {
   const request=navigationRequest,source=thread?.id;
   say('Looking up '+code+'…');
-  let found;
-  try {found=await client.reference('code',code);}
-  catch(error) {
-    if(request!==navigationRequest||changingConnection||thread?.id!==source)return;
-    if(!/HTTP 4(00|04|22)\b/.test(error.message))throw error;
-    say('The Capy API could not find '+code+'. Opening it on capy.ai instead.');
-    return desk.openLink('https://capy.ai/thread/'+code);
+  const moved=()=>request!==navigationRequest||changingConnection||thread?.id!==source;
+  let result;
+  try {result=await client.resolveLink(code);}
+  catch(error) {if(moved())return;throw error;}
+  if(moved())return;
+  const {item:found,url}=result;
+  if(!found){
+    say(providerInfo.name+' could not find '+code+'.'+(url?' Opening it in the browser instead.':''));
+    return url?desk.openLink(url):undefined;
   }
-  if(request!==navigationRequest||changingConnection||thread?.id!==source)return;
   say('');
   const item=referenceRows().find(row=>row.id===found.id) ?? found;
   return openThread(item,{projectId:item.projectId,focus:'conversation'});
@@ -172,10 +173,11 @@ async function hydrateReferenceContext(target, request) {
     const resolved=await client.reference(target.kind,target.id);
     if(request!==navigationRequest||changingConnection||thread?.id!==target.id)return;
     thread=resolved;
+    if(resolved.readOnly){draft.disabled=true;updateSend();liveStream.select(thread);say('This thread is read only. Send a message to its parent thread instead.',8000);}
     project=resolved.projectId;projectPicker.value=project;
     $('title').textContent=titleOf(resolved);$('thread-code').textContent=resolved.code||resolved.id;
     if(history[historyIndex]){history[historyIndex].item=resolved;history[historyIndex].projectId=project;}
-    if(workTree.enabled){const key=resolved.isCaptain?'captains':'threads';workTree.state.data={...workTree.state.data,[key]:[...workTree.state.data[key].filter(row=>row.id!==resolved.id),resolved]};workTree.render();}
+    if(workTree.enabled){const key=resolved.isCaptain?'captains':'threads';workTree.state.data={...workTree.state.data,[key]:[...workTree.state.data[key].filter(row=>row.id!==resolved.id),...(resolved.readOnly?[]:[resolved])]};workTree.render();}
     keyboardMode();
   }catch{
     if(request!==navigationRequest||changingConnection||thread?.id!==target.id)return;
@@ -193,9 +195,9 @@ async function openReference(target) {
     const rows=referenceRows();
     const {item,error}=ReferenceTargets.entity(target,rows);
     if(item){const hydration=openThread(item,{projectId:item.projectId,focus:'conversation'});if(item.referencePending)await hydrateReferenceContext(item.referencePending,navigationRequest);return hydration;}
-    if(target.kind==='code'&&!demoMode&&!error.includes('ambiguous'))return openCodeReference(target.id);
+    if(target.kind==='code'&&capability('links').supported&&!error.includes('ambiguous'))return openCodeReference(target.id);
     if(target.kind==='code'){say(error.includes('ambiguous') ? error : 'Cannot resolve '+target.id+': no exact thread mapping or supported code lookup. This may also be an issue code.');return;}
-    if(rows.some(row=>row.id===target.id)||!/^jam_[A-Za-z0-9]{26}$/.test(target.id)){say(error);return;}
+    if(rows.some(row=>row.id===target.id)||!ReferenceTargets.openable(providerInfo.links,target.id)){say(error);return;}
     const hydration=openThread({id:target.id,title:'Loading reference…',isCaptain:target.kind==='captain',referencePending:target},{focus:'conversation'});
     await hydrateReferenceContext(target,navigationRequest);
     return hydration;
