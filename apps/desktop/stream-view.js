@@ -26,7 +26,11 @@ function renderWorkingCrew(data,id) {
       else if(Number.isFinite(item.activityMinutes))activity='Active '+item.activityMinutes+'m ago';
       detail.textContent=' · '+activity;
       link.append(name,detail);
-      li.append(link);
+      const icon=document.createElement('span');
+      icon.className='work-indicator';icon.setAttribute('aria-hidden','true');
+      if(stale)icon.textContent='◇';
+      else WorkingSpinner.mount(icon,'tree:'+item.id);
+      li.append(icon,link);
       return li;
     }));
     const label=(stale?'Last known: ':'')+rows.length+' subthread'+(rows.length===1?'':'s')+' working';

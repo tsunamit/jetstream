@@ -57,7 +57,7 @@ function chatText() {
           if (node.nodeType === Node.ELEMENT_NODE && node.matches('.diagram,.image-button')) return NodeFilter.FILTER_ACCEPT;
           return NodeFilter.FILTER_REJECT;
         }
-        if (el.closest('button,.code-toolbar,.image-hint,summary,article > header,svg,[hidden]') || el.closest('details:not([open])')) return NodeFilter.FILTER_REJECT;
+        if (el.closest('button,.work-indicator,.code-toolbar,.image-hint,summary,article > header,svg,[hidden]') || el.closest('details:not([open])')) return NodeFilter.FILTER_REJECT;
         if (node.nodeType === Node.ELEMENT_NODE && node.matches('br')) return NodeFilter.FILTER_ACCEPT;
         if (node.nodeType !== Node.TEXT_NODE || !node.textContent.length || !el.closest('.markdown')) return NodeFilter.FILTER_SKIP;
         if (!node.textContent.trim() && !el.closest('p,pre,li,h1,h2,h3,h4,h5,h6,td,th,blockquote')) return NodeFilter.FILTER_REJECT;

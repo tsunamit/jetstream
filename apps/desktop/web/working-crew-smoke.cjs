@@ -47,6 +47,11 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-working-crew-'));
     await keys('j'); assert.equal(await line(), '3 subthreads working');
     await keys('0', '{'); assert.doesNotMatch(await line(), /subthread/);
     await keys('}'); assert.equal(await line(), '3 subthreads working', '} stops on the list');
+    const icons = crew.locator('li > .work-indicator');
+    assert.equal(await icons.locator('svg').count(), 3, 'every row has a working icon');
+    const frames = () => icons.evaluateAll(nodes => nodes.map(node => node.dataset.frame));
+    const first = await frames(); await page.waitForTimeout(400);
+    assert.ok((await frames()).every((frame, index) => frame !== first[index]), 'the icons move');
     if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'open.png')}); }
 
     await keys('j', 'j'); assert.match(await line(), /^JET-2/);
@@ -78,6 +83,10 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-working-crew-'));
     assert.match(await line(), /^JET-2/, 'Back returns to the row');
     await keys('g', 'd'); await page.waitForFunction(() => thread.id === 'crew-1');
     await keys('Control+o'); await page.waitForFunction(id => thread.id === id && !messageBusy, captain);
+    await page.evaluate(() => { workTree.enabled = true; workTree.lastSync = 0; showCrew(crewRows); workTree.enabled = false; });
+    assert.deepEqual(await icons.allTextContents(), ['◇', '◇', '◇'], 'old data shows a still icon');
+    assert.doesNotMatch(await page.evaluate(() => chatText().text), /◇/, 'the icon is not chat text');
+    if (shots) await page.screenshot({path:path.join(shots, 'stale.png')});
     await page.evaluate(() => showCrew([])); assert.equal(await crew.isVisible(), false);
     await keys('G'); assert.doesNotMatch(await line(), /JET-|subthread/);
 
