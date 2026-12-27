@@ -1,43 +1,75 @@
 # Editable settings
 
-Open Settings with `Space v s` or **☰ → Settings**.
+Every setting and key lives in one file. The Settings and Keymaps pages read and write that same file, and the file wins.
 
-**Settings → Appearance → Theme** lets you switch between Orbit (default),
-Deep Orbit (true black), Light Orbit, OLED, Tokyo Night and Classic (the original palette). Theme changes apply
-immediately and stay in local storage for this browser or desktop profile.
-They do not change the host config or other devices.
+- **Edit it in Jetstream:** press `Space v f`, or use **Settings → Edit settings file**. It opens in an editor with Vim keys, on Mac and web.
+- **Use the pages:** `Space v s` opens Settings and `<leader>,` opens Keymaps.
+- **Use your own editor:** **Keymaps → Open config** opens the file (Mac only). Valid saves apply right away.
 
-**Settings → Appearance → Font** picks JetBrains Mono, Iosevka Term, Iosevka Roomy
-(default) or System (the device's own monospace font). The choice also stays in local storage for this browser or
-desktop profile. To add a bundled font, see [Fonts](README.md#fonts).
+## The file
 
-**Settings → Appearance → Chat layout** changes how messages are set apart:
-Compact, Bubbles (default), Cards or Page. `Space v l` switches to the next one
-and keeps your place in the chat. The choice stays in local storage, like the theme.
+The file is JSON with `//` comments and trailing commas. It lists every setting and action. Lines that start with `//` show the defaults:
 
-**Settings → Appearance → Limit reader width** centers the conversation and reply in
-a column no wider than **Maximum width**: 60 to 160 characters, 100 by default. The
-column is the same width in every chat layout. It is on by default. `Space v w` turns it off and on and keeps your place in the chat.
-Both choices stay in local storage, like the theme.
+```jsonc
+"appearance": {
+  // Theme: deep-orbit, orbit, light-orbit, oled, tokyo-night, classic
+  // "theme": "orbit",
+},
+"keymaps": {
+  "mappings": {
+    // "reply": ["i", "o", "a"],  // Focus reply (Insert)
+  },
+},
+```
 
-**Settings → Appearance → Letter spacing** is Narrow, Standard (default) or Wide,
-and **Line height** runs from 80% to 140%. Both apply to the whole app and every
-font, and stay in local storage, like the theme. Narrow and Wide turn off
-ligatures, so symbols such as `=>` show as separate characters.
+1. Delete the `//` in front of a line. In the Jetstream editor, `gcc` does it for a line, and `gc` does it for a Visual block.
+2. Change the value.
+3. Save with `:w`.
 
-**Settings → Sound effects** picks a sound, or None, for each action that can
-have one, and sets one volume for all of them. These also stay in local storage
-for this browser or desktop profile. To add an action or a bundled sound, see
-[Sound effects](README.md#sound-effects).
+A change in the Settings or Keymaps page uncomments the matching line and leaves your other comments alone. **Reset defaults** in Keymaps comments the key lines out again.
+
+## Editor commands
+
+| Command | What it does |
+| --- | --- |
+| `:w` | Save and apply. A mistake is not saved, and the message says what to fix. |
+| `:q`, `:q!` | Close. `:q!` drops unsaved changes. |
+| `:wq`, `:x`, `ZZ` | Save and close |
+| `:e!` | Load the file again and drop unsaved changes |
+| `:w!` | Save over a change made outside this editor |
+| `gcc`, `gc` | Comment or uncomment |
+
+**Add missing defaults** adds a commented line for every setting the file does not list. Use it after an update adds new settings.
+
+## Settings
+
+| Section | Settings |
+| --- | --- |
+| `appearance` | `theme`, `font`, `letterSpacing`, `lineHeight`, `chatLayout`, `limitReaderWidth`, `readerWidth`, `workingSpinner` |
+| `notifications` | `banners`, `crewBanners` |
+| `sounds` | `volume`, and a sound or `none` for each action |
+| `showToolActivity` | Show tool activity in the chat |
+| `layout` | `sidebarWidth`, `replyHeight`, `centeredReading` |
+| `keymaps` | `leader`, `timeout`, and `mappings` for every action |
+
+- `Space v l` switches the chat layout and `Space v w` turns the reader width on and off. Both save to the file.
+- Letter spacing `narrow` and `wide` turn off ligatures, so `=>` shows as separate characters.
+- On the web, everyone who uses the same host shares its file.
+- To add a font or a sound, see [Fonts](README.md#fonts) and [Sound effects](README.md#sound-effects).
+
+These keys stay fixed: Esc (cancel), Tab (focus), arrow keys on a pane divider, native zoom, the Mac update window and system shortcuts such as Ctrl+C. The reply editor's own Vim commands are not in the file, but you can map app actions over them.
+
+## Where it is
 
 Jetstream reads `~/.config/jetstream/config.json`. Jetstream Dev reads
 `~/.config/jetstream-dev/profiles/default/config.json`; `--dev-profile=name`
 selects a separate Dev directory. The existing **Capy Terminal** stable/Dev
 profile, credential and bundle identities stay where they are.
 
-Open **Keymaps → Open config** to open the file in your editor. Saving valid
-JSON applies it without restarting the app. **Reload config** is also available
-there. Both commands can be mapped in Keymaps; they start unmapped to avoid
+The web host keeps `config.json` in its data directory, `~/.config/jetstream-web`
+by default.
+
+**Open config** and **Reload config** are in Keymaps. Both commands can be mapped in Keymaps; they start unmapped to avoid
 conflicting with existing custom bindings. The settings dialog remains available
 through `<leader>,` by default and through its button and native Tab traversal.
 Open config never accepts a renderer-supplied path or command. Hidden tests stub
@@ -51,13 +83,17 @@ chords using the same keymap compiler as the app. An empty command array unmaps
 that command. Omitted command arrays use the app defaults. Composer editing and
 Visual/operator ownership are unchanged.
 
-The config contains only keymaps, pane sizes, centered reading and public tool
-visibility. No API keys, tokens, model choices, profiles, history, executable
-plugins or remote includes belong here. Private/unsafe field names are rejected,
-including inside unknown metadata. Harmless unknown JSON keys are retained by
-UI saves but are not interpreted. JSON comments are not supported.
+No API keys, tokens, model choices, profiles, history, executable plugins or
+remote includes belong here. Private/unsafe field names are rejected, including
+inside unknown metadata. Harmless unknown JSON keys are kept by page saves but
+are not interpreted.
 
 ## Migration and errors
+
+Appearance, notification and sound choices used to stay on each device. The first device that
+opens an older file moves its choices into it. Jetstream then rewrites the file
+with the commented guide, keeps your values, and saves the old one as
+`config.json.bak`. Other devices follow the file after that.
 
 Only when the file is absent on first startup, Jetstream copies valid legacy
 `keymaps.json` and `layout.json` from its unchanged user-data directory, then
@@ -81,7 +117,7 @@ the active settings. It cannot repair malformed JSON by discarding other keys.
 ## UI saves and file conflicts
 
 UI controls write the same file, not a separate settings store. Saves replace
-only the selected section and retain other known/unknown keys. Keymaps save on
+only the selected values and retain comments and other known/unknown keys. Keymaps save on
 submit; resizing saves at drag completion or after a 250 ms keyboard debounce.
 Reset defaults changes only keymaps. Reset pane sizes changes only sidebar/reply
 sizes, not centered reading or tool visibility. Tool visibility has its own

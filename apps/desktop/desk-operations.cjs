@@ -12,7 +12,7 @@ const Workspace = require('./workspace.cjs');
 const ConversationSettings = require('./conversation-settings.js');
 
 const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
-const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
+const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig'];
 const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','not-found','rate-limited'];
 const linkSyncEvery = 30 * 60000, linkRetryAfter = 60000;
 const redact = message => message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]');
@@ -154,6 +154,10 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     reloadConfig: () => userConfig.load(),
     saveConfig: (section, value, revision) => userConfig.update(section, value, revision),
     migrateToolActivity: value => userConfig.migrateToolActivity(value),
+    migratePreferences: value => userConfig.migratePreferences(value),
+    configText: () => userConfig.text(),
+    saveConfigText: (text, revision) => userConfig.saveText(text, revision),
+    completeConfig: text => userConfig.complete(text),
     layoutState: () => ({config:userConfig.config.layout, error:userConfig.error}),
     saveLayout: (value, revision) => userConfig.update('layout', value, revision).config.layout,
     keymaps: () => ({config:userConfig.config.keymaps, error:userConfig.error, repairConfig:null, path:userConfig.file, mac:userConfig.mac}),

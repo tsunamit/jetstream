@@ -349,22 +349,23 @@ for(const name of ['editor-mode-change','editor-context-change'])createHost.addE
 for(const name of ['input','select'])createHost.addEventListener(name,()=>keyboardMode());
 createHost.addEventListener('limit',()=>say('The limit is 30000 characters. Paste canceled.'));
 $('create-fields').addEventListener('keydown',event=>{
-  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return;
+  if(event.defaultPrevented)return;
   const buttons=[...$('create-fields').children],index=buttons.indexOf(document.activeElement);
   if(index<0)return;
   const id=buttons[index].dataset.field;
-  if(['j','ArrowDown'].includes(event.key)){if(index===buttons.length-1)newThread.focus();else buttons[index+1].focus();}
-  else if(['k','ArrowUp'].includes(event.key))buttons[Math.max(0,index-1)].focus();
-  else if(event.key==='l')newThread.pick(id);
-  else if(event.key==='x')newThread.reset(id);
-  else if(event.key==='Escape')newThread.focus();
-  else return;
+  const action=event.key==='Escape'?'leave':viewKey(event,['createFields']);
+  if(!action)return;
+  if(action==='fieldDown'){if(index===buttons.length-1)newThread.focus();else buttons[index+1].focus();}
+  else if(action==='fieldUp')buttons[Math.max(0,index-1)].focus();
+  else if(action==='fieldOpen')newThread.pick(id);
+  else if(action==='fieldReset')newThread.reset(id);
+  else if(action==='leave')newThread.focus();
   event.preventDefault();
 });
 $('create-query').oninput=()=>newThread.drawPicker(true);
 $('create-query').addEventListener('keydown',event=>{
   if(event.isComposing)return;
-  const token=Keymaps.eventKey(event),action=keyBindings.find(b=>b.scope==='picker'&&b.keys.length===1&&b.keys[0]===token)?.id;
+  const action=viewKey(event,['picker']);
   const step={pickerNext:1,pickerPrevious:-1,pickerHalfDown:6,pickerHalfUp:-6}[action];
   if(!step&&action!=='pickerOpen')return;
   event.preventDefault();

@@ -46,7 +46,7 @@ const desk = createDesk({
     dev:() => { throw Error('Dev reload is a desktop feature. The web client reloads from the server.'); },
     status:() => ({...shared.status(), web:{version, watch:live}}),
     zoomState:() => ({percent:100, error:''}),
-    openConfig:() => { throw Error('The web client cannot open host files. Edit ' + userConfig.file + ' on the server, then Reload config.'); },
+    openConfig:() => { throw Error('The web client cannot open host files in another editor. Use Edit settings file, or edit ' + userConfig.file + ' on the server.'); },
     copyText:() => { throw Error('Copy runs in the browser.'); },
     openLink:() => { throw Error('Links open in the browser.'); },
     connect:(candidate, remember = false) => { requireLive(); return shared.connect(candidate, Boolean(remember)); },

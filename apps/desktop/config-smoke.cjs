@@ -1,4 +1,5 @@
 const {_electron}=require('./test-support.cjs');
+const {parse:parseConfig} = require('./config-text.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const os=require('node:os');
@@ -15,7 +16,7 @@ const path=require('node:path');
     await page.getByRole('heading',{name:'Tighten the release checklist'}).waitFor();
     await page.waitForFunction(()=>userSettings.ready&&!navigating);
   }
-  const read=async()=>JSON.parse(await fs.readFile(file,'utf8'));
+  const read=async()=>parseConfig(await fs.readFile(file,'utf8'));
   async function replace(config) {
     await fs.writeFile(file+'.editor',typeof config==='string'?config:JSON.stringify(config,null,2));
     await fs.rename(file+'.editor',file);

@@ -14,6 +14,7 @@ const keyHandlers = {
   toggleSidebar:()=>toggleSidebar(),
   changelog:()=>changelogView.open(),
   usage:()=>usageView.open(),
+  settingsFile:()=>settingsFile.open(),
   appSettings:()=>$('open-settings').click(),connection:()=>$('connect').click(),
   reloadThread:()=>reloadThread(),
   toggleToolActivity:()=>toggleToolActivity(),chatLayout:()=>nextChatLayout(),readerWidth:()=>toggleReaderWidth(),
@@ -94,6 +95,26 @@ function syncComposerBindings() {
   ComposerEngine.setInsertEscapes(keyBindings.filter(binding=>binding.id==='normal' && binding.keys.every(key=>key.length===1)).map(binding=>binding.keys.join('')),keyConfig.timeout);
 }
 function visibleAction(id,config) {return !(id.startsWith('draft') || ['navigator','conversation'].includes(id)) || Object.hasOwn(config.mappings,id);}
+const viewSequence = {keys:[], scope:'', timer:null};
+function viewKey(event, scopes) {
+  if (event.isComposing || event.keyCode === 229 || ['Control','Shift','Alt','Meta'].includes(event.key)) return null;
+  const token = Keymaps.eventKey(event), scope = scopes.join(' ');
+  const pending = viewSequence.scope === scope ? viewSequence.keys : [];
+  clearTimeout(viewSequence.timer); viewSequence.keys = []; viewSequence.scope = scope;
+  for (const keys of pending.length ? [[...pending, token], [token]] : [[token]]) {
+    const matches = keyBindings.filter(binding => scopes.includes(binding.scope) && keys.every((key, index) => binding.keys[index] === key));
+    if (!matches.length) continue;
+    const exact = matches.find(binding => binding.keys.length === keys.length);
+    if (exact) return exact.id;
+    viewSequence.keys = keys;
+    viewSequence.timer = setTimeout(() => { viewSequence.keys = []; }, keyConfig.timeout);
+    return 'pending';
+  }
+  return null;
+}
+function viewHint(entries) {
+  return entries.map(([ids, text]) => [ids.map(id => primaryMappingLabel(id)).filter(Boolean).join('/'), text]).filter(([keys]) => keys).map(entry => entry.join(' ')).join(' · ');
+}
 function clearKeySequence() {
   keySequence = [];
   keyCount = '';
@@ -134,7 +155,7 @@ function renderKeyHints() {
     $(id).title = label + keyHint(action);
   }
   $('find').title = 'Search captains and threads' + keyHint('centralSearch');
-  for (const [id, action] of [['new-thread-menu-button','newThread'], ['new-captain-menu-button','newCaptain'], ['open-notifications','notifications'], ['open-usage','usage'], ['open-settings','appSettings'], ['connect','connection'], ['help','help'], ['hide-sidebar','toggleSidebar']]) {
+  for (const [id, action] of [['new-thread-menu-button','newThread'], ['new-captain-menu-button','newCaptain'], ['open-notifications','notifications'], ['open-usage','usage'], ['open-settings','appSettings'], ['settings-edit-file','settingsFile'], ['edit-config','settingsFile'], ['connect','connection'], ['help','help'], ['hide-sidebar','toggleSidebar']]) {
     $(id).title = Keymaps.actions[action][0] + keyHint(action);
     $(id).dataset.key = primaryMappingLabel(action);
   }
@@ -146,6 +167,9 @@ function renderKeyHints() {
   $('chat-copy').title = 'Copy selection' + keyHint('yankSystem');
   $('active-keys').textContent = ['switchPane','reply','help'].map(id => (mappingLabel(id) || 'unmapped') + ' ' + Keymaps.actions[id][0].toLowerCase()).join(' · ');
   pickerHints();
+  $('usage-keys').textContent = viewHint([[['usageDown','usageUp'],'scroll'],[['usageRefresh'],'refresh']]);
+  $('changelog-keys').textContent = viewHint([[['changelogDown','changelogUp'],'move'],[['changelogOpen'],'open commit'],[['chatYank'],'copy hash']]);
+  workActivity.hints(); workActivity.attention?.hints();
   globalThis.CommandDiscovery?.refresh();
   globalThis.TreeActions?.hints();
   $('active-shortcuts').replaceChildren(...Object.entries(Keymaps.actions).filter(([id])=>visibleAction(id,keyConfig)).flatMap(([id, [label, scope]]) => {
@@ -196,7 +220,10 @@ async function saveKeymaps(config,revision=userSettings.revision) {
 $('keymaps-form').onsubmit = async event => {
   event.preventDefault();
   const mappings = {};
-  for (const input of $('keymaps-rows').querySelectorAll('input')) mappings[input.dataset.action] = input.value.trim() ? input.value.split('|').map(value => value.trim()) : [];
+  for (const input of $('keymaps-rows').querySelectorAll('input')) {
+    const id = input.dataset.action, keys = input.value.trim() ? input.value.split('|').map(value => value.trim()) : [], same = value => JSON.stringify(value) === JSON.stringify(keys);
+    if (!same(Keymaps.fallback(id, keyMac)) || same((keyRepairConfig ?? keyConfig).mappings[id])) mappings[id] = keys;
+  }
   await saveKeymaps({version:3, leader:$('map-leader').value, timeout:Number($('map-timeout').value), mappings},keyEditRevision);
 };
 $('reset-keymaps').onclick = async () => { if (await saveKeymaps(Keymaps.defaults(keyMac),keyEditRevision)) editKeymaps(); };
@@ -276,6 +303,7 @@ document.addEventListener('keydown', event => {
   if(localFind.key(event))return;
   const target = event.target;
   let {dialog,inComposer,scope} = effectiveScope(target);
+  if(settingsFile.editor.host.contains(target)) {clearKeySequence();return;}
   if(dialog===referenceDialog && dialog) {
     const token=Keymaps.eventKey(event);
     const binding=keyBindings.find(b=>['back','forward'].includes(b.id)&&b.keys.length===1&&b.keys[0]===token);

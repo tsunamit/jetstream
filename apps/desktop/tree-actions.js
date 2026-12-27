@@ -15,11 +15,10 @@ const treeMenu = {
   inside(event) { const box = this.dialog.getBoundingClientRect(); return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom; },
   key(event) {
     if (event.isComposing || event.keyCode === 229) return;
-    const control = event.ctrlKey && !event.metaKey && !event.altKey;
-    const step = event.key === 'ArrowDown' || control && event.key === 'n' ? 1 : event.key === 'ArrowUp' || control && event.key === 'p' ? -1 : 0;
-    if (!step && event.key !== 'Enter') return;
+    const action = viewKey(event, ['picker']), step = {pickerNext:1, pickerPrevious:-1}[action];
+    if (!step && action !== 'pickerOpen') return;
     event.preventDefault();
-    if (event.key === 'Enter') { if (!event.repeat) this.commit(); return; }
+    if (action === 'pickerOpen') { if (!event.repeat) this.commit(); return; }
     if (this.rows.length) { this.index = (this.index + step + this.rows.length) % this.rows.length; this.render(); }
   },
   commit() {
@@ -68,7 +67,7 @@ const treeMenu = {
     const query = $('tree-menu-query');
     query.value = edit ?? ''; query.placeholder = placeholder; query.setAttribute('aria-label', placeholder); query.maxLength = 200;
     $('tree-menu-list').hidden = this.edit;
-    $('tree-menu-keys').textContent = this.edit ? 'Enter save · Esc cancel' : '↑↓ move · Enter run · Esc close';
+    $('tree-menu-keys').textContent = this.edit ? 'Enter save · Esc cancel' : [viewHint([[['pickerNext', 'pickerPrevious'], 'move'], [['pickerOpen'], 'run']]), 'Esc close'].filter(Boolean).join(' · ');
     this.render();
     const box = $('navigator').getBoundingClientRect(), top = at?.top ?? anchor?.getBoundingClientRect().top ?? box.top;
     this.dialog.showModal();

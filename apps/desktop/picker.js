@@ -50,8 +50,7 @@ function closePickerHelp() {
 $('picker-help-toggle').onclick = openPickerHelp;
 $('picker-return').onclick = closePickerHelp;
 $('picker-tabs').onkeydown = event => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
-  const direction = {ArrowDown:1,j:1,ArrowUp:-1,k:-1}[event.key];
+  const direction = {pickerNext:1, pickerBrowseNext:1, pickerPrevious:-1, pickerBrowsePrevious:-1}[viewKey(event, ['picker', 'pickerBrowse'])];
   if (!direction) return;
   event.preventDefault();
   const buttons = [...$('picker-tabs').querySelectorAll('button:enabled')];

@@ -188,10 +188,10 @@ async function checkMenus(name, page, {press, heard, ids}) {
   await page.evaluate(() => { for (const [action, value] of [['markSwitch', 'none'], ['menuOpen', 'none']]) { $('sound-' + action).value = value; $('sound-' + action).onchange(); } });
   await press('Space h'); await loaded(); await heard([], 'None is silent when opening'); await key('Control+PageDown'); await loaded(); await heard([], 'None is silent between menus');
   await key('Control+PageUp'); await loaded(); await page.evaluate(() => { selected = pins.findIndex(id => id !== thread.id); }); await key('Enter'); await heard(['settle'], 'a choice whose own sound is None plays Settle');
-  await page.evaluate(() => { localStorage.removeItem(Sounds.key); window.dispatchEvent(new StorageEvent('storage', {key:Sounds.key, newValue:null})); });
+  await page.evaluate(() => { for (const [action, {sound}] of Object.entries(Sounds.actions)) { $('sound-' + action).value = sound; $('sound-' + action).onchange(); } });
   await page.evaluate(() => { $('sound-menuClose').value = 'none'; $('sound-menuClose').onchange(); });
   await press('Space h'); await loaded(); await key('Escape'); await heard(['lift'], 'None is silent when closing');
-  await page.evaluate(() => { localStorage.removeItem(Sounds.key); window.dispatchEvent(new StorageEvent('storage', {key:Sounds.key, newValue:null})); });
+  await page.evaluate(() => { for (const [action, {sound}] of Object.entries(Sounds.actions)) { $('sound-' + action).value = sound; $('sound-' + action).onchange(); } });
 }
 async function checkStartup(name, page) {
   await page.addInitScript(() => { window.startupSounds = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function() { startupSounds.push(this.src); return play.call(this); }; });
@@ -221,7 +221,7 @@ async function checkLockedVolume(context) {
   const host = spawn(process.execPath, [path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + webData, '--demo'], {stdio:['ignore', 'ignore', 'inherit'], env:{...process.env, CAPY_API_KEY:''}});
   let app, browser;
   try {
-    const launchApp = async () => { app = await _electron.launch({cwd:root, args:['.', '--demo', '--disable-gpu', '--user-data-dir=' + macData]}); return app.firstWindow(); };
+    const launchApp = async () => { app = await _electron.launch({cwd:root, env:{...process.env, HOME:macData}, args:['.', '--demo', '--disable-gpu', '--user-data-dir=' + macData]}); return app.firstWindow(); };
     await check('mac', await launchApp(), async () => { await app.close(); return launchApp(); });
     await app.close(); app = null;
 

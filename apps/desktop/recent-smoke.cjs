@@ -1,4 +1,5 @@
 const {_electron} = require('./test-support.cjs');
+const {parse:parseConfig} = require('./config-text.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -121,7 +122,7 @@ const path = require('node:path');
     const legacyFile=path.join(profile,'keymaps.json');
     await fs.writeFile(legacyFile,JSON.stringify(legacy)); await launch();
     assert.equal(await page.evaluate(() => keyConfig.mappings.reply[0]),'e');
-    assert.equal(JSON.parse(await fs.readFile(configFile,'utf8')).keymaps.version,3);
+    assert.equal(parseConfig(await fs.readFile(configFile,'utf8')).keymaps.version,3);
     assert.equal(JSON.parse(await fs.readFile(legacyFile,'utf8')).version,1);
     await normal(); await page.keyboard.type(',rd'); await page.locator('#picker[open]').waitFor(); await page.keyboard.press('Escape');
     await app.close(); app = null;

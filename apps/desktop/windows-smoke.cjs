@@ -1,4 +1,5 @@
 const {_electron}=require('./test-support.cjs');
+const {parse:parseConfig} = require('./config-text.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 (async()=>{
@@ -77,7 +78,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     assert.deepEqual(await restarted.evaluate(()=>({version:keyConfig.version,reply:keyConfig.mappings.reply,error:keyConfigIssue})),{version:3,reply:['e'],error:''});
     await restarted.locator('#conversation').focus();await restarted.keyboard.type(' wj');assert.equal(await restarted.evaluate(()=>composer.mode()),'insert');await restarted.keyboard.press('Escape');await restarted.keyboard.type('ijk');
     assert.deepEqual(await restarted.evaluate(()=>({pane,mode:composer.mode(),text:draft.value})),{pane:'composer',mode:'normal',text:''});
-    assert.equal(JSON.parse(await fs.readFile(configFile,'utf8')).keymaps.version,3);
+    assert.equal(parseConfig(await fs.readFile(configFile,'utf8')).keymaps.version,3);
     assert.equal(JSON.parse(await fs.readFile(legacyFile,'utf8')).version,2,'migration leaves the legacy file intact');
     console.log('PASS: separate reply window, spatial leader/Ctrl-W/Ctrl-hjkl navigation and boundaries, Insert safety, jk escape/undo/literal prefixes/timeout/paste, remaps, prompts/dialog/IME scope, narrow hidden rendering');
   } finally {await app?.close();await fs.rm(profile,{recursive:true,force:true});}
