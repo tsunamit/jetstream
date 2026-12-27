@@ -87,7 +87,7 @@ async function check(name, page, restart) {
   await page.evaluate(end => traverseHistory(end - historyIndex), end);
 
   await settings();
-  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight'], ['sound-markSwitch', 'flick', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight'], ['sound-jumpEnd', 'bump', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight']]);
+  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter'], ['sound-markSwitch', 'flick', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter'], ['sound-jumpEnd', 'bump', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter']]);
   if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'sound-settings-' + name + '.png')}); }
   await page.locator('.sound-row button').first().click(); await heard(['tap'], 'Preview plays the selected sound');
   const volume = () => page.evaluate(() => [Number($('sound-volume').value), $('sound-volume-level').textContent, localStorage.getItem(Sounds.volumeKey)]);
