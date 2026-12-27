@@ -18,6 +18,13 @@ test('Captain chat counts only current working crew, independent of queued repli
   d.threads.find(row=>row.id==='ask').parentId='b';
   assert.deepEqual(ids('a'),[]);
 });
+test('Captain pane lists every open subthread, with working and needs input first',()=>{
+  const {crew,crewOrder}=require('./activity-state.js');
+  const d=data([{id:'idle',status:'idle'},{id:'work',status:'working'},{id:'failed',status:'failed'},{id:'ask',status:'waiting',needsYou:true},{id:'old',status:'idle',archived:true},{id:'gone',status:'archived'}].map(item=>({...item,parentId:'a'})));
+  d.captains=[{id:'a',status:'idle'}];
+  assert.deepEqual(crewOrder(crew(d,'a')).map(row=>row.id),['work','ask','idle','failed']);
+  assert.deepEqual(crew(d,'idle'),[]);
+});
 const turn=(s,id,key,at=100)=>{
   s.frame(id,{event:'turn',data:{phase:'start'}},at-2);
   s.frame(id,{event:'transcript',id:'cursor-'+key,data:{id:key,source:'assistant',text:'Result '+key}},at-1);

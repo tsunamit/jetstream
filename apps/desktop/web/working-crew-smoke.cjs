@@ -38,7 +38,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-working-crew-'));
     const chat = () => page.evaluate(() => ({text:chatText().text, position:chatPosition, gap:transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight}));
 
     assert.equal(await crew.isVisible(), false);
-    await keys('Control+k'); assert.equal(await pane(), 'conversation', 'no pane to enter without working subthreads');
+    await keys('Control+k'); assert.equal(await pane(), 'conversation', 'no pane to enter without subthreads');
     await page.evaluate(() => { ConversationBuffer.follow(); showCrew(crewRows); }); await settle();
     assert.equal(await crew.locator('.crew-row').count(), 3, 'open by default');
     assert.ok(await top('#conversation-winbar') < await top('#crew-pane') && await top('#crew-pane') < await top('#transcript'), 'the pane sits between the title and the chat');
@@ -61,6 +61,10 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-working-crew-'));
     const first = await frames(); await page.waitForTimeout(400);
     assert.ok((await frames()).every((frame, index) => frame !== first[index]), 'the icons move');
     await shot('open');
+
+    await page.evaluate(() => showCrew([...crewRows, {...crewRows[0], id:'extra'}])); await settle();
+    assert.ok((await chat()).gap <= 2, 'the chat follows its tail when the pane grows');
+    await page.evaluate(() => showCrew(crewRows)); await settle(); assert.ok((await chat()).gap <= 2);
 
     await keys('Control+h'); assert.equal(await pane(), 'navigator');
     await keys('Control+l'); assert.equal(await pane(), 'conversation');
@@ -89,6 +93,16 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-working-crew-'));
     await crew.locator('.crew-row').first().click(); await page.waitForFunction(() => thread.id === 'crew-0' && !messageBusy);
     await keys('Control+o'); await page.waitForFunction(id => thread.id === id && !messageBusy, captain);
 
+    await page.evaluate(() => showCrew([{...crewRows[0], status:'idle', hasUnreads:true}, {...crewRows[1], status:'failed'}, crewRows[2], {...crewRows[0], id:'ask', code:'JET-4', status:'waiting', needsYou:true}, {...crewRows[0], id:'old', archived:true}]));
+    assert.deepEqual(await crew.locator('.crew-row').evaluateAll(nodes => nodes.map(node => node.dataset.id)), ['crew-2', 'ask', 'crew-0', 'crew-1'], 'working and needs input first, archived left out');
+    assert.equal(await page.locator('#crew-count').innerText(), '4 subthreads · 1 working');
+    assert.equal(await crew.locator('[data-id="crew-0"] .unread-dot').isVisible(), true);
+    assert.equal(await crew.locator('[data-id="crew-1"] [data-state="failed"]').isVisible(), true);
+    assert.equal(await crew.locator('[data-id="ask"] [data-state="input"]').isVisible(), true);
+    await page.evaluate(() => $('crew-pane').focus()); await settle(); assert.ok((await chat()).gap <= 2, 'the chat still follows its tail'); await shot('mixed');
+    await page.evaluate(() => showCrew(crewRows.map(item => ({...item, status:'idle'}))));
+    assert.equal(await crew.isVisible(), true, 'the pane stays when nothing is working'); assert.equal(await page.locator('#crew-count').innerText(), '3 subthreads');
+    assert.equal(await pane(), 'crew-pane');
     await page.evaluate(() => { workTree.enabled = true; workTree.lastSync = 0; showCrew(crewRows); workTree.enabled = false; });
     assert.deepEqual(await icons.allTextContents(), ['◇', '◇', '◇'], 'old data shows a still icon');
     await page.evaluate(() => showCrew(Array.from({length:40}, (_, index) => ({...crewRows[0], id:'many-' + index, code:'JET-' + (index + 1)}))));

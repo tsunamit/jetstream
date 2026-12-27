@@ -5,13 +5,20 @@
 #crew-pane[data-folded="true"] > #crew-winbar::before { content: "▸"; }
 #crew-pane[data-stale] #crew-count { color: var(--hl-warn); }
 #crew-list { max-height: 30vh; overflow: auto; overscroll-behavior: contain; padding: 3px 0; }
-.crew-row { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; gap: 0 1ch; align-items: center; padding: 1px var(--content-gutter,14px); cursor: pointer; }
-.crew-row > .work-indicator { display: grid; place-items: center; margin: 0; color: var(--hl-select); }
-#crew-pane[data-stale] .work-indicator { color: var(--hl-warn); }
-.crew-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-row { display: grid; grid-template-columns: 16px minmax(0,1fr) auto auto; gap: 0 1ch; align-items: center; padding: 1px var(--content-gutter,14px); cursor: pointer; }
+.crew-row .tree-work-slot { display: flex; justify-content: center; color: var(--hl-select); }
+.crew-row .thread-meta { display: flex; align-items: center; gap: 3px; }
+.crew-row :is(.work-indicator, .unread-label, .unread-dot, .attention-indicator) { margin: 0; }
+.crew-row .working + .unread-label .unread-dot { display: none; }
+.crew-row .attention-indicator { color: var(--hl-comment); }
+.crew-row .attention-indicator[data-state="input"], #crew-pane[data-stale] .work-indicator { color: var(--hl-warn); }
+.crew-row .attention-indicator[data-state="failed"] { color: var(--hl-error); }
+.crew-row .attention-indicator svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; }
+.crew-row .thread-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-row.thread-read .thread-name { opacity: .78; }
 .crew-detail { color: var(--hl-comment); white-space: nowrap; }
 .crew-row:hover { background: var(--hl-cursorline); }
 #crew-pane.workspace-active .crew-row[aria-selected="true"] { background: var(--hl-cursorline); box-shadow: inset 2px 0 var(--hl-select); }
 @media (max-width: 600px) {
-  .crew-detail { grid-column: 2; }
+  .crew-detail { grid-column: 2; grid-row: 2; }
 }

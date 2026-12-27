@@ -9,10 +9,12 @@
     if(item.queuedAt)return 'queued';
     return ['working','waiting','idle'].includes(item.status)?item.status:'unknown';
   }
-  function workingCrew(data,id){
+  function crew(data,id){
     if(!id||!data.captains.some(item=>item.id===id))return [];
-    return data.threads.filter(item=>item.parentId===id&&!item.isCaptain&&!item.archived&&item.status==='working');
+    return data.threads.filter(item=>item.parentId===id&&!item.isCaptain&&!item.archived&&item.status!=='archived');
   }
+  const workingCrew=(data,id)=>crew(data,id).filter(item=>item.status==='working');
+  const crewOrder=rows=>{const active=item=>item.status==='working'||needs(item);return [...rows.filter(active),...rows.filter(item=>!active(item))];};
   class State {
     constructor(){this.sent=new Map();this.finished=new Map();this.turns=new Map();this.delivered=new Set();}
     sentReply(id,at=Date.now()){
@@ -69,5 +71,5 @@
       return groups;
     }
   }
-  const api={State,columns,needs,lenses,status,contexts,workingCrew};if(typeof module!=='undefined')module.exports=api;else root.ActivityState=api;
+  const api={State,columns,needs,lenses,status,contexts,crew,crewOrder,workingCrew};if(typeof module!=='undefined')module.exports=api;else root.ActivityState=api;
 })(globalThis);
