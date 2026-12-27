@@ -76,6 +76,30 @@ if (process.argv[2] === '--host') {
     await page.waitForFunction(() => liveStream.state === 'streaming', null, {timeout:10000});
     push('status', {threadId:'a', status:'working'}); push('turn', {phase:'start'}); await until(/^Thinking/);
     push('run', {phase:'end'}); push('status', {threadId:'a', status:'idle'}); assert.equal((await until(/^Idle/)).tone, 'rest');
+    const retry = page.getByRole('button', {name:'Retry loading messages'});
+    assert.equal(await page.locator('#transcript :is(#newer,#message-health)').count(), 0);
+    assert.equal(await retry.isVisible(), false);
+    await shot('idle');
+    await page.evaluate(async () => {
+      window.restoreContent = client.content;
+      client.content = async () => { throw Error('History unavailable'); };
+      await loadMessages().catch(fail);
+    });
+    assert.match(await page.locator('#agent-phase').innerText(), /Retrying 1\/3/);
+    assert.equal(await retry.isVisible(), false);
+    await shot('retrying');
+    await page.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await loadMessages().catch(fail);
+      client.content = window.restoreContent;
+    });
+    assert.equal(await retry.isVisible(), true);
+    assert.equal(await page.locator('#agent-phase-label').innerText(), 'Idle');
+    await shot('failure');
+    await retry.focus(); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !messageBusy && $('message-health').classList.contains('sr-only'));
+    assert.equal(await retry.isVisible(), false);
+    assert.equal(await page.locator('#notice').innerText(), '');
+    await shot('recovered');
     await page.setViewportSize({width:390, height:800});
     push('turn', {phase:'start'}); push('tool_call', {callId:'long', name:'bash', text:'Running a very long command summary '.repeat(5)}); await until(/^Running tool/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); await shot('narrow');
