@@ -34,8 +34,34 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForFunction(()=>WorkingSpinner.stats.running());
     await page.waitForFunction(()=>document.querySelector('[data-id="fresh"] .work-indicator rect:nth-child(2)').getAttribute('opacity')==='0.6');
     await page.evaluate(()=>{for(let i=0;i<80;i++)fixtureRow('many-'+i,{status:'working',hasUnreads:false});});await page.waitForFunction(()=>WorkingSpinner.stats.hosts()===81);
-    const sample=await page.evaluate(async()=>{const start=performance.now(),frames=WorkingSpinner.stats.frames();await new Promise(resolve=>setTimeout(resolve,640));return {elapsed:performance.now()-start,frames:WorkingSpinner.stats.frames()-frames};});
-    assert.ok(sample.frames>0&&sample.frames<=Math.ceil(sample.elapsed/160)+1,'Instances share one capped frame clock: '+JSON.stringify(sample));assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('.work-indicator[data-frame]')].map(n=>n.dataset.frame)).size),1);console.log('Shared clock sample',JSON.stringify(sample));
+    await settle();
+    const sample=await page.evaluate(async()=>{
+      const icons=[...document.querySelectorAll('.work-indicator[data-frame]')];
+      const times=icons.map(()=>[]),start=performance.now();
+      const observer=new MutationObserver(changes=>{
+        for(const change of changes)times[icons.indexOf(change.target)].push(performance.now()-start);
+      });
+      observer.observe($('threads'),{subtree:true,attributes:true,attributeFilter:['data-frame']});
+      await new Promise(resolve=>setTimeout(resolve,800));
+      observer.disconnect();
+      const active=times.filter(t=>t.length);
+      const phases=new Set(icons.filter((_,i)=>times[i].length).map(icon=>icon.dataset.frame));
+      return {elapsed:performance.now()-start,counts:active.map(t=>t.length),phases:phases.size,
+        spread:Math.max(...active.map(t=>t[0]))-Math.min(...active.map(t=>t[0])),last:times.at(-1).length};
+    });
+    console.log('Independent clock sample',JSON.stringify(sample));
+    assert.ok(sample.counts.length>1&&sample.phases>1&&sample.spread>30);
+    assert.ok(sample.counts.every(n=>n>=3&&n<=Math.ceil(sample.elapsed/160)+1));
+    assert.equal(sample.last,0);
+    await page.waitForFunction(()=>Number(fixtureRows.get('fresh').button.querySelector('.work-indicator').dataset.frame)>1);
+    assert.ok(await page.evaluate(()=>{
+      const {button,item}=fixtureRows.get('fresh'),icon=button.querySelector('.work-indicator');
+      const before=Number(icon.dataset.frame);
+      icon.remove();
+      workIndicator(button,item);
+      const after=Number(button.querySelector('.work-indicator').dataset.frame);
+      return after===before||after===(before+1)%15;
+    }));
     await page.evaluate(()=>{for(const [id,row]of fixtureRows)if(id.startsWith('many-'))row.li.remove();});await page.waitForFunction(()=>WorkingSpinner.stats.hosts()===1);
     await page.evaluate(()=>{fixtureRows.get('fresh').li.style.transform='translateY(2000px)';});await page.waitForFunction(()=>!WorkingSpinner.stats.running());
     const offscreen=await page.evaluate(()=>WorkingSpinner.stats.frames());await page.waitForTimeout(220);assert.equal(await page.evaluate(()=>WorkingSpinner.stats.frames()),offscreen);
@@ -56,7 +82,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
       if(zoom===1){await page.locator('[data-id="zoom"]').scrollIntoViewIfNeeded();await settle();await capture('spinner-minimum.png');}
       assert.deepEqual(await page.evaluate(()=>({x:scrollX,y:scrollY,w:document.documentElement.scrollWidth<=innerWidth,h:document.documentElement.scrollHeight<=innerHeight})),{x:0,y:0,w:true,h:true});
     }
-    assert.deepEqual(errors,[]);console.log('PASS afterburner working indicator: fresh/stale/offline/archived/settled parity, unread/aria preservation, shared 81-instance clock, removal/offscreen stop, reduced motion, 16px footprint and 50–200% minimum-window root bounds');
+    assert.deepEqual(errors,[]);console.log('PASS working indicator: fresh/stale/offline/archived/settled parity, unread/aria preservation, independent visible clocks across 81 rows, remount continuity, removal/offscreen stop, reduced motion, 16px footprint and 50–200% minimum-window root bounds');
     async function clockState(){return page.evaluate(()=>({frames:WorkingSpinner.stats.frames(),frame:document.querySelector('[data-id="fresh"] .work-indicator').dataset.frame}));}
     async function settle(){await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));}
     async function capture(name){if(!process.argv[2])return;await fs.mkdir(process.argv[2],{recursive:true});const png=await app.evaluate(async({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];if(w.isVisible()||w.isFocused())throw Error('Visible test window');return(await w.capturePage()).toPNG().toString('base64');});await fs.writeFile(path.join(process.argv[2],name),Buffer.from(png,'base64'));}
