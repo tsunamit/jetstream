@@ -1,5 +1,6 @@
 (() => {
   const key = 'jetstream.theme';
+  const chatLayoutKey = 'jetstream.chatLayout';
   const spinnerKey = 'jetstream.workingSpinner';
   function save(name, value) {
     try { localStorage.setItem(name, value); }
@@ -13,7 +14,28 @@
     ['tokyo-night', 'Tokyo Night', 'Blue · Midnight'],
     ['classic', 'Classic', 'Sage · Charcoal']
   ];
+  const chatLayouts = [
+    ['compact', 'Compact', 'Dense rows with names in a side column'],
+    ['bubbles', 'Bubbles', 'Yours on the right, replies on the left'],
+    ['cards', 'Cards', 'A box for each message, work in between'],
+    ['page', 'Page', 'Yours as headings, replies as body text']
+  ];
   const root = document.documentElement;
+  function applyChatLayout(value) {
+    const id = chatLayouts.some(([id]) => id === value) ? value : 'compact';
+    if (root.dataset.chatLayout === id) return;
+    const update = () => { root.dataset.chatLayout = id; };
+    if (window.ConversationBuffer) ConversationBuffer.relayout(update); else update();
+    const radio = document.querySelector(`#chat-layout-options input[value="${id}"]`);
+    if (radio) radio.checked = true;
+  }
+  window.nextChatLayout = () => {
+    const at = chatLayouts.findIndex(([id]) => id === root.dataset.chatLayout);
+    const [id, name] = chatLayouts[(at + 1) % chatLayouts.length];
+    applyChatLayout(id);
+    save(chatLayoutKey, id);
+    say('Chat layout: ' + name, 3000);
+  };
   function apply(value) {
     root.dataset.theme = themes.some(([id]) => id === value) ? value : 'orbit';
     const radio = document.querySelector(`#theme-options input[value="${root.dataset.theme}"]`);
@@ -22,8 +44,10 @@
     if (meta) meta.content = getComputedStyle(root).getPropertyValue('--hl-normal').trim();
   }
   try { apply(localStorage.getItem(key)); } catch { apply(null); }
+  try { applyChatLayout(localStorage.getItem(chatLayoutKey)); } catch { applyChatLayout(null); }
   window.addEventListener('storage', event => {
     if (event.key === key || event.key === null) apply(event.newValue);
+    if (event.key === chatLayoutKey || event.key === null) applyChatLayout(event.newValue);
   });
   document.addEventListener('DOMContentLoaded', () => {
     const dialog = document.getElementById('app-settings');
@@ -57,6 +81,18 @@
         save(key, id);
       };
       options.append(label);
+    }
+    for (const [id, name, description] of chatLayouts) {
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="radio" name="chat-layout" value="${id}">
+        <span><strong>${name}</strong><small>${description}</small></span>`;
+      const radio = label.querySelector('input');
+      radio.checked = id === root.dataset.chatLayout;
+      radio.onchange = () => {
+        applyChatLayout(id);
+        save(chatLayoutKey, id);
+      };
+      document.getElementById('chat-layout-options').append(label);
     }
     document.getElementById('open-settings').onclick = () => {
       dialog.showModal();

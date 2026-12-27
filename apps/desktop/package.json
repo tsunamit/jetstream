@@ -72,6 +72,7 @@
     "status-usage-smoke": "node web/status-usage-smoke.cjs",
     "usage-smoke": "node web/usage-smoke.cjs",
     "sounds-smoke": "node web/sounds-smoke.cjs",
+    "chat-layout-smoke": "node web/chat-layout-smoke.cjs",
     "bars-smoke": "node web/bars-smoke.cjs"
   },
   "devDependencies": {
