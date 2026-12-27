@@ -19,11 +19,9 @@ Jetstream wraps your preferred providers (that have APIs). Use their coding agen
 - **Jump list:** go back and forward through threads with `Ctrl` + `o` / `i`
 - **Vim replies:** motions, text objects, registers, macros and dot repeat
 - **New threads:** write a thread or captain in a buffer, `:wq` to create it
-- **Folds:** fold and unfold tool output
 - **Message actions:** copy, quote or fork from any message, edit and resend your own
 - **Notifications:** a banner when a thread finishes, fails or needs you
 - **Usage:** subscription limits, cloud usage, and device RAM and disk
-- **Key hints:** pause after a key to see what comes next
 - **Customization:** [remap every key](apps/desktop/CONFIG.md), and pick themes, fonts, chat layouts and sounds
 - **Mac and web:** same app and keybinds in both
 
@@ -89,6 +87,7 @@ Prefer a browser? Run `npm run web`, then open http://127.0.0.1:4310.
 
 ## Future work
 
-- Claude Code
-- Codex
-- OpenCode
+- Build a more comprehensive API interface
+- Support for Claude Code
+- Support for Codex
+- Support for Antigravity
