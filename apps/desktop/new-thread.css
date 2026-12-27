@@ -17,7 +17,7 @@
 #create-editor[data-kind=captain] .cm-line:first-child { color: var(--hl-info); font-weight: 700; }
 #create-error { padding: 3px 24px; color: var(--hl-error); }
 #create-error:empty { display: none; }
-.create-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 17px; background: var(--hl-normal-nc); border-top: 1px solid var(--hl-border); }
+.create-actions { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 0 17px; background: var(--hl-normal-nc); border-top: 1px solid var(--hl-border); }
 .create-actions button { border: 0; }
 #create-submit { color: var(--hl-select); }
 #threads [data-kind=draft] .thread-name, #threads [data-kind=draft] .thread-meta { color: var(--hl-warn); }
@@ -30,7 +30,7 @@
 #create-results>div { display: flex; justify-content: space-between; gap: 14px; padding: 3px 14px; cursor: pointer; }
 #create-results [aria-selected=true] { background: var(--hl-select); color: var(--hl-select-fg); }
 #create-preview { margin: 0; padding: 7px 14px; white-space: pre-wrap; overflow: auto; color: var(--hl-comment); }
-#create-picker-hint { margin: 0; padding: 4px 14px; border-top: 1px solid var(--hl-border); }
+#create-picker-hint { margin: 0; padding: 3px 14px; border-top: 1px solid var(--hl-border); }
 @media(max-width:720px) {
   #create-fields button { grid-template-columns: 11ch minmax(0,1fr) auto; padding-left: 14px; }
   #create-fields .create-why { display: none; }

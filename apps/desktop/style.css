@@ -150,14 +150,15 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 }
 ::highlight(local-find-all) { background: #c6a34c35; }
 ::highlight(local-find-current) { background: #d2ae61; color: #121416; }
-.local-find-bar { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px; margin: 4px 0 0; border: 1px solid var(--border, #454950); background: var(--panel, #1b1e22);  }
+.local-find-bar { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: var(--bar-height); padding: 2px 10px; margin: 4px 0 0; border: 0; border-top: 1px solid var(--border, #454950); background: var(--panel, #1b1e22);  }
 .local-find-bar label { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 .local-find-bar input { width: 200px; max-width: 100%; min-width: 0; }
+.local-find-bar :is(button,input) { margin: 0; padding-block: 0; }
 .local-find-bar output { overflow-wrap: anywhere; }
 .local-find-bar.committed input { width: 120px; }
 #statusline>[hidden]{display:none}
 #statusline:has(>#status-model:not([hidden]))>#status-context{flex-basis:80px}
-#status-model{display:flex;align-items:center;gap:2ch;padding:3px 10px;min-width:0;border:0;background:transparent;color:var(--ink);white-space:nowrap}
+#status-model{display:flex;align-items:center;gap:2ch;min-width:0;border:0;background:transparent;color:var(--ink);white-space:nowrap}
 #status-model:disabled{opacity:1;cursor:default}
 #status-model[data-next=true] .status-model-name{color:var(--hl-select)}
 #status-model .status-strength{color:var(--muted)}
@@ -175,7 +176,6 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 .usage-row{display:grid;grid-template-columns:minmax(7ch,max-content) 10ch max-content minmax(0,1fr);gap:0 1.5ch;align-items:center}
 .usage-row .usage-bar{width:10ch}
 @media(max-width:900px){
- #status-model{padding:2px 7px}
  #status-model :is(.status-strength,.usage-bar){display:none}
 }
 @media(max-width:600px){

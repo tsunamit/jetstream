@@ -39,6 +39,8 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-working-crew-'));
 
     assert.equal(await crew.isVisible(), false);
     await keys('Control+k'); assert.equal(await pane(), 'conversation', 'no pane to enter without subthreads');
+    const boxes = await page.evaluate(() => { const box = node => { const {width, height} = node.getBoundingClientRect(); return [width, height]; }, style = getComputedStyle($('conversation'), '::after'); return {chat:box($('conversation')), outline:[parseFloat(style.width), parseFloat(style.height)], widths:[$('conversation-winbar'), transcript].map(node => box(node)[0])}; });
+    assert.deepEqual(boxes.outline, boxes.chat, 'the outline covers the whole chat window'); assert.deepEqual(boxes.widths, [boxes.chat[0], boxes.chat[0]], 'the outline takes no room');
     await page.evaluate(() => { ConversationBuffer.follow(); showCrew(crewRows); }); await settle();
     assert.equal(await crew.locator('.crew-row').count(), 3, 'open by default');
     assert.ok(await top('#conversation-winbar') < await top('#crew-pane') && await top('#crew-pane') < await top('#transcript'), 'the pane sits between the title and the chat');

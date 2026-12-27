@@ -68,7 +68,8 @@
     "live-updates-smoke": "node web/live-updates-smoke.cjs",
     "status-usage-smoke": "node web/status-usage-smoke.cjs",
     "usage-smoke": "node web/usage-smoke.cjs",
-    "sounds-smoke": "node web/sounds-smoke.cjs"
+    "sounds-smoke": "node web/sounds-smoke.cjs",
+    "bars-smoke": "node web/bars-smoke.cjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",
