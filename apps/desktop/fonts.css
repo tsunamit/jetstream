@@ -6,7 +6,10 @@
 @font-face{font-family:'Iosevka Term';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/iosevka-term-700-normal.woff2) format('woff2');unicode-range:U+0020-024F,U+02B0-03FF,U+1E00-1EFF,U+2000-209F,U+20A0-20C0,U+2100-27BF,U+FFFD}
 @font-face{font-family:'Iosevka Roomy';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/iosevka-roomy-400-normal.woff2) format('woff2');unicode-range:U+0020-024F,U+02B0-03FF,U+1E00-1EFF,U+2000-209F,U+20A0-20C0,U+2100-27BF,U+FFFD}
 @font-face{font-family:'Iosevka Roomy';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/iosevka-roomy-700-normal.woff2) format('woff2');unicode-range:U+0020-024F,U+02B0-03FF,U+1E00-1EFF,U+2000-209F,U+20A0-20C0,U+2100-27BF,U+FFFD}
+@font-face{font-family:'Iosevka Roomy Classic';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/iosevka-roomy-classic-400-normal.woff2) format('woff2');unicode-range:U+0020-024F,U+02B0-03FF,U+1E00-1EFF,U+2000-209F,U+20A0-20C0,U+2100-27BF,U+FFFD}
+@font-face{font-family:'Iosevka Roomy Classic';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/iosevka-roomy-classic-700-normal.woff2) format('woff2');unicode-range:U+0020-024F,U+02B0-03FF,U+1E00-1EFF,U+2000-209F,U+20A0-20C0,U+2100-27BF,U+FFFD}
 [data-font="jetbrains-mono"] { --ui-font: 'JetBrains Mono',var(--system-font); }
 [data-font="iosevka-term"] { --ui-font: 'Iosevka Term',var(--system-font); }
 [data-font="iosevka-roomy"] { --ui-font: 'Iosevka Roomy',var(--system-font); }
+[data-font="iosevka-roomy-classic"] { --ui-font: 'Iosevka Roomy Classic',var(--system-font); }
 [data-font="system"] { --ui-font: var(--system-font); }

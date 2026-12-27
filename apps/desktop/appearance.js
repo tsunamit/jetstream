@@ -21,6 +21,7 @@
     ['jetbrains-mono', 'JetBrains Mono', 'Wide · Tall lowercase'],
     ['iosevka-term', 'Iosevka Term', 'Narrow · More text per line'],
     ['iosevka-roomy', 'Iosevka Roomy', 'Iosevka · Wider, clearer 1 and l'],
+    ['iosevka-roomy-classic', 'Iosevka Roomy Classic', 'Iosevka · Wider, normal 1 and l'],
     ['system', 'System', 'Default on this device']
   ];
   const chatLayouts = [

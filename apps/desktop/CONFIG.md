@@ -7,8 +7,8 @@ Deep Orbit (true black), Light Orbit, OLED, Tokyo Night and Classic (the origina
 immediately and stay in local storage for this browser or desktop profile.
 They do not change the host config or other devices.
 
-**Settings → Appearance → Font** picks JetBrains Mono, Iosevka Term, Iosevka Roomy
-or System (the device's own monospace font). The web app starts with JetBrains Mono and the Mac
+**Settings → Appearance → Font** picks JetBrains Mono, Iosevka Term, Iosevka Roomy,
+Iosevka Roomy Classic or System (the device's own monospace font). The web app starts with JetBrains Mono and the Mac
 app with System. The choice also stays in local storage for this browser or
 desktop profile. To add a bundled font, see [Fonts](README.md#fonts).
 
