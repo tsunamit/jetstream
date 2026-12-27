@@ -9,26 +9,46 @@
     const heat=.4*level+.6*flicker[(tick+i*4)%flicker.length];
     return base+(1-base)*heat;
   }).map(value=>Math.min(1,value/.75)));
-  let timer=0,index=0,frames=0;
-  const stats={frames:()=>frames,hosts:()=>hosts.size,running:()=>!!timer};
-  function render(host,dots){
+  let frames=0;
+  const stats={frames:()=>frames,hosts:()=>hosts.size,running:()=>[...hosts.values()].some(record=>record.timer)};
+  function offsetFor(key){
+    let hash=2166136261;
+    for(let i=0;i<key.length;i++)hash=Math.imul(hash^key.charCodeAt(i),16777619);
+    return (hash>>>0)%(INTERVAL*FRAMES.length);
+  }
+  function render(record,elapsed){
+    const {host,dots,index:previous}=record;
+    const index=Math.floor(elapsed/INTERVAL)%FRAMES.length;
+    if(previous===index)return;
+    record.index=index;
     host.dataset.frame=index;
-    FRAMES[index].forEach((opacity,i)=>dots[i].setAttribute('opacity',opacity));
+    FRAMES[index].forEach((opacity,i)=>{
+      if(FRAMES[previous]?.[i]!==opacity)dots[i].setAttribute('opacity',opacity);
+    });
+    frames++;
   }
-  function paint(next){index=next;frames++;for(const [host,record] of hosts)render(host,record.dots);}
-  function prune(){for(const [host,record] of hosts)if(host.isConnected)record.connected=true;else if(record.connected){observer.unobserve(host);hosts.delete(host);}}
-  function eligible(){
-    if(document.hidden||motion.matches||!navigator.onLine)return false;
-    for(const record of hosts.values())if(record.visible)return true;
-    return false;
+  function tick(record){
+    const elapsed=performance.now()+record.offset;
+    render(record,elapsed);
+    record.timer=setTimeout(()=>tick(record),Math.ceil(INTERVAL-elapsed%INTERVAL));
   }
-  function reconcile(){
-    prune();
-    if(eligible()){if(!timer)timer=setInterval(()=>paint((index+1)%FRAMES.length),INTERVAL);}
-    else {clearInterval(timer);timer=0;if(motion.matches&&index)paint(0);}
+  function update(record){
+    if(record.visible&&!document.hidden&&!motion.matches&&navigator.onLine){
+      if(!record.timer)tick(record);
+    }else{
+      clearTimeout(record.timer);
+      record.timer=0;
+      if(motion.matches)render(record,0);
+    }
   }
-  const observer=new IntersectionObserver(entries=>{for(const e of entries){const record=hosts.get(e.target);if(record)record.visible=e.isIntersecting;}reconcile();});
-  function mount(host){
+  function reconcile(){for(const record of hosts.values())update(record);}
+  const observer=new IntersectionObserver(entries=>{
+    for(const e of entries){
+      const record=hosts.get(e.target);
+      if(record){record.visible=e.isIntersecting;update(record);}
+    }
+  });
+  function mount(host,key='agent-phase'){
     if(hosts.has(host))return;
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 16 16');
@@ -42,11 +62,22 @@
     });
     svg.append(...dots);
     host.replaceChildren(svg);
-    render(host,dots);
-    hosts.set(host,{dots,visible:false,connected:host.isConnected});observer.observe(host);queueMicrotask(()=>{if(!host.isConnected)unmount(host);else reconcile();});reconcile();
+    const record={host,dots,offset:offsetFor(key),visible:false,timer:0};
+    hosts.set(host,record);
+    render(record,motion.matches?0:performance.now()+record.offset);
+    observer.observe(host);
+    if(!host.isConnected)queueMicrotask(()=>{if(!host.isConnected)unmount(host);});
   }
-  function unmount(host){observer.unobserve(host);hosts.delete(host);delete host.dataset.frame;host.replaceChildren();reconcile();}
-  new MutationObserver(reconcile).observe(document.body,{childList:true,subtree:true});
+  function unmount(host){
+    clearTimeout(hosts.get(host)?.timer);
+    observer.unobserve(host);
+    hosts.delete(host);
+    delete host.dataset.frame;
+    host.replaceChildren();
+  }
+  new MutationObserver(changes=>{
+    if(changes.some(change=>change.removedNodes.length))for(const host of hosts.keys())if(!host.isConnected)unmount(host);
+  }).observe(document.body,{childList:true,subtree:true});
   motion.addEventListener('change',reconcile);document.addEventListener('visibilitychange',reconcile);window.addEventListener('offline',reconcile);window.addEventListener('online',reconcile);
   root.WorkingSpinner={mount,unmount,stats};
 })(globalThis);
