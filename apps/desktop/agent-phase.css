@@ -17,16 +17,15 @@
 #agent-phase[data-tone="history"] > :not(#message-health,#newer) { display: none; }
 #agent-phase .work-indicator { display: grid; place-items: center; height: 1lh; flex-shrink: 0; margin: 0; }
 #working-crew {
-  min-width: 0;
-  background: var(--hl-normal-nc);
+  margin-top: 14px;
+  padding: 7px var(--content-gutter,14px);
   border-top: 1px solid var(--hl-border);
-  padding: 0 var(--content-gutter,14px);
 }
-#working-crew summary { cursor: pointer; padding: 4px 0; color: var(--hl-select); }
-#working-crew[data-stale] summary { color: var(--hl-warn); }
-#working-crew ul { margin: 0; padding: 0 0 4px 2ch; max-height: 20vh; overflow: auto; }
-#working-crew li { display: flex; flex-wrap: wrap; gap: 0 2ch; padding: 2px 0; overflow-wrap: anywhere; }
-#working-crew li span { color: var(--hl-comment); margin-left: auto; }
+#working-crew[hidden] { display: none; }
+#working-crew .tool-name { color: var(--hl-select); }
+#working-crew[data-stale] .tool-name { color: var(--hl-warn); }
+#working-crew [data-reference] { color: var(--hl-comment); text-decoration: none; }
+#working-crew .crew-name { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 #agent-phase-elapsed { font-variant-numeric: tabular-nums; }
 #agent-phase-elapsed:empty { display: none; }
 #agent-phase-detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

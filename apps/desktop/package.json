@@ -59,6 +59,7 @@
     "html-smoke": "node web/html-smoke.cjs",
     "attachments-smoke": "node web/attachments-smoke.cjs",
     "agent-phase-smoke": "node web/agent-phase-smoke.cjs",
+    "working-crew-smoke": "node web/working-crew-smoke.cjs",
     "yank-smoke": "node web/yank-smoke.cjs",
     "changelog-smoke": "node web/changelog-smoke.cjs",
     "tree-actions-smoke": "node web/tree-actions-smoke.cjs",
