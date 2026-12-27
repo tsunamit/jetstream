@@ -65,7 +65,7 @@ if (process.argv[2] === '--host') {
 
     await load();
     assert.equal(await ids(), 'b a c d e cap', 'Capy pins lead the tree');
-    assert.deepEqual(await page.locator('.tree-section').allTextContents(), ['PINNED', 'THREADS · MY ORDER', 'CAPTAINS · MY ORDER']);
+    assert.deepEqual(await page.locator('.tree-section').allTextContents(), ['PINNED', 'THREADS', 'CAPTAINS']);
     await page.evaluate(() => {
       const data = workTree.state.data;
       const queuedAt = new Date().toISOString();

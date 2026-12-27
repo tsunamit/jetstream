@@ -70,7 +70,7 @@ function workIndicator(button,item,fresh = true,key = 'tree:'+button.dataset.id)
   else if(attention)badge('!','Needs input');
   else if(queued)badge('◷','Queued (last poll)');
 }
-const sortNames={recent:'recent',name:'name',status:'status',manual:'my order'};
+const sortNames={recent:'recent',name:'name',status:'status'};
 const workTree = {
   enabled:false, state:new WorkTree.State(), config:WorkTree.defaults(), loaded:false, busy:null, timer:null,
   async activate(){
@@ -148,7 +148,7 @@ const workTree = {
     const rows=newThread.treeRows(this.state.rows(this.config,project));
     for(const row of rows){
       const li=document.createElement('li');li.setAttribute('role','none');
-      if(row.section){li.className='tree-section';li.textContent=(row.section+(row.section==='pinned'?'':' · '+sortNames[this.config.sort])).toUpperCase();list.append(li);continue;}
+      if(row.section){li.className='tree-section';li.textContent=(row.section+(row.section==='pinned'||this.config.sort==='manual'?'':' · '+sortNames[this.config.sort])).toUpperCase();list.append(li);continue;}
       const item=row.item,b=document.createElement('button');b.dataset.id=item.id;b.dataset.parent=row.parent||'';b.className='tree-row';b.classList.toggle('tree-context',Boolean(row.context));b.style.paddingLeft=(8+row.depth*28)+'px';
       b.style.setProperty('--tree-depth',row.depth);
       b.dataset.kind=item.isDraft?'draft':item.isProject?'project':item.isCaptain?'captain':'thread';
