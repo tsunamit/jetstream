@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const {_electron, chromium} = require('playwright-core');
+const {_electron, chromium} = require('../test-support.cjs');
 
 const root = path.resolve(__dirname, '..');
 const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(file => fs.existsSync(file));

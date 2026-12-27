@@ -7,35 +7,17 @@
   const readerLimitKey = 'jetstream.limitReaderWidth';
   const readerWidthKey = 'jetstream.readerWidth';
   const spinnerKey = 'jetstream.workingSpinner';
-  function save(name, value) {
-    try { localStorage.setItem(name, value); }
-    catch { document.getElementById('theme-storage').textContent = 'Storage unavailable. Changes apply to this tab only.'; }
+  const keys = {theme:key, font:fontKey, chatLayout:chatLayoutKey, lineHeight:lineHeightKey, letterSpacing:letterSpacingKey, limitReaderWidth:readerLimitKey, readerWidth:readerWidthKey, workingSpinner:spinnerKey};
+  function store(setting, value) {
+    try { if (value === undefined) localStorage.removeItem(keys[setting]); else localStorage.setItem(keys[setting], value); } catch {}
   }
-  const themes = [
-    ['deep-orbit', 'Deep Orbit', 'Electric blue · Black'],
-    ['orbit', 'Orbit', 'Electric blue · Obsidian'],
-    ['light-orbit', 'Light Orbit', 'Electric blue · Slate'],
-    ['oled', 'OLED', 'Mint · True black'],
-    ['tokyo-night', 'Tokyo Night', 'Blue · Midnight'],
-    ['classic', 'Classic', 'Sage · Charcoal']
-  ];
-  const fonts = [
-    ['jetbrains-mono', 'JetBrains Mono', 'Wide · Tall lowercase'],
-    ['iosevka-term', 'Iosevka Term', 'Narrow · More text per line'],
-    ['iosevka-roomy', 'Iosevka Roomy', 'Iosevka · More room per letter'],
-    ['system', 'System', 'Default on this device']
-  ];
-  const chatLayouts = [
-    ['compact', 'Compact', 'Dense rows with names in a side column'],
-    ['bubbles', 'Bubbles', 'Yours on the right, replies on the left'],
-    ['cards', 'Cards', 'A box for each message, work in between'],
-    ['page', 'Page', 'Yours as headings, replies as body text']
-  ];
-  const letterSpacings = [
-    ['narrow', 'Narrow', 'Closer together'],
-    ['standard', 'Standard', 'As drawn'],
-    ['wide', 'Wide', 'More room']
-  ];
+  function save(setting, value) {
+    if (Preferences.appearance[setting].min) value = Number(value);
+    store(setting, value);
+    shown[setting] = String(value);
+    savePreference('appearance', setting, value);
+  }
+  const {themes, fonts, chatLayouts, letterSpacings} = Preferences;
   const root = document.documentElement;
   function respace(update) {
     if (window.ConversationBuffer) ConversationBuffer.relayout(update); else update();
@@ -74,18 +56,18 @@
   window.toggleReaderWidth = () => {
     const on = !root.hasAttribute('data-limit-reader');
     applyReaderLimit(String(on));
-    save(readerLimitKey, on);
-    say(on ? 'Reader width: up to ' + document.getElementById('reader-width').value + ' characters' : 'Reader width: full', 3000);
+    save('limitReaderWidth', on);
+    say(on ? 'Reader width: up to ' + document.getElementById('reader-width-level').textContent + ' characters' : 'Reader width: full', 3000);
   };
   function applyFont(value) {
-    root.dataset.font = fonts.some(([id]) => id === value) ? value : 'iosevka-roomy';
+    root.dataset.font = fonts.some(([id]) => id === value) ? value : Preferences.appearance.font.fallback;
     const radio = document.querySelector(`#font-options input[value="${root.dataset.font}"]`);
     if (radio) radio.checked = true;
     const family = getComputedStyle(root).getPropertyValue('--ui-font');
     document.fonts.load(`14px ${family}`).catch(() => {}).then(() => window.dispatchEvent(new Event('ui-font-change')));
   }
   function applyChatLayout(value) {
-    const id = chatLayouts.some(([id]) => id === value) ? value : 'bubbles';
+    const id = chatLayouts.some(([id]) => id === value) ? value : Preferences.appearance.chatLayout.fallback;
     if (root.dataset.chatLayout === id) return;
     const update = () => { root.dataset.chatLayout = id; };
     if (window.ConversationBuffer) ConversationBuffer.relayout(update); else update();
@@ -96,7 +78,7 @@
     const at = chatLayouts.findIndex(([id]) => id === root.dataset.chatLayout);
     const [id, name] = chatLayouts[(at + 1) % chatLayouts.length];
     applyChatLayout(id);
-    save(chatLayoutKey, id);
+    save('chatLayout', id);
     say('Chat layout: ' + name, 3000);
   };
   function apply(value) {
@@ -113,15 +95,30 @@
   try { applyLetterSpacing(localStorage.getItem(letterSpacingKey)); } catch { applyLetterSpacing(null); }
   try { applyReaderLimit(localStorage.getItem(readerLimitKey)); } catch { applyReaderLimit(null); }
   try { applyReaderWidth(localStorage.getItem(readerWidthKey)); } catch { applyReaderWidth(null); }
-  window.addEventListener('storage', event => {
-    if (event.key === readerLimitKey || event.key === null) applyReaderLimit(event.newValue);
-    if (event.key === readerWidthKey || event.key === null) applyReaderWidth(event.newValue);
-    if (event.key === lineHeightKey || event.key === null) applyLineHeight(event.newValue);
-    if (event.key === letterSpacingKey || event.key === null) applyLetterSpacing(event.newValue);
-    if (event.key === fontKey || event.key === null) applyFont(event.newValue);
-    if (event.key === key || event.key === null) apply(event.newValue);
-    if (event.key === chatLayoutKey || event.key === null) applyChatLayout(event.newValue);
-  });
+  const appliers = {theme:apply, font:applyFont, chatLayout:applyChatLayout, lineHeight:applyLineHeight, letterSpacing:applyLetterSpacing, limitReaderWidth:applyReaderLimit, readerWidth:applyReaderWidth};
+  const shown = {};
+  window.Appearance = {
+    stored() {
+      const values = {};
+      for (const [setting, name] of Object.entries(keys)) {
+        let text = null;
+        try { text = localStorage.getItem(name); } catch {}
+        if (text === null) continue;
+        values[setting] = setting === 'limitReaderWidth' ? text !== 'false' : Preferences.appearance[setting].min ? Number(text) : text;
+      }
+      return Preferences.valid(values);
+    },
+    apply(values) {
+      for (const setting of Object.keys(keys)) {
+        store(setting, values[setting]);
+        const value = values[setting] === undefined ? null : String(values[setting]);
+        if (Object.hasOwn(shown, setting) && shown[setting] === value) continue;
+        shown[setting] = value;
+        appliers[setting]?.(value);
+      }
+    },
+    status(text) { document.getElementById('theme-storage').textContent = text; }
+  };
   document.addEventListener('DOMContentLoaded', () => {
     const dialog = document.getElementById('app-settings');
     const options = document.getElementById('theme-options');
@@ -132,13 +129,11 @@
       WorkingSpinner.setStyle(style);
     }
     try { applySpinner(localStorage.getItem(spinnerKey)); } catch { applySpinner(null); }
-    window.addEventListener('storage', event => {
-      if (event.key === spinnerKey || event.key === null) applySpinner(event.newValue);
-    });
+    appliers.workingSpinner = applySpinner;
     for (const radio of spinners) {
       radio.onchange = () => {
         applySpinner(radio.value);
-        save(spinnerKey, radio.value);
+        save('workingSpinner', radio.value);
       };
     }
     for (const [id, name, description] of themes) {
@@ -151,7 +146,7 @@
       radio.checked = id === root.dataset.theme;
       radio.onchange = () => {
         apply(id);
-        save(key, id);
+        save('theme', id);
       };
       options.append(label);
     }
@@ -163,7 +158,7 @@
       radio.checked = id === root.dataset.font;
       radio.onchange = () => {
         applyFont(id);
-        save(fontKey, id);
+        save('font', id);
       };
       document.getElementById('font-options').append(label);
     }
@@ -175,22 +170,22 @@
       radio.checked = id === root.dataset.letterSpacing;
       radio.onchange = () => {
         applyLetterSpacing(id);
-        save(letterSpacingKey, id);
+        save('letterSpacing', id);
       };
       document.getElementById('letter-spacing-options').append(label);
     }
     const lineHeight = document.getElementById('line-height');
     lineHeight.oninput = () => applyLineHeight(lineHeight.value);
-    lineHeight.onchange = () => save(lineHeightKey, lineHeight.value);
+    lineHeight.onchange = () => save('lineHeight', lineHeight.value);
     try { applyLineHeight(localStorage.getItem(lineHeightKey)); } catch { applyLineHeight(null); }
     const limitReader = document.getElementById('limit-reader');
     limitReader.onchange = () => {
       applyReaderLimit(String(limitReader.checked));
-      save(readerLimitKey, limitReader.checked);
+      save('limitReaderWidth', limitReader.checked);
     };
     const readerWidth = document.getElementById('reader-width');
     readerWidth.oninput = () => applyReaderWidth(readerWidth.value);
-    readerWidth.onchange = () => save(readerWidthKey, readerWidth.value);
+    readerWidth.onchange = () => save('readerWidth', readerWidth.value);
     try { applyReaderLimit(localStorage.getItem(readerLimitKey)); } catch { applyReaderLimit(null); }
     try { applyReaderWidth(localStorage.getItem(readerWidthKey)); } catch { applyReaderWidth(null); }
     for (const [id, name, description] of chatLayouts) {
@@ -201,7 +196,7 @@
       radio.checked = id === root.dataset.chatLayout;
       radio.onchange = () => {
         applyChatLayout(id);
-        save(chatLayoutKey, id);
+        save('chatLayout', id);
       };
       document.getElementById('chat-layout-options').append(label);
     }
@@ -214,7 +209,7 @@
       for (const icon of document.querySelectorAll('#spinner-options .work-indicator')) WorkingSpinner.unmount(icon);
     });
     document.getElementById('close-settings').onclick = () => dialog.close();
-    for (const [id, target] of [['settings-keymaps','keymaps-button'], ['settings-help','help']]) {
+    for (const [id, target] of [['settings-keymaps','keymaps-button'], ['settings-help','help'], ['settings-edit-file','edit-config']]) {
       document.getElementById(id).onclick = () => {
         dialog.close();
         document.getElementById(target).click();

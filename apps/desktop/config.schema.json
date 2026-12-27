@@ -3,13 +3,46 @@
   "title": "Jetstream user config",
   "type": "object",
   "required": ["version"],
-  "description": "Unknown harmless keys are preserved but ignored. Runtime additionally rejects private/unsafe field names and validates known command IDs, platform keys, scopes and shortcut collisions.",
+  "description": "Comments and trailing commas are allowed. Unknown harmless keys are preserved but ignored. Runtime additionally rejects private/unsafe field names and validates known command IDs, platform keys, scopes and shortcut collisions.",
   "properties": {
     "version": {"const": 1},
+    "appearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "theme": {"enum": ["deep-orbit", "orbit", "light-orbit", "oled", "tokyo-night", "classic"]},
+        "font": {"enum": ["jetbrains-mono", "iosevka-term", "iosevka-roomy", "system"]},
+        "letterSpacing": {"enum": ["narrow", "standard", "wide"]},
+        "lineHeight": {"type": "integer", "minimum": 80, "maximum": 140},
+        "chatLayout": {"enum": ["compact", "bubbles", "cards", "page"]},
+        "limitReaderWidth": {"type": "boolean"},
+        "readerWidth": {"type": "integer", "minimum": 60, "maximum": 160},
+        "workingSpinner": {"enum": ["full-square", "wingtip"]}
+      }
+    },
+    "notifications": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "banners": {"type": "boolean"},
+        "crewBanners": {"type": "boolean"}
+      }
+    },
+    "sounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "volume": {"type": "integer", "minimum": 0, "maximum": 100},
+        "mark": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
+        "markSwitch": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
+        "jumpEnd": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
+        "menuOpen": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
+        "menuClose": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]}
+      }
+    },
     "showToolActivity": {"type": "boolean", "default": true},
     "keymaps": {
       "type": "object",
-      "required": ["version", "leader", "timeout", "mappings"],
       "additionalProperties": false,
       "properties": {
         "version": {"enum": [1, 2, 3]},

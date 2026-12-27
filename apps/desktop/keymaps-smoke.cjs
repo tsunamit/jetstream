@@ -1,4 +1,5 @@
 const {_electron} = require('./test-support.cjs');
+const {parse:parseConfig} = require('./config-text.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -88,10 +89,10 @@ const path = require('node:path');
     assert.equal(await page.evaluate(() => keyConfig.mappings.reply[0]),'e');
     assert.equal(await page.evaluate(() => draft.value),'');
     const configFile = await page.evaluate(async () => (await desk.keymaps()).path);
-    const saved = JSON.parse(await fs.readFile(configFile,'utf8'));
+    const saved = parseConfig(await fs.readFile(configFile,'utf8'));
     assert.ok(!JSON.stringify(saved).includes('not-a-secret'));
     await assert.rejects(page.evaluate(() => desk.saveKeymaps({version:1,leader:'x',timeout:900,mappings:{reply:['j']}})));
-    assert.deepEqual(JSON.parse(await fs.readFile(configFile,'utf8')),saved);
+    assert.deepEqual(parseConfig(await fs.readFile(configFile,'utf8')),saved);
     await settings();
     await page.locator('#keymaps-rows input').evaluateAll(inputs => inputs.forEach(input => {input.value = '';}));
     await save(); await close();
@@ -125,7 +126,7 @@ const path = require('node:path');
     await page.waitForFunction(leader=>keyConfig.leader===leader,saved.keymaps.leader);
     await page.locator('#reset-keymaps').click();
     await page.getByText('Saved. Active now and after restart.',{exact:true}).waitFor();
-    JSON.parse(await fs.readFile(configFile,'utf8'));
+    parseConfig(await fs.readFile(configFile,'utf8'));
     console.log('PASS: settings, leader, remap/unmap, conflicts, native/IME/repeat/text/dialog safety, prefix cancellation/timeout, dynamic help, reload/restart, scoped file recovery, reset and narrow layout');
   } finally { await app?.close(); await fs.rm(profile,{recursive:true,force:true}); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

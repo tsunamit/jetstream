@@ -57,11 +57,11 @@ const changelogView = {
     catch (error) { this.status.textContent = error.message; }
   },
   key(event) {
-    if (event.target !== this.board || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
-    const moves = {j:this.index + 1, ArrowDown:this.index + 1, k:this.index - 1, ArrowUp:this.index - 1, g:0, Home:0, G:Infinity, End:Infinity};
-    if (Object.hasOwn(moves, event.key)) this.select(moves[event.key]);
-    else if (event.key === 'Enter') { if (!event.repeat) this.commit(); }
-    else return;
+    if (event.target !== this.board) return;
+    const action = viewKey(event, ['changelog']), moves = {changelogDown:this.index + 1, changelogUp:this.index - 1, changelogFirst:0, changelogLast:Infinity};
+    if (!action) return;
+    if (Object.hasOwn(moves, action)) this.select(moves[action]);
+    else if (action === 'changelogOpen' && !event.repeat) this.commit();
     event.preventDefault();
   }
 };

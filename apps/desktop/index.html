@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="usage.css">
   <link rel="stylesheet" href="notifications.css">
   <link rel="stylesheet" href="approvals.css">
+  <link rel="stylesheet" href="settings-file.css">
+  <script src="preferences.js"></script>
   <script src="appearance.js"></script>
   <script defer src="reference-targets.js"></script>
   <script defer src="rich.bundle.js"></script>
@@ -71,6 +73,7 @@
   <script defer src="crew-pane.js"></script>
   <script defer src="stream-view.js"></script>
   <script defer src="unread-view.js"></script>
+  <script defer src="settings-file.js"></script>
   <script defer src="user-settings.js"></script>
   <script defer src="workspace-shell.js"></script>
 </head>
@@ -174,7 +177,7 @@
           <label><input type="radio" name="spinner" value="wingtip"><strong>Wingtip</strong><span class="work-indicator" aria-hidden="true"></span></label>
         </div>
       </fieldset>
-      <p id="theme-storage" class="muted" role="status">Saved on this device only.</p>
+      <p id="theme-storage" class="muted" role="status">Saved in the settings file.</p>
     </section>
     <section aria-labelledby="notifications-title">
       <h3 id="notifications-title">Notifications</h3>
@@ -186,6 +189,7 @@
         <label for="notification-crew">Crew thread banners<small>Also show banners for threads that belong to a captain</small></label>
         <input id="notification-crew" type="checkbox">
       </div>
+      <p id="notification-status" class="muted" role="status">Saved in the settings file.</p>
     </section>
     <section aria-labelledby="sounds-title">
       <h3 id="sounds-title">Sound effects</h3>
@@ -195,12 +199,19 @@
         <output id="sound-volume-level" for="sound-volume"></output>
       </div>
       <div id="sound-actions"></div>
-      <p id="sound-status" class="muted" role="status">Saved on this device only.</p>
+      <p id="sound-status" class="muted" role="status">Saved in the settings file.</p>
     </section>
     <nav aria-label="Other settings">
+      <button id="settings-edit-file">Edit settings file →</button>
       <button id="settings-keymaps">Keymaps and layout →</button>
       <button id="settings-help">Keyboard shortcuts →</button>
     </nav>
+  </dialog>
+  <dialog id="settings-file" aria-labelledby="settings-file-title">
+    <header><h2 id="settings-file-title">Settings file</h2><span id="settings-file-path"></span><button id="settings-file-close" type="button">Close</button></header>
+    <div id="settings-file-editor"></div>
+    <div id="settings-file-status" role="status" aria-live="polite"></div>
+    <footer><span id="settings-file-mode"></span><span id="settings-file-hint">gcc comment on / off · :w save · :q close · /text find</span><button id="settings-file-discard" type="button" hidden>Discard changes</button><button id="settings-file-complete" type="button">Add missing defaults</button><button id="settings-file-save" type="button">Save</button></footer>
   </dialog>
   <dialog id="shortcuts">
     <form method="dialog"><header><h2>Keyboard shortcuts</h2><button aria-label="Close shortcuts">Close</button></header></form>
@@ -212,8 +223,8 @@
     <p>To use Space as leader, enter &lt;Space&gt; in the Leader field below, then click Save keymaps. Press Space, r, d for recently done turns; Space, r, t for everything ordered by your last message; Space, r, c for captains only; Space, r, v for the Ctrl O / Ctrl I view stack; Space, r, n for notifications. Space, a marks a thread, Space, h opens the marks list and Space, 1–4 jumps. Space w h/j/k/l moves between windows; Space w w cycles them. These leader sequences run in Normal mode. Command K on Mac (Ctrl Shift K on Linux) is a separate quick opener. Typing jk in composer Insert returns to Normal; configure it in Reply: enter composer normal.</p>
     <p>Use letters (gt), &lt;leader&gt;rd, &lt;Space&gt;, &lt;Enter&gt;, &lt;C-w&gt;h. C = Ctrl, A = Alt, M = Meta (Mac), S = Shift, D = platform primary. Separate alternatives with |. Empty means unmapped. Escape cancels; Tab and native editing shortcuts are reserved.</p></details>
     <p id="keymaps-location" class="muted"></p>
-    <p><button id="open-config" type="button">Open config</button> <button id="reload-config" type="button">Reload config</button></p>
-    <p class="muted">Edit JSON and save to apply. Invalid files keep the last valid settings. If the file changes during a UI edit, the file wins; review and retry. Reset defaults changes only keymaps; Reset pane sizes changes only sizes.</p>
+    <p><button id="edit-config" type="button">Edit settings file</button> <button id="open-config" type="button">Open config</button> <button id="reload-config" type="button">Reload config</button></p>
+    <p class="muted">Edit settings file opens it here with Vim keys. Open config opens it in your own editor. Save to apply. Invalid files keep the last valid settings. If the file changes during a UI edit, the file wins; review and retry. Reset defaults changes only keymaps; Reset pane sizes changes only sizes.</p>
     <fieldset id="layout-settings"><legend>View layout</legend><label><input id="centered-reading" type="checkbox" checked> Centered reading width</label><p class="muted">Adds modest shared gutters to the conversation heading, messages and reply on wide panes. Narrow panes use available space. Reply grows with your draft; dragging sets its saved minimum height.</p><button id="reset-layout" type="button">Reset pane sizes</button><span id="layout-status" role="status"></span></fieldset>
     <form id="keymaps-form">
       <div class="keymaps-options"><label>Leader<input id="map-leader" required></label><label>Sequence timeout (ms)<input id="map-timeout" type="number" min="250" max="3000" required></label></div>
@@ -281,12 +292,12 @@
   <dialog id="usage" aria-labelledby="usage-title">
     <header><h2 id="usage-title">Usage</h2><span id="usage-status" role="status"></span><button id="refresh-usage" type="button">Refresh</button><button id="close-usage" type="button">Close</button></header>
     <div id="usage-board" tabindex="0" role="region" aria-label="Usage gauges"></div>
-    <footer>Limits and credits show what is left; RAM and disk show what is used. j/k scroll · r refresh · Esc close</footer>
+    <footer>Limits and credits show what is left; RAM and disk show what is used. <span id="usage-keys"></span> · Esc close</footer>
   </dialog>
   <dialog id="changelog" aria-labelledby="changelog-title">
     <header><h2 id="changelog-title">Changelog · local commit time</h2><span id="changelog-status" role="status"></span><button id="close-changelog" type="button">Close</button></header>
     <div id="changelog-list" role="listbox" tabindex="0" aria-label="Changes, newest first"></div>
-    <footer>j/k move · Enter open commit · y copy hash · Esc close</footer>
+    <footer><span id="changelog-keys"></span> · Esc close</footer>
   </dialog>
   <dialog id="create-picker" aria-labelledby="create-picker-title">
     <header class="workspace-winbar"><h2 id="create-picker-title"></h2><span id="create-picker-count" role="status"></span></header>

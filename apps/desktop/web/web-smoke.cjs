@@ -172,7 +172,7 @@ async function latency(page, key, changed) {
     results.ipadCmdReturnSent = true;
     const saved = await ipad.evaluate(() => desk.saveConfig('keymaps', keyConfig, userSettings.revision).then(state => state.config.keymaps.mappings.send));
     assert.deepEqual(saved, ['<C-Enter>', '<M-Enter>', '<C-s>', '<M-s>'], 'Apple clients can save keymaps; the host keeps its portable default');
-    assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8')).keymaps.mappings.send, undefined);
+    assert.equal(require('../config-text.cjs').parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8')).keymaps.mappings.send, undefined);
     const cdp = await ipad.context().newCDPSession(ipad);
     const iosKey = async (modifiers, code, text) => {
       await ipad.keyboard.type(text);

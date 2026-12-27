@@ -28,7 +28,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-chat-layout-'));
     });
     await load();
     assert.equal(await layout(), 'bubbles', 'bubbles are the default');
-    await page.evaluate(() => localStorage.setItem('jetstream.chatLayout', 'compact')); await load(); assert.equal(await layout(), 'compact');
+    await page.evaluate(() => document.querySelector('#chat-layout-options input[value="compact"]').click()); await page.waitForFunction(() => !preferences.saving); await load(); assert.equal(await layout(), 'compact');
     await place('Follow-up 6');
     for (const name of ['bubbles', 'cards', 'page']) {
       const before = await cursor();

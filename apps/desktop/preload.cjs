@@ -106,7 +106,7 @@ methods.push('threadReceipt','threadReadState');
 methods.push('threadAction','messageAction');
 methods.push('dev');
 methods.push('conversationMetadata','capacity','providerLimits','usage','hostStats');
-methods.push('userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity');
+methods.push('userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig');
 methods.push('providerInfo');
 methods.push('agentList','answerApproval');
 methods.push('changelog');

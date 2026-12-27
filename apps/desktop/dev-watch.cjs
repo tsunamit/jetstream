@@ -3,6 +3,9 @@ const path = require('node:path');
 
 const mainFiles = new Set(['main.cjs', 'product-identity.cjs', 'preload.cjs', 'connection.cjs', 'api.cjs', 'media.cjs', 'workspace.cjs', 'stream.cjs', 'zoom.cjs', 'layout.cjs', 'demo.cjs', 'stream-demo.cjs', 'keymaps.js', 'sidebar-state.js', 'layout-state.js', 'conversation-settings.js', 'dev-runtime.cjs', 'dev-watch.cjs', 'dev-build.cjs', 'dev-launch.cjs']);
 mainFiles.add('user-config.cjs');
+mainFiles.add('config-text.cjs');
+mainFiles.add('preferences.js');
+mainFiles.add('sounds.js');
 mainFiles.add('changelog.cjs');
 mainFiles.add('host-stats.cjs');
 mainFiles.add('desk-operations.cjs');

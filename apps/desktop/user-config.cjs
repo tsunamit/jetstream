@@ -4,29 +4,27 @@ const os = require('node:os');
 const {createHash, randomUUID} = require('node:crypto');
 const Keymaps = require('./keymaps.js');
 const Layout = require('./layout-state.js');
+const Preferences = require('./preferences.js');
+const ConfigText = require('./config-text.cjs');
 
-const defaults = mac => ({version:1, keymaps:Keymaps.defaults(mac), layout:Layout.defaults(), showToolActivity:true});
+const defaults = mac => ({version:1, ...Object.fromEntries(Object.keys(ConfigText.sections).map(section => [section, {}])), keymaps:Keymaps.defaults(mac), layout:Layout.defaults(), showToolActivity:true});
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);
-function parseJSON(bytes) {
-  try { return JSON.parse(bytes); }
-  catch(error) {
-    const position = Number(/position (\d+)/.exec(error.message)?.[1] ?? bytes.length);
-    const line = bytes.slice(0, position).split('\n').length;
-    throw Error('line ' + line + ': invalid JSON. Fix the syntax, then save or Reload config.');
-  }
-}
 function validate(value, mac) {
   if (!plain(value) || value.version !== 1) throw Error('version: expected config version 1.');
   function inspect(object, prefix = '') {
     for (const [key, item] of Object.entries(object)) {
       const location = prefix + key;
       if (/secret|token|password|credential|api.?key|profile|history|model|plugin|exec|include|draft|session|conversation|messages|threads|provider|account|user.?data|__proto__|constructor|prototype/i.test(key) || /^(auth|authentication|authorization)$/i.test(key)) throw Error(location + ': private or unsafe fields are not allowed.');
-      if (!prefix && ['keymaps','layout'].includes(key)) continue;
+      if (!prefix && [...Object.keys(ConfigText.sections),'keymaps','layout'].includes(key)) continue;
       if (item && typeof item === 'object') inspect(item, location + '.');
     }
   }
   inspect(value);
   const config = {...defaults(mac), ...value};
+  for (const [section, fields] of Object.entries(ConfigText.sections)) {
+    try { config[section] = Preferences.config(config[section], fields); } catch(error) { throw Error(section + ': ' + error.message); }
+  }
+  if (plain(config.keymaps)) config.keymaps = {...Keymaps.defaults(mac), ...config.keymaps};
   try { Keymaps.compile(config.keymaps, mac); } catch(error) { throw Error('keymaps: ' + error.message); }
   try { config.layout = Layout.config(config.layout); } catch(error) { throw Error('layout: ' + error.message); }
   if (typeof config.showToolActivity !== 'boolean') throw Error('showToolActivity: expected true or false.');
@@ -52,7 +50,7 @@ function configPath({args = [], packaged = false, dev = false, profile, home = o
 class UserConfig {
   constructor({file, legacyDirectory, mac = process.platform === 'darwin', emit = () => {}}) {
     this.file = file; this.legacyDirectory = legacyDirectory; this.mac = mac; this.emit = emit;
-    this.config = defaults(mac); this.diskRevision = 'missing'; this.generation = 0; this.revision = '0:missing'; this.error = '';
+    this.config = defaults(mac); this.diskRevision = 'missing'; this.generation = 0; this.revision = '0:missing'; this.error = ''; this.unmigrated = false;
   }
   bytes() {
     try {
@@ -66,9 +64,9 @@ class UserConfig {
     } catch(error) { if (error.code === 'ENOENT') return null; throw error; }
   }
   digest(bytes) { return bytes === null ? 'missing' : createHash('sha256').update(bytes).digest('hex'); }
-  snapshot() { return structuredClone({config:this.config, revision:this.revision, error:this.error, path:this.file, mac:this.mac, repairKeymaps:this.repairKeymaps??null}); }
+  snapshot() { return structuredClone({config:this.config, revision:this.revision, error:this.error, path:this.file, mac:this.mac, repairKeymaps:this.repairKeymaps??null, unmigrated:this.unmigrated}); }
   parse(bytes) {
-    return validate(parseJSON(bytes), this.mac);
+    return validate(ConfigText.parse(bytes), this.mac);
   }
   load(notify = true) {
     let bytes;
@@ -79,7 +77,8 @@ class UserConfig {
       this.diskRevision = digest;
       this.revision = this.generation + ':' + digest;
       if (bytes === null) throw Error('File is missing. Restore it or save a new config, then Reload config.');
-      const config = this.parse(bytes);
+      const document = ConfigText.parse(bytes), config = validate(document, this.mac);
+      this.unmigrated = Boolean(this.created) || !Object.keys(ConfigText.sections).some(section => section in document);
       this.config = config; this.error = ''; this.repairKeymaps = null;
     } catch(error) { this.error = this.file + ': ' + error.message + ' Last valid settings remain active.'; }
     const result = this.snapshot();
@@ -94,7 +93,7 @@ class UserConfig {
       const file = path.join(this.legacyDirectory, name);
       try {
         if (fs.statSync(file).size > 32768) throw Error('Legacy file exceeds 32 KiB.');
-        const saved = parseJSON(fs.readFileSync(file,'utf8'));
+        const saved = ConfigText.parse(fs.readFileSync(file,'utf8'));
         config[section] = section === 'keymaps' ? Keymaps.migrate(saved, this.mac) : Layout.config(saved);
       } catch(error) {
         if (error.code === 'ENOENT') continue;
@@ -111,11 +110,12 @@ class UserConfig {
       fs.mkdirSync(path.dirname(this.file), {recursive:true, mode:0o700});
       if (this.bytes() === null) {
         this.migratePending=true;
-        const bytes = JSON.stringify(this.legacy(), null, 2) + '\n';
+        const bytes = this.render(this.legacy());
         const temporary=this.file+'.'+randomUUID()+'.tmp';
         try {
           fs.writeFileSync(temporary,bytes,{flag:'wx',mode:0o600});
           fs.linkSync(temporary,this.file);
+          this.created=true;
         } catch(error) { if (error.code !== 'EEXIST') throw error; this.migratePending=false; }
         finally { try { fs.unlinkSync(temporary); } catch {} }
       }
@@ -131,15 +131,51 @@ class UserConfig {
     } catch(error) { this.error = this.file + ': ' + error.message + ' Use Reload config after fixing file access.'; }
     return this.snapshot();
   }
-  update(section, value, revision) {
-    if (!['keymaps','layout','showToolActivity'].includes(section)) throw Error('Unsupported config section.');
+  render(config) { return ConfigText.render(config, this.mac); }
+  current(revision) {
     const bytes = this.bytes();
     if (this.diskRevision !== this.digest(bytes) || revision !== this.revision) {
       this.load(); throw Error('Config changed on disk. Review the reloaded settings and retry your change.');
     }
+    return bytes;
+  }
+  update(section, value, revision) {
+    if (![...Object.keys(ConfigText.sections),'keymaps','layout','showToolActivity'].includes(section)) throw Error('Unsupported config section.');
+    const bytes = this.current(revision);
     const document = bytes === null ? this.config : this.parse(bytes);
     const config = validate({...document, [section]:value}, this.mac);
-    const serialized = JSON.stringify(config, null, 2) + '\n';
+    return this.write(bytes, bytes === null ? this.render(config) : ConfigText.update(bytes, section, config[section], this.mac));
+  }
+  text() {
+    const bytes = this.bytes(), state = this.load(false);
+    return {...state, text:bytes ?? this.render(this.config)};
+  }
+  saveText(text, revision) {
+    if (typeof text !== 'string') throw Error('Invalid settings text.');
+    const bytes = this.current(revision);
+    this.parse(text);
+    return this.write(bytes, text);
+  }
+  complete(text) {
+    if (typeof text !== 'string' || text.length > 65536) throw Error('Invalid settings text.');
+    return ConfigText.complete(text, this.mac);
+  }
+  migratePreferences(value) {
+    const bytes = this.bytes();
+    if (this.digest(bytes) !== this.diskRevision) return this.load();
+    if (this.error || !this.unmigrated) return this.snapshot();
+    this.created = false;
+    const moved = Object.fromEntries(Object.entries(ConfigText.sections).map(([section, fields]) => [section, {...Preferences.valid(value?.[section], fields), ...this.config[section]}]));
+    if (!ConfigText.hasComments(bytes)) {
+      fs.writeFileSync(this.file + '.bak', bytes, {mode:0o600});
+      return this.write(bytes, this.render({...this.config, ...moved}));
+    }
+    let text = bytes;
+    for (const [section, values] of Object.entries(moved)) text = ConfigText.update(text, section, values, this.mac);
+    return text === bytes ? this.load() : this.write(bytes, text);
+  }
+  write(bytes, serialized) {
+    this.parse(serialized);
     if (Buffer.byteLength(serialized) > 65536) throw Error('Config exceeds 64 KiB.');
     const temporary = this.file + '.' + randomUUID() + '.tmp';
     try {

@@ -19,9 +19,9 @@
     "dev": "node dev-launch.cjs",
     "dev-smoke": "node dev-smoke.cjs",
     "dev-test": "node --test dev-watch.test.cjs dev-runtime.test.cjs",
-    "config-test": "node --test user-config.test.cjs",
+    "config-test": "node --test user-config.test.cjs config-text.test.cjs",
     "config-smoke": "node config-smoke.cjs",
-    "test": "node --test agent-phase.test.cjs user-config.test.cjs bare-references.test.cjs api.test.cjs media.test.cjs keymaps.test.cjs motions.test.cjs workspace.test.cjs transcript.test.cjs navigation.test.cjs connection.test.cjs navigation-ux.test.cjs stream.test.cjs zoom.test.cjs unread.test.cjs central-search.test.cjs layout-state.test.cjs reference-targets.test.cjs activity-state.test.cjs keyboard-routing.test.cjs chat-geometry.test.cjs conversation-settings.test.cjs product-identity.test.cjs provider.test.cjs provider-limits.test.cjs workspace-shell.test.cjs command-discovery.test.cjs conversation-buffer.test.cjs attention-state.test.cjs workspace-discovery-groups.test.cjs new-thread.test.cjs changelog.test.cjs usage-state.test.cjs tree-actions.test.cjs recent-views.test.cjs desk-operations.test.cjs link-index.test.cjs sounds.test.cjs mac-update.test.cjs notification-state.test.cjs task-board.test.cjs agent-process.test.cjs agent-host.test.cjs agent-codex.test.cjs agent-claude.test.cjs agent-grok.test.cjs",
+    "test": "node --test agent-phase.test.cjs user-config.test.cjs config-text.test.cjs bare-references.test.cjs api.test.cjs media.test.cjs keymaps.test.cjs motions.test.cjs workspace.test.cjs transcript.test.cjs navigation.test.cjs connection.test.cjs navigation-ux.test.cjs stream.test.cjs zoom.test.cjs unread.test.cjs central-search.test.cjs layout-state.test.cjs reference-targets.test.cjs activity-state.test.cjs keyboard-routing.test.cjs chat-geometry.test.cjs conversation-settings.test.cjs product-identity.test.cjs provider.test.cjs provider-limits.test.cjs workspace-shell.test.cjs command-discovery.test.cjs conversation-buffer.test.cjs attention-state.test.cjs workspace-discovery-groups.test.cjs new-thread.test.cjs changelog.test.cjs usage-state.test.cjs tree-actions.test.cjs recent-views.test.cjs desk-operations.test.cjs link-index.test.cjs sounds.test.cjs mac-update.test.cjs notification-state.test.cjs task-board.test.cjs agent-process.test.cjs agent-host.test.cjs agent-codex.test.cjs agent-claude.test.cjs agent-grok.test.cjs",
     "workspace-smoke": "node workspace-integration-smoke.cjs",
     "keyboard-routing-smoke": "node keyboard-routing-smoke.cjs",
     "wrapped-chat-smoke": "node wrapped-chat-smoke.cjs",
@@ -79,6 +79,7 @@
     "reader-width-smoke": "node web/reader-width-smoke.cjs",
     "bars-smoke": "node web/bars-smoke.cjs",
     "text-spacing-smoke": "node web/text-spacing-smoke.cjs",
+    "settings-file-smoke": "node web/settings-file-smoke.cjs",
     "fonts-smoke": "node web/fonts-smoke.cjs"
   },
   "devDependencies": {
@@ -94,6 +95,7 @@
     "@replit/codemirror-vim": "6.4.0",
     "dompurify": "3.4.18",
     "ipaddr.js": "2.2.0",
+    "jsonc-parser": "3.3.1",
     "marked": "18.2.1",
     "mermaid": "12.3.0"
   }

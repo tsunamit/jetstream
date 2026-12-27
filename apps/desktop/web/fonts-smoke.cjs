@@ -1,5 +1,5 @@
 'use strict';
-const {_electron, chromium} = require('playwright-core');
+const {_electron, chromium} = require('../test-support.cjs');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const fs = require('node:fs');
@@ -75,10 +75,10 @@ async function check(name, page, restart) {
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).fontFamily.split(',')[0]), 'ui-monospace');
   await page.evaluate(() => localStorage.setItem('jetstream.font', 'missing'));
   page = await restart(); watch(); await ready(page);
-  assert.equal((await state())[0], initial, name + ': an unknown saved font falls back to the default');
+  assert.equal((await state())[0], 'system', name + ': the settings file wins over an unknown font in browser storage');
   if (name === 'web') {
     const other = await page.context().newPage(); await other.goto(base); await ready(other);
-    await other.evaluate(() => localStorage.setItem('jetstream.font', 'iosevka-term'));
+    await other.evaluate(() => document.querySelector('#font-options input[value="iosevka-term"]').click());
     await page.waitForFunction(() => document.documentElement.dataset.font === 'iosevka-term' && document.querySelector('#font-options :checked').value === 'iosevka-term');
     await other.close();
     await openSettings(); await page.setViewportSize({width:390, height:760});
