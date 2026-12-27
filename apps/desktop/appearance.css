@@ -3,13 +3,19 @@
   --window-outline: #4f7dff;
   --hl-fg: #c9cfdb;
   --hl-strong: #f3f5fc;
+  --hl-bold: #ffb68a;
+  --hl-code: #7fdbe6;
+  --hl-marker: #7c9dff;
+  --hl-success: #7ee2b8;
+  --hl-error: #ff8b9b;
   --hl-nontext: var(--hl-comment);
   --hl-select: #abc7ff;
   --hl-select-fg: #000;
-  --hl-info: #c4b7f3;
-  --hl-warn: #ffc6e8;
+  --hl-info: #bda4ff;
+  --hl-warn: #ffa8d8;
   --hl-statusline: var(--hl-winbar-nc);
   --hl-winbar-fg: var(--hl-strong);
+  --orbit-code-block: #b9c7ea;
   --hl-visual: var(--primary);
   --hl-current-search: var(--primary);
 }
@@ -77,11 +83,14 @@
     padding-block: 7px;
   }
   :is(#entries,.preview-entries) article.turn-answer { padding-block: 10px; }
-  :is(#entries,.preview-entries) article[data-role=user] header .message-role, .markdown code, .markdown li::marker { color: var(--hl-select); }
+  :is(#entries,.preview-entries) article[data-role=user] header .message-role { color: var(--hl-select); }
+  .markdown code { color: var(--hl-code); }
+  .markdown li::marker { color: var(--hl-marker); }
   :is(#entries,.preview-entries) .markdown :is(p,li) { line-height: calc(1.65 * var(--line-scale)) !important; }
   #composer.workspace-active { background: var(--orbit-composer); }
   #composer:not(.workspace-active) #send:enabled { color: var(--muted); background: var(--hl-winbar); }
-  #workspace-message, .markdown pre { background: var(--bg); color: var(--ink); }
+  #workspace-message { background: var(--bg); color: var(--ink); }
+  .markdown pre { background: var(--panel); }
   .markdown tbody tr:nth-child(even) { background: var(--hl-winbar-nc); }
   #navigator.workspace-active #threads button:focus,
   #statusline[data-mode]:not([data-mode="visual"]) #mode,
@@ -92,19 +101,20 @@
   #tree-winbar * { color: inherit; }
   #navigator #threads button:not(:focus) {
     .working { color:#648dff; }
-    .unread-dot { color:#65efbd; }
+    .unread-dot { color:var(--hl-success); }
     .attention-indicator { color:var(--orbit-dim); }
     .attention-indicator[data-state=input] { color:var(--hl-warn); }
     .attention-indicator[data-state=failed] { color:var(--hl-error); }
   }
   #threads button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .markdown th, .markdown code, .code-toolbar, .badge { background: var(--hl-winbar); }
-  .markdown strong, .markdown th { color: var(--hl-strong); }
+  .markdown strong { color: var(--hl-bold); }
+  .markdown th { color: var(--hl-select); }
   .markdown a strong { color: inherit; }
   .markdown blockquote { color: var(--ink); }
   .thread-unread:not([aria-current=true]) .thread-name { color: var(--hl-strong); }
   .markdown blockquote { border-left: 3px solid var(--hl-info); }
-  .markdown pre code { background: none; }
+  .markdown pre code { background: none; color: var(--orbit-code-block); }
   .diagram svg :is(.node :is(rect,polygon,circle,ellipse,path), rect.actor) {
     fill: var(--hl-winbar) !important; stroke: var(--hl-border) !important;
   }
