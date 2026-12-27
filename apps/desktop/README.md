@@ -322,7 +322,9 @@ The pager contains HTTP records only. A separate bounded stream record is retain
 
 ### Working motion and account unread state
 
-Working rows in the sidebar, tree, pins, picker and activity views share a 16px afterburner with the agent activity strip. Five square dots flicker in a fixed 3×3 grid. The top and bottom middle dots flare in turn over a 15-frame loop. Inactive dots are off, and brightness reaches full at 75%. One 160 ms timer drives all instances and stops when none are visible, the document is hidden or the app is offline. Reduced motion holds the first frame. Fresh-working/stale/offline conditions, status text and unread flags are unchanged. A fresh workspace poll can keep known working rows animated through reconnect; stale/offline observations retain the static diamond and last-known label.
+Settings → Appearance → Working spinner controls the 16px indicator in the sidebar, tree, pins, picker, activity views and agent activity strip. Full square (default) flickers like an afterburner. Wingtip lights three squares across the top, two in the middle and one at the bottom, then turns them off in reverse order. The choice is saved on this device.
+
+Each visible spinner has its own clock. Full square steps every 160 ms. Wingtip unfolds slowly, holds at full span, then folds quickly. Both pause offscreen, when the document is hidden or when the app is offline. Reduced motion holds the first frame. A fresh workspace poll can keep known working rows animated through reconnect; stale/offline observations retain the static diamond and last-known label.
 
 `node working-smoke.cjs [capture-directory]` checks actual hidden rendering, freshness/status parity, the fixed footprint, shared-clock/instance cleanup, offscreen stopping, reduced motion and zoom. The unread suite also samples native rendered pixels and saves an enlarged frame contact sheet. Math unit tests cover rigid rotations, quarter-turn permutations, depth crossings/occlusion, bounds and period continuity.
 
