@@ -43,6 +43,15 @@ require('readline').createInterface({input:process.stdin}).on('line', line => {
       send({id:0, method:'session/request_permission', params:{sessionId:'s1', toolCall:{toolCallId:'t/1', title:'Run rm', rawInput:{command:'rm -rf build'}}, options}});
       if (text === 'elsewhere') setTimeout(() => { send({method:'_x.ai/session_notification', params:{sessionId:'s1', update:{sessionUpdate:'interaction_resolved', tool_call_id:'t/1'}}}); tool('completed'); done('end_turn'); }, 40);
     }
+    if (text === 'script') {
+      const command = 'z'.repeat(600);
+      send({id:0, method:'session/request_permission', params:{sessionId:'s1', toolCall:{toolCallId:'t/1', title:'Execute \x60' + command + '\x60', rawInput:{command}}, options}});
+    }
+    if (text.startsWith('long')) {
+      const command = text === 'long detail' ? 'x'.repeat(20001) : 'ls', title = text === 'long title' ? 't'.repeat(301) : 'Run it', name = text === 'long label' ? 'y'.repeat(101) : 'Yes';
+      update({sessionUpdate:'tool_call', toolCallId:'t/1', title:'Run it'});
+      send({id:0, method:'session/request_permission', params:{sessionId:'s1', toolCall:{toolCallId:'t/1', title, rawInput:{command, timeout:5}}, options:[{...options[0], name}, options[1]]}});
+    }
     if (text === 'ask') send({id:7, method:'x.ai/ask_user_question', params:{}});
     if (text === 'odd') send({id:7, method:'x.ai/something_new', params:{}});
     if (text === 'die') { say('Half'); setTimeout(() => process.exit(3), 40); }
@@ -173,4 +182,29 @@ test('Grok works through the shared host', async t => {
   await until(() => { now().then(value => { thread = value; }); return thread.status === 'idle'; });
   assert.deepEqual((await host.page(id)).items.map(item => [item.source, item.text]), [['user','run'], ['assistant','First.'], ['tool','Run rm']]);
   await host.writes;
+});
+test('a long command keeps its full detail under a plain title', async t => {
+  const {open, thread, approval} = fixture(t);
+  await open().prompt(thread, {text:'script', model:null});
+  const {title, detail} = await approval();
+  assert.deepEqual([title, detail], ['Run a command', 'z'.repeat(600)]);
+});
+test('a request too long to show in full is declined and never offered', async t => {
+  for (const message of ['long title','long detail','long label']) await t.test(message, async t => {
+    const {directory, options, events, log} = fixture(t), host = new AgentHost({directory:path.join(directory, 'host'), agents:[{...agent, create:({emit}) => agent.create({...options, emit:(id, event) => { events.push(event); emit(id, event); }})}]});
+    t.after(() => host.dispose());
+    const frames = [];
+    host.attach((batch, page) => { frames.push(...batch.events); host.ack(batch.token, batch.sequence, page); });
+    const {id} = await host.create({requestId:'r1', projectId:'grok', message, cwd:directory});
+    await host.stream({id, token:'sub'});
+    await until(() => events.some(event => event.type === 'turn-end'));
+    const {approval} = events.find(event => event.type === 'approval');
+    assert.deepEqual([approval.title.length, approval.detail.startsWith(message === 'long detail' ? 'x'.repeat(20001) : 'ls'), approval.options[0].label.length], [message === 'long title' ? 301 : 6, true, message === 'long label' ? 101 : 3]);
+    assert.ok(approval.detail.includes('"timeout": 5'), 'Everything Grok sent is shown');
+    assert.deepEqual(log().at(-1), {answer:{outcome:'selected', optionId:'no'}});
+    assert.ok(frames.every(frame => !frame.data?.approvals?.length));
+    await host.running(id).commits;
+    assert.ok((await host.page(id)).items.some(item => /too long to show in full/.test(item.text)));
+    await host.writes;
+  });
 });

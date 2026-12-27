@@ -35,15 +35,19 @@ function failure(error) {
 }
 const shown = message => Object.assign(Error(message), {shown:true});
 
-function detail(input = {}) {
-  const lines = (sign, value) => value.split('\n').map(line => sign + line).join('\n');
-  let value;
-  if (typeof input.command === 'string') value = input.command;
-  else if (typeof input.file_path === 'string' && typeof input.content === 'string') value = input.file_path + '\n' + lines('+ ', input.content);
-  else if (typeof input.file_path === 'string' && typeof input.old_string === 'string' && typeof input.new_string === 'string') value = input.file_path + (input.replace_all ? ' (every match)' : '') + '\n' + [input.old_string && lines('- ', input.old_string), input.new_string && lines('+ ', input.new_string)].filter(Boolean).join('\n');
-  else { const {variant, ...rest} = input; value = Object.keys(rest).length ? JSON.stringify(rest, null, 2) : ''; }
-  return value.length > 19000 ? value.slice(0, 19000) + '\n[Cut here. ' + (value.length - 19000) + ' more characters are not shown.]' : value;
+function detail(input) {
+  const lines = (sign, value) => value ? value.split('\n').map(line => sign + line) : [];
+  const {variant, ...rest} = input ?? {}, parts = [];
+  const take = name => { const value = rest[name]; delete rest[name]; return value; };
+  if (typeof rest.command === 'string') parts.push(take('command'));
+  else if (typeof rest.file_path === 'string' && typeof rest.content === 'string') parts.push(take('file_path'), ...lines('+ ', take('content')));
+  else if (typeof rest.file_path === 'string' && typeof rest.old_string === 'string' && typeof rest.new_string === 'string') parts.push(take('file_path'), ...lines('- ', take('old_string')), ...lines('+ ', take('new_string')));
+  if (Object.keys(rest).length) parts.push(JSON.stringify(rest, null, 2));
+  return parts.join('\n');
 }
+
+// Grok repeats the whole command in its title. The detail already shows it in full, so a long one gets a plain title.
+const titleOf = ({title, rawInput}) => title?.length > 300 && title === 'Execute `' + rawInput?.command + '`' ? 'Run a command' : title || 'Use a tool';
 
 function create({emit, command = 'grok', args = flags, stopAfter = 5000, idleAfter = 300000}) {
   const chats = new Map(), peers = new Set();
@@ -157,7 +161,7 @@ function create({emit, command = 'grok', args = flags, stopAfter = 5000, idleAft
   function onRequest(chat, method, params, rpcId) {
     const {turn} = chat, open = turn?.sent && !turn.done && !turn.stopping;
     if (method === 'session/request_permission') {
-      const options = (params.options ?? []).filter(option => kinds[option?.kind] && typeof option.optionId === 'string').slice(0, 9).map(option => ({id:option.optionId, label:string(option.name, 100) || kinds[option.kind], kind:kinds[option.kind]}));
+      const options = (params.options ?? []).filter(option => kinds[option?.kind] && typeof option.optionId === 'string').slice(0, 9).map(option => ({id:option.optionId, label:option.name || kinds[option.kind], kind:kinds[option.kind]}));
       if (!open || !options.length) {
         if (open) note(chat, 'Grok asked for approval without any choices Jetstream can show, so it was declined.');
         return {outcome:{outcome:'cancelled'}};
@@ -166,7 +170,7 @@ function create({emit, command = 'grok', args = flags, stopAfter = 5000, idleAft
       const id = String(rpcId), call = params.toolCall ?? {};
       return new Promise(reply => {
         turn.approvals.set(id, {reply, toolCallId:call.toolCallId});
-        emit(chat.id, {type:'approval', approval:{id, title:string(call.title, 300) || 'Use a tool', detail:detail(call.rawInput), options}});
+        emit(chat.id, {type:'approval', approval:{id, title:titleOf(call), detail:detail(call.rawInput), options}});
       });
     }
     const [answer, message] = declined[method.replace(/^_?x\.ai\//, '')] ?? [];
