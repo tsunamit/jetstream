@@ -1,3 +1,12 @@
+:root[data-chat-layout="compact"] body[data-layout] :is(#entries,.preview-entries) {
+  > article[data-role=user] { padding-block: 10px; }
+  > article:not([data-role=user]) + article[data-role=user] { margin-top: 28px; }
+  > article:not([data-role=user],[data-source=tool]),
+  > article:not([data-source=tool]) + article[data-source=tool] { padding-top: 10px; }
+  > article.turn-answer,
+  > article[data-role=user] + article:not([data-role=user]) { padding-top: 16px; }
+}
+
 :root:is([data-chat-layout="bubbles"],[data-chat-layout="cards"],[data-chat-layout="page"]) body[data-layout] :is(#entries,.preview-entries) {
   --edge: var(--content-gutter,14px);
   > article { padding: 0 var(--edge); background: none; }
