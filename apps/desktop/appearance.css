@@ -125,7 +125,7 @@
 }
 :is(#theme-options,#chat-layout-options,#spinner-options) label:has(:checked) { border-color: var(--focus); background: var(--panel-highlight); }
 :is(#theme-options,#chat-layout-options,#spinner-options) label:hover { border-color: var(--focus); }
-:is(#theme-options,#chat-layout-options,#spinner-options) input { margin: 0; accent-color: var(--focus); width: 16px; height: 16px; }
+:is(#theme-options,#chat-layout-options,#spinner-options) input { flex-shrink: 0; margin: 0; accent-color: var(--focus); width: 16px; height: 16px; }
 :is(#theme-options,#chat-layout-options) small { display: block; color: var(--muted); }
 #theme-options .palette { display: flex; gap: 3px; margin-left: auto; }
 .palette i { width: 13px; height: 26px; background: var(--hl-select); }
