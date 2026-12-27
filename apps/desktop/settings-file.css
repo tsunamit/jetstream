@@ -1,0 +1,17 @@
+#settings-file { width: min(1080px, 94vw); max-width: none; height: min(860px, 90vh); max-height: none; padding: 0; overflow: hidden; background: var(--hl-normal); }
+#settings-file[open] { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto auto; }
+#settings-file > header { position: static; display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+#settings-file h2 { margin: 0; }
+#settings-file-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+#settings-file-editor { min-height: 0; overflow: hidden; }
+#settings-file-editor .cm-editor { height: 100%; }
+#settings-file-editor .cm-scroller { min-height: 0; max-height: none; height: 100%; }
+#settings-file-editor .cm-gutters { background: transparent; border: 0; color: var(--hl-nontext); padding-left: 10px; }
+#settings-file-editor .cm-line { padding: 0 14px 0 7px; }
+#settings-file-editor .settings-comment { color: var(--hl-comment, #97a5b0); }
+#settings-file-editor .settings-heading { color: var(--hl-info); }
+#settings-file-status { min-height: var(--ui-line, 21px); padding: 6px 14px 0; border-top: 1px solid var(--line); color: var(--ink); overflow-wrap: anywhere; }
+#settings-file > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 14px 10px; }
+#settings-file-mode { min-width: 11ch; color: var(--hl-info); }
+#settings-file-hint { flex: 1; min-width: 0; color: var(--muted); }
+@media(max-width:680px) { #settings-file-hint { order: 1; flex-basis: 100%; } }

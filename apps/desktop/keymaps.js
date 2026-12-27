@@ -16,6 +16,7 @@
     readerWidth: ['Limit reader width: on / off', 'navigation', ['<leader>vw']],
     changelog: ['Changelog', 'navigation', ['<leader>vc']],
     usage: ['Usage: subscriptions, cloud and devices', 'navigation', ['<leader>vu']],
+    settingsFile: ['Settings file: edit with Vim keys', 'navigation', ['<leader>vf']],
     appSettings: ['Settings: theme, font, spacing, chat layout and sounds', 'navigation', ['<leader>vs']],
     connection: ['Connection: Mock or Live, and API key', 'navigation', []],
     yankSystem: ['Yank to system clipboard', 'navigation', ['<leader>y']],
@@ -165,6 +166,52 @@
     chatLoadOlder:['Chat: load earlier page','chat',['[m']],
     chatLoadNewer:['Chat: load newer page','chat',[']m']]
   });
+  Object.assign(actions,{
+    fieldDown:['New draft: next option','createFields',['j','<Down>']],
+    fieldUp:['New draft: previous option','createFields',['k','<Up>']],
+    fieldOpen:['New draft: change option','createFields',['l']],
+    fieldReset:['New draft: reset option','createFields',['x']],
+    taskLeft:['Task board: previous column','taskBoard',['h','<Left>']],
+    taskRight:['Task board: next column','taskBoard',['l','<Right>']],
+    taskDown:['Task board: next thread','taskBoard',['j','<Down>']],
+    taskUp:['Task board: previous thread','taskBoard',['k','<Up>']],
+    taskFirst:['Task board: first thread','taskBoard',['g','<Home>']],
+    taskLast:['Task board: last thread','taskBoard',['G','<End>']],
+    taskHalfDown:['Task board: half-page down','taskBoard',['<C-d>']],
+    taskHalfUp:['Task board: half-page up','taskBoard',['<C-u>']],
+    taskFirstColumn:['Task board: first column','taskBoard',['0']],
+    taskLastColumn:['Task board: last column','taskBoard',['$']],
+    taskMoveLeft:['Task board: move thread to previous column','taskBoard',['H','<S-Left>']],
+    taskMoveRight:['Task board: move thread to next column','taskBoard',['L','<S-Right>']],
+    taskMoveDown:['Task board: move thread down','taskBoard',['J','<S-Down>']],
+    taskMoveUp:['Task board: move thread up','taskBoard',['K','<S-Up>']],
+    taskUndo:['Task board: undo','taskBoard',['u']],
+    taskAddColumn:['Task board: add column','taskBoard',['a']],
+    taskRenameColumn:['Task board: rename column','taskBoard',['r']],
+    taskRemoveColumn:['Task board: remove column','taskBoard',['D']],
+    taskOpen:['Task board: open thread','taskBoard',['<Enter>']],
+    taskClose:['Task board: close','taskBoard',['q']],
+    attentionPreviousLens:['Attention list: previous lens','attentionList',['h','<Left>']],
+    attentionNextLens:['Attention list: next lens','attentionList',['l','<Right>']],
+    attentionDown:['Attention list: next row','attentionList',['j','<Down>']],
+    attentionUp:['Attention list: previous row','attentionList',['k','<Up>']],
+    attentionFirst:['Attention list: first row','attentionList',['<Home>']],
+    attentionLast:['Attention list: last row','attentionList',['<End>']],
+    attentionScrollLeft:['Attention list: scroll left','attentionList',['<S-Left>']],
+    attentionScrollRight:['Attention list: scroll right','attentionList',['<S-Right>']],
+    attentionOpen:['Attention list: open','attentionList',['<Enter>']],
+    usageDown:['Usage: scroll down','usage',['j','<Down>']],
+    usageUp:['Usage: scroll up','usage',['k','<Up>']],
+    usageFirst:['Usage: top','usage',['g','<Home>']],
+    usageLast:['Usage: bottom','usage',['G','<End>']],
+    usageRefresh:['Usage: refresh','usage',['r']],
+    changelogDown:['Changelog: next change','changelog',['j','<Down>']],
+    changelogUp:['Changelog: previous change','changelog',['k','<Up>']],
+    changelogFirst:['Changelog: first change','changelog',['g','<Home>']],
+    changelogLast:['Changelog: last change','changelog',['G','<End>']],
+    changelogOpen:['Changelog: open commit','changelog',['<Enter>']]
+  });
+  const views = ['createFields','taskBoard','attentionList','usage','changelog'];
   actions.chatFirst[0]='Chat: first loaded character';actions.chatLast[0]='Chat: last loaded character';
   const named = {Space:' ', Esc:'Escape', Enter:'Enter', Left:'ArrowLeft', Right:'ArrowRight', Up:'ArrowUp', Down:'ArrowDown', Backspace:'Backspace', Delete:'Delete', Home:'Home', End:'End', PageUp:'PageUp', PageDown:'PageDown'};
   const defaults = mac => ({version:3, leader:'<Space>', timeout:900, mappings:{...(mac ? {send:['<C-Enter>', '<M-Enter>']} : {})}});
@@ -190,13 +237,14 @@
   }
   function activeScopes(scope) {
     if(scope==='localMatch')return ['localMatch','localWindow'];
-    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','crew','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','crew','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse','pickerPreview'].includes(scope) ? ['global'] : [])];
+    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','crew','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','crew','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse','pickerPreview',...views].includes(scope) ? ['global'] : [])];
   }
-  function overlaps(a, b) {
-    return ['navigator','chat','crew','composerNormal','createNormal','composer','picker','pickerBrowse','pickerPreview','text','localMatch'].some(scope => {
-      const active = activeScopes(scope); return active.includes(a) && active.includes(b);
-    });
+  const overlapping = new Set();
+  for (const scope of ['navigator','chat','crew','composerNormal','createNormal','composer','picker','pickerBrowse','pickerPreview','text','localMatch',...views]) {
+    const active = activeScopes(scope);
+    for (const a of active) for (const b of active) overlapping.add(a + ' ' + b);
   }
+  const overlaps = (a, b) => overlapping.has(a + ' ' + b);
   const shadows = (a, b) => [a,b].includes('reply') && [a,b].some(id => ['newThreadHere','newCaptainHere'].includes(id));
   function parse(text, leader, mac, windowScope = false) {
     if (typeof text !== 'string' || !text || text.length > 120) throw Error('Use a nonempty sequence of at most 120 characters.');
@@ -230,7 +278,7 @@
     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
     const bindings = [];
-    const soft = id => (id.startsWith('chatFold') || ['crewFold','chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp','pickerPreviewFocus','notifications','notificationOpen','notificationClear'].includes(id)) && !Object.hasOwn(config.mappings, id);
+    const soft = id => (id.startsWith('chatFold') || ['settingsFile','crewFold','chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp','pickerPreviewFocus','notifications','notificationOpen','notificationClear'].includes(id)) && !Object.hasOwn(config.mappings, id);
     for (const [id, [label, scope]] of Object.entries(actions)) {
       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');
@@ -283,7 +331,7 @@
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',notifications:'Recent',notificationOpen:'Recent',notificationClear:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',usage:'View',appSettings:'View',connection:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',notifications:'Recent',notificationOpen:'Recent',notificationClear:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',usage:'View',settingsFile:'View',appSettings:'View',connection:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];

@@ -175,11 +175,12 @@ const workActivity={
     $('activity-preview-note').textContent='Preview only · does not mark read. Jetstream saves the columns; Capy does not see them.';
     $('activity-health').textContent=this.tasksError||(this.note?this.note+' · ':'')+this.snapshotHealth();
     $('activity-open').disabled=!item;
-    $('activity-keys').textContent='h/j/k/l select · H/J/K/L move thread · u undo · a/r/D add/rename/remove column · / find · Enter open · q close';
+    this.hints();
     this.board.setAttribute('aria-label',this.layout==='list'?'Task board list · j/k threads, h/l columns, Shift moves the thread':'Task board · h/l columns, j/k threads, Shift moves the thread');
     this.board.querySelectorAll('.activity-rows').forEach((node,index)=>node.scrollTop=scrolls[index]??0);this.board.scrollTop=boardScroll;this.board.scrollLeft=boardLeft;if(reveal&&this.layout==='columns')this.board.children[this.column]?.scrollIntoView({block:'nearest',inline:'nearest'});$('activity-preview').scrollTop=previewScroll;
     if(item){this.board.setAttribute('aria-activedescendant','activity-option-'+this.column+'-'+this.rows[this.column]);if(reveal)$('activity-option-'+this.column+'-'+this.rows[this.column]).scrollIntoView({block:'nearest',inline:'nearest'});}else this.board.removeAttribute('aria-activedescendant');
   },
+  hints(){$('activity-keys').textContent=viewHint([[['taskLeft','taskDown','taskUp','taskRight'],'select'],[['taskMoveLeft','taskMoveDown','taskMoveUp','taskMoveRight'],'move thread'],[['taskUndo'],'undo'],[['taskAddColumn','taskRenameColumn','taskRemoveColumn'],'add/rename/remove column'],[['localFind'],'find'],[['taskOpen'],'open'],[['taskClose'],'close']]);},
   meta(item){const parent=this.data.captains.concat(this.data.threads).find(i=>i.id===item.parentId);return [item.isCaptain?'Captain':item.parentId?'Crew':'Thread',item.code,this.data.projects.find(p=>p.id===item.projectId)?.name,item.parentId?'crew of '+(parent?.title||parent?.name||item.captain?.name||'Captain not loaded'):null].filter(Boolean).join(' · ');},
   select(column,row=this.rows[column]){this.defaultPending=false;this.note='';this.column=Math.max(0,Math.min(this.groups.length-1,column));this.rows[this.column]=row;this.render(false,true);this.board.focus({preventScroll:true});},
   commit(){const item=this.selected();if(!item)return;this.origin=null;this.dialog.close();openThread(item,{projectId:item.projectId,focus:'conversation'}).catch(fail);},
@@ -190,26 +191,24 @@ const workActivity={
     const next=cards[Math.max(0,Math.min(cards.length-1,from+delta))];if(next)this.select(next.column,next.row);
   },
   key(event){
-    if(event.defaultPrevented||event.isComposing||event.metaKey||event.altKey||event.target!==this.board)return;
-    if(event.ctrlKey){
-      if(!['d','u'].includes(event.key))return;
-      event.preventDefault();
+    if(event.defaultPrevented||event.target!==this.board)return;
+    const action=viewKey(event,['taskBoard']);
+    if(!action)return;
+    event.preventDefault();
+    const move={taskMoveLeft:[-1,0],taskMoveRight:[1,0],taskMoveDown:[0,1],taskMoveUp:[0,-1]}[action],step={taskDown:1,taskUp:-1,taskFirst:-Infinity,taskLast:Infinity}[action],half={taskHalfDown:1,taskHalfUp:-1}[action];
+    const column={taskLeft:this.column-1,taskRight:this.column+1,taskFirstColumn:0,taskLastColumn:this.groups.length-1}[action],edit={taskAddColumn:'add',taskRenameColumn:'rename',taskRemoveColumn:'remove'}[action];
+    if(move)this.moveCard(...move);
+    else if(step)this.step(step);
+    else if(column!==undefined)this.select(column);
+    else if(half){
       const row=this.board.querySelector('.activity-card'),view=this.layout==='list'?this.board:this.board.querySelector('.activity-column.active .activity-rows');
-      if(row)this.step((event.key==='d'?1:-1)*Math.max(1,Math.floor(view.clientHeight/row.offsetHeight/2)));
-      return;
+      if(row)this.step(half*Math.max(1,Math.floor(view.clientHeight/row.offsetHeight/2)));
     }
-    const move={H:[-1,0],L:[1,0],J:[0,1],K:[0,-1],...(event.shiftKey?{ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}:{})}[event.key];
-    if(move){event.preventDefault();this.moveCard(...move);return;}
-    const delta={h:[-1,0],ArrowLeft:[-1,0],l:[1,0],ArrowRight:[1,0],j:[0,1],ArrowDown:[0,1],k:[0,-1],ArrowUp:[0,-1]}[event.key];
-    if(delta){
-      event.preventDefault();
-      if(delta[1])this.step(delta[1]);else this.select(this.column+delta[0]);
-    }
-    else if(['g','G','Home','End'].includes(event.key)){event.preventDefault();this.step(['g','Home'].includes(event.key)?-Infinity:Infinity);}
-    else if(['0','$'].includes(event.key)){event.preventDefault();this.select(event.key==='0'?0:this.groups.length-1);}
-    else if(event.key==='q'){event.preventDefault();this.dialog.close();}
-    else if(['u','a','r','D'].includes(event.key)){event.preventDefault();if(event.repeat)return;if(event.key==='u')this.undo();else this.editColumn({a:'add',r:'rename',D:'remove'}[event.key]);}
-    else if(event.key==='Enter'&&!event.repeat){event.preventDefault();this.commit();}
+    else if(action==='taskClose')this.dialog.close();
+    else if(event.repeat)return;
+    else if(action==='taskUndo')this.undo();
+    else if(edit)this.editColumn(edit);
+    else if(action==='taskOpen')this.commit();
   }
 };
 const activityDialog=document.createElement('dialog');activityDialog.id='work-activity';activityDialog.setAttribute('aria-labelledby','activity-title');

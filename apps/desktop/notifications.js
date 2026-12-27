@@ -1,6 +1,7 @@
 const notifications = {
   log:new NotificationState.Log(), key:'', toasts:[], limit:4, excerptWait:1500,
   settings:{'notification-banners':'jetstream.notification-banners', 'notification-crew':'jetstream.notification-crew'},
+  names:{'notification-banners':'banners', 'notification-crew':'crewBanners'},
   enabled(id) { return readStored(this.settings[id]) !== 'false'; },
   allowed(threadId) { return this.enabled('notification-banners') && (this.enabled('notification-crew') || !threadId || !knownContext(threadId)?.parentId); },
   applySettings() {
@@ -115,11 +116,21 @@ notifications.host = $('notifications');
 notifications.host.onpointerenter = () => { for (const toast of notifications.toasts) clearTimeout(toast.timer); };
 notifications.host.onpointerleave = () => { for (const toast of notifications.toasts) notifications.start(toast); };
 $('open-notifications').onclick = () => showPicker('notifications');
-for (const [id, key] of Object.entries(notifications.settings)) $(id).onchange = event => { store(key, String(event.target.checked)); notifications.applySettings(); };
+for (const [id, key] of Object.entries(notifications.settings)) $(id).onchange = event => { store(key, String(event.target.checked)); notifications.applySettings(); savePreference('notifications', notifications.names[id], event.target.checked); };
+notifications.preferences = {
+  stored:() => Object.fromEntries(Object.entries(notifications.settings).filter(([, key]) => readStored(key) !== null).map(([id, key]) => [notifications.names[id], readStored(key) !== 'false'])),
+  apply(values) {
+    for (const [id, key] of Object.entries(notifications.settings)) {
+      const value = values[notifications.names[id]];
+      if (value === undefined) { try { localStorage.removeItem(key); } catch {} } else store(key, String(value));
+    }
+    notifications.applySettings();
+  },
+  status(text) { $('notification-status').textContent = text; }
+};
 notifications.applySettings();
 window.addEventListener('focus', () => { if (thread && notifications.watching(thread.id)) notifications.visit(thread.id); });
 window.addEventListener('storage', event => {
-  if (event.key === null || Object.values(notifications.settings).includes(event.key)) notifications.applySettings();
   if (!notifications.key || event.key !== notifications.key) return;
   notifications.log.merge(event.newValue);
   const fresh = new Set(notifications.log.items.filter(item => !item.seen).map(item => item.threadId));

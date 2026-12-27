@@ -41,6 +41,13 @@
   const storedVolume = () => { try { return parseVolume(localStorage.getItem(volumeKey)); } catch { return 100; } };
   const players = new Map(), gains = new Map();
   let choices = stored(), volume = storedVolume(), context;
+  function cache(values) {
+    const {volume:level, ...selections} = values;
+    try {
+      if (level === undefined) localStorage.removeItem(volumeKey); else localStorage.setItem(volumeKey, String(level));
+      if (Object.keys(selections).length) localStorage.setItem(key, JSON.stringify(selections)); else localStorage.removeItem(key);
+    } catch {}
+  }
   function setLevel(player) {
     const level = volume / 100;
     player.volume = level;
@@ -96,8 +103,8 @@
   const showVolume = () => { slider.value = volume; level.textContent = volume + '%'; slider.setAttribute('aria-valuetext', volume + '%'); };
   slider.oninput = () => { volume = Number(slider.value); showVolume(); };
   slider.onchange = () => {
-    try { localStorage.setItem(volumeKey, String(volume)); }
-    catch { status.textContent = 'Storage unavailable. Volume applies to this tab only.'; }
+    cache({...choices, volume});
+    savePreference('sounds', 'volume', volume);
     const sample = Object.keys(actions).map(action => selected(choices, action)).find(id => id !== 'none') ?? 'tap';
     playSound(sample).catch(error => { status.textContent = 'Could not play this sound: ' + error.message; });
   };
@@ -112,8 +119,8 @@
     const render = () => { select.value = selected(choices, action); preview.disabled = select.value === 'none'; };
     select.onchange = () => {
       choices = {...choices, [action]:select.value};
-      try { localStorage.setItem(key, JSON.stringify(choices)); }
-      catch { status.textContent = 'Storage unavailable. Sounds apply to this tab only.'; }
+      cache({...api.stored(), ...choices});
+      savePreference('sounds', action, select.value);
       render();
     };
     preview.onclick = () => playSound(select.value).catch(error => { status.textContent = 'Could not play this sound: ' + error.message; });
@@ -121,10 +128,16 @@
     document.getElementById('sound-actions').append(row);
     return render;
   });
-  window.addEventListener('storage', event => {
-    if (event.key === volumeKey || event.key === null) { volume = parseVolume(event.newValue); showVolume(); }
-    if (event.key !== key && event.key !== null) return;
-    choices = parse(event.newValue);
+  api.stored = () => {
+    let level = null;
+    try { level = localStorage.getItem(volumeKey); } catch {}
+    return {...stored(), ...(level === null ? {} : {volume:parseVolume(level)})};
+  };
+  api.apply = values => {
+    cache(values);
+    ({volume = 100, ...choices} = values);
+    showVolume();
     for (const render of rows) render();
-  });
+  };
+  api.status = text => { status.textContent = text; };
 })(globalThis);

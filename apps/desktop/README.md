@@ -56,15 +56,15 @@ Other devices need HTTPS. Over plain `http://<LAN address>` the browser withhold
 - **Live safety:** on localhost Live works as on the Mac. Beyond localhost, Live and Connect are refused unless `JETSTREAM_WEB_TOKEN` is set; then every request needs the token cookie (open `/?token=...` once per device). A key entered in Connect stays in host memory for the session; it is never returned to the browser or written to disk.
 - **Keyboard:** Space leader, Ctrl-P/Ctrl-N, CodeMirror Vim and pickers are the desktop bindings. The web host adds `Ctrl-[` as Escape outside the editor (iPad keyboards often lack Escape; the editor already maps it) and keeps Ctrl-P/Ctrl-S from reaching print/save. Apple devices, including iPad, use Mac modifier semantics and the Mac send default. Return always inserts a newline; **Cmd-Return** or **Ctrl-Return** queues the reply. **Ctrl-S** (also **Cmd-S** on Apple devices) sends without Return unless your keymaps already use it. The Send button shows the active shortcuts. Ctrl/Cmd chords that arrive marked as IME input (keyCode 229) are read from the physical key; unmodified IME keys are left alone. Open the page with `#keys` to see what a keyboard actually delivers. The host config stays portable: Apple clients add the Mac default locally and strip it when saving, so custom Meta chords can't be saved from the web yet.
 - **Browser limits:** Chrome on Windows/Linux reserves Ctrl-N, Ctrl-T and Ctrl-W; pages cannot intercept them. Use the picker-scoped Ctrl-N/P or j/k there, or install the page as an app. Safari and iPadOS reserve some Cmd shortcuts (Cmd-Tab, Cmd-Space, Cmd-H, Cmd-W). On iPad, remap Caps Lock to Escape under Settings → General → Keyboard → Hardware Keyboard → Modifier Keys, or use `jk`/`Ctrl-[`. Add to Home Screen for a full-screen standalone window.
-- **Not in the browser:** Open config (edit `<data>/config.json` on the host, then Reload config), Electron zoom (use browser zoom), saving the API key and Dev renderer checkpoints.
+- **Not in the browser:** Open config (use **Settings → Edit settings file** instead), Electron zoom (use browser zoom), saving the API key and Dev renderer checkpoints.
 
 `npm run web-smoke -- /path/to/screenshots` starts an isolated Mock host and drives Chromium (`CHROMIUM_PATH` if not at a standard path): j/k vs Enter, Ctrl-P/N in tree and picker, Space p f, Ctrl-[, Insert typing, drafts across thread switches and reloads, a Mock send, iPad platform detection, request guards, and keydown-to-paint timings.
 
 ## Fonts
 
-**Settings → Appearance → Font** offers JetBrains Mono, Iosevka Term, Iosevka Roomy (default) and System. The choice is saved per device, like the theme. Both apps load the bundled files from `fonts/`; each font's SIL OFL 1.1 license is next to it.
+**Settings → Appearance → Font** offers JetBrains Mono, Iosevka Term, Iosevka Roomy (default) and System. The choice is saved in the settings file. Both apps load the bundled files from `fonts/`; each font's SIL OFL 1.1 license is next to it.
 
-To add a font, put regular and bold `.woff2` files and the license in `fonts/`, add its `@font-face` rules and a `[data-font="<id>"]` rule to `fonts.css`, then add it to `fonts` in `appearance.js`.
+To add a font, put regular and bold `.woff2` files and the license in `fonts/`, add its `@font-face` rules and a `[data-font="<id>"]` rule to `fonts.css`, then add it to `fonts` in `preferences.js` and to `font` in `config.schema.json`.
 
 Iosevka Roomy is a custom Iosevka Term: 548 units wide instead of 500, with the same letter shapes. To rebuild it, copy `fonts/iosevka-roomy.toml` to `private-build-plans.toml` in the Iosevka source and run `npm run build -- ttf-unhinted::IosevkaRoomy`. It uses the license in `fonts/iosevka-term-OFL.txt`.
 
@@ -74,10 +74,10 @@ Both Iosevka fonts are version 34.9.2, cut down to Latin, Greek, punctuation, ar
 
 ## Sound effects
 
-**Settings → Sound effects** has one volume slider for every sound, and lists each action that can have one. Choices are saved per device, like the theme. Everything is set up at the top of `sounds.js`:
+**Settings → Sound effects** has one volume slider for every sound, and lists each action that can have one. Choices are saved in the settings file. Everything is set up at the top of `sounds.js`:
 
-- **Add a sound:** put `sounds/<id>.wav` in place and add `<id>:'Name'` to `library`. It appears in every menu.
-- **Add an action:** add an entry to `actions`, then call `Sounds.play('<action>')` where the action happens. It starts at None unless the entry has a `sound`.
+- **Add a sound:** put `sounds/<id>.wav` in place and add `<id>:'Name'` to `library` and to `config.schema.json`. It appears in every menu.
+- **Add an action:** add an entry to `actions` and to `config.schema.json`, then call `Sounds.play('<action>')` where the action happens. It starts at None unless the entry has a `sound`.
 
 - **Add a menu:** add its selector to `menus`. It must be a `<dialog>` or `<details>`.
 
@@ -103,7 +103,7 @@ A banner slides in across the top when a chat finishes, fails or needs you. It s
 
 The list is a normal picker: newest first, with the chat in the preview. Unseen rows are bold and say `new`, so typing `new`, `failed` or `needs` filters to them. Opening a thread marks its notifications as seen. The last 200 are kept per account in this browser or desktop profile, without message text.
 
-**Settings → Notifications** has two switches, both on by default and saved per device: **Banners**, and **Crew thread banners** for threads that belong to a captain. The list records every one either way.
+**Settings → Notifications** has two switches, both on by default and saved in the settings file: **Banners**, and **Crew thread banners** for threads that belong to a captain. The list records every one either way.
 
 - **Timing.** Other threads are read by the 60-second workspace refresh, so a banner can be up to a minute late. Refresh stops while the window is hidden; when you return, or after a restart, chats that finished in the meantime appear then.
 - **What counts.** Finished means a working or waiting chat became idle, or an idle chat gained an unread reply between two refreshes. It is a finished turn, not a claim that the task is complete. A chat that is waiting, queued or archived does not count. The chat you are looking at is recorded as seen, with no banner.
@@ -269,9 +269,9 @@ Run `node history-smoke.cjs /path/to/screenshots` to verify the view-history ret
 
 Open **Keymaps** below the status line (default: `<leader>,`). To use Space, enter `<Space>` in the **Leader** field and click **Save keymaps**. Press the keys consecutively: **Space r d**, **Space r t**, **Space r c**. Command+K (Mac) / Ctrl+Shift+K (Linux) is a separate global quick opener, not the leader; it also works from composer insert. Change the leader, sequence timeout, or any action's alternatives, then **Save keymaps**. Changes apply immediately and survive restarts. Empty mapping fields unmap an action; **Reset defaults** repairs everything even if all keys are unmapped. **☰** menu items, **Edit reply**, **Chat cursor**, **Select text**, **Copy selection**, and standard Tab/Enter activation remain usable without mappings. Help and shortcut hints are generated from active mappings.
 
-This is declarative configuration, not executable Vim/Lua/JavaScript. Keymaps, pane sizes, centered reading and tool visibility now share the editable `~/.config/jetstream/config.json`; Dev uses a separate `~/.config/jetstream-dev/profiles/<name>/config.json`. Keymaps shows its exact path and Open config / Reload config controls. Valid saved edits apply live. Invalid files remain untouched and keep the last valid settings active (defaults on a cold start). See [CONFIG.md](CONFIG.md), [config.example.json](config.example.json) and [config.schema.json](config.schema.json) for migration, validation and file-versus-UI conflict rules. Legacy credential/profile roots have not moved.
+This is declarative configuration, not executable Vim/Lua/JavaScript. All settings and keymaps share the editable `~/.config/jetstream/config.json`. Press `Space v f` to edit it here with Vim keys; Dev uses a separate `~/.config/jetstream-dev/profiles/<name>/config.json`. Keymaps shows its exact path and Open config / Reload config controls. Valid saved edits apply live. Invalid files remain untouched and keep the last valid settings active (defaults on a cold start). See [CONFIG.md](CONFIG.md), [config.example.json](config.example.json) and [config.schema.json](config.schema.json) for migration, validation and file-versus-UI conflict rules. Legacy credential/profile roots have not moved.
 
-The `keymaps` section has the shape `{ "version": 3, "leader": "<Space>", "timeout": 900, "mappings": { "reply": ["e"], "up": [] } }`. Omitted actions inherit defaults; an empty array unmaps. Existing legacy version 1/2 keymaps use the existing version 3 migration rules when creating an absent config file: exact former defaults inherit the current alternatives, while custom leaders, alternatives and unmaps stay intact. Conflicts stop migration and identify the old file to fix; legacy files are never rewritten. Actions have fixed scopes defined in the registry, not a persisted global normal mode. The settings form writes explicit alternatives for all actions; reset restores keymap inheritance only. Malformed config JSON must be fixed in the file before a bounded UI save can preserve its other settings.
+The `keymaps` section has the shape `{ "version": 3, "leader": "<Space>", "timeout": 900, "mappings": { "reply": ["e"], "up": [] } }`. Omitted actions inherit defaults; an empty array unmaps. Existing legacy version 1/2 keymaps use the existing version 3 migration rules when creating an absent config file: exact former defaults inherit the current alternatives, while custom leaders, alternatives and unmaps stay intact. Conflicts stop migration and identify the old file to fix; legacy files are never rewritten. Actions have fixed scopes defined in the registry, not a persisted global normal mode. The settings form writes only the actions you change; reset restores keymap inheritance only. Malformed config JSON must be fixed in the file before a bounded UI save can preserve its other settings.
 
 Supported notation:
 
@@ -369,7 +369,7 @@ The pager contains HTTP records only. A separate bounded stream record is retain
 
 ### Working motion and account unread state
 
-Settings → Appearance → Working spinner controls the 16px indicator in the sidebar, tree, pins, picker, activity views and agent activity strip. Full square (default) flickers like an afterburner. Wingtip lights three squares across the top, two in the middle and one at the bottom, then turns them off in reverse order. The choice is saved on this device.
+Settings → Appearance → Working spinner controls the 16px indicator in the sidebar, tree, pins, picker, activity views and agent activity strip. Full square (default) flickers like an afterburner. Wingtip lights three squares across the top, two in the middle and one at the bottom, then turns them off in reverse order. The choice is saved in the settings file.
 
 Each visible spinner has its own clock. Full square steps every 160 ms. Wingtip unfolds slowly, holds at full span, then folds quickly. Both pause offscreen, when the document is hidden or when the app is offline. Reduced motion holds the first frame. A fresh workspace poll can keep known working rows animated through reconnect; stale/offline observations retain the static diamond and last-known label.
 

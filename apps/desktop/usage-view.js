@@ -52,11 +52,11 @@ const usageView = {
     this.board.scrollTop = scroll;
   },
   key(event) {
-    if (event.target !== this.board || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
-    const step = {j:60, ArrowDown:60, k:-60, ArrowUp:-60, g:-Infinity, Home:-Infinity, G:Infinity, End:Infinity}[event.key];
+    if (event.target !== this.board) return;
+    const action = viewKey(event, ['usage']), step = {usageDown:60, usageUp:-60, usageFirst:-Infinity, usageLast:Infinity}[action];
+    if (!action) return;
     if (step !== undefined) this.board.scrollTop = Math.max(0, Math.min(this.board.scrollHeight, this.board.scrollTop + step));
-    else if (event.key === 'r') { if (!event.repeat) this.refresh(); }
-    else return;
+    else if (action === 'usageRefresh' && !event.repeat) this.refresh();
     event.preventDefault();
   }
 };
