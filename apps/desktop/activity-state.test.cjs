@@ -1,6 +1,23 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {State}=require('./activity-state.js'),Keymaps=require('./keymaps.js');
 const data=threads=>({threads,captains:[],projects:[]});
+test('Captain chat counts only current working crew, independent of queued replies and asks',()=>{
+  const {workingCrew}=require('./activity-state.js');
+  const d=data(['working','waiting','idle','failed','unknown'].map(status=>({id:status,parentId:'a',status})));
+  d.captains=[{id:'a',status:'waiting'},{id:'b',status:'working'}];
+  d.threads.push({id:'old',parentId:'a',archived:true,status:'working'},
+    {id:'queued',parentId:'a',queuedAt:'2026-12-26',status:'idle'},
+    {id:'ask',parentId:'a',needsYou:true,status:'working'},
+    {id:'other',parentId:'b',status:'working'});
+  const ids=id=>workingCrew(d,id).map(row=>row.id);
+  assert.deepEqual(ids('a'),['working','ask']);
+  assert.deepEqual(ids('b'),['other']);
+  assert.deepEqual(ids('working'),[]);
+  d.threads[0].status='idle';
+  assert.deepEqual(ids('a'),['ask']);
+  d.threads.find(row=>row.id==='ask').parentId='b';
+  assert.deepEqual(ids('a'),[]);
+});
 const turn=(s,id,key,at=100)=>{
   s.frame(id,{event:'turn',data:{phase:'start'}},at-2);
   s.frame(id,{event:'transcript',id:'cursor-'+key,data:{id:key,source:'assistant',text:'Result '+key}},at-1);

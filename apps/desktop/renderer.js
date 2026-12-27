@@ -426,7 +426,10 @@ function displayThread(item, savedMessages) {
     if(item){const key=item.isCaptain?'captains':'threads',data=workTree.state.data;if(!data[key].some(row=>row.id===item.id))workTree.state.data={...data,[key]:[...data[key],item]};}
     workTree.render();
   }
-  else if(item)appendThreadRow(item);
+  else {
+    renderWorkingCrew(catalog,item?.id);
+    if(item)appendThreadRow(item);
+  }
   updateTarget = null;
   messagePages = 1;
   savedMessages ??= messageCache.get(item?.id);

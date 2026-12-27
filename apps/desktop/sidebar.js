@@ -92,9 +92,9 @@ const workTree = {
         if(typeof treeActions!=='undefined')treeActions.overlay(data,started);
         const selected=data.threads.concat(data.captains).find(i=>i.id===thread?.id);
         if(selected){thread.status=selected.status;thread.archived=selected.archived;}
-        this.state.accept(data);catalog=this.state.data;
+        this.state.accept(data);catalog=this.state.data;this.lastSync=this.state.updated;
         if(changed)this.controls();this.render();if(!demoMode)renderPins().catch(fail);return data;
-      }catch(error){this.state.fail(error);this.render();throw error;}
+      }catch(error){this.lastSync=0;this.state.fail(error);this.render();throw error;}
       finally{this.busy=null;this.schedule();}
     })();
     return this.busy;
@@ -106,6 +106,7 @@ const workTree = {
   schedule(){clearTimeout(this.timer);if(!document.hidden)this.timer=setTimeout(()=>this.refresh(true).catch(()=>{}),60000);},
   render(){
     if(!this.enabled)return;
+    renderWorkingCrew(this.state.data,thread?.id);
     if(typeof treeActions!=='undefined'&&treeActions.drag){treeActions.drag.stale=true;return;}
     const active=document.activeElement,focused=active.closest('#threads button')?.dataset.id,parents=new Map([...$('threads').querySelectorAll('button')].map(b=>[b.dataset.id,b.dataset.parent])),scroll=$('navigator').scrollTop;
     const list=$('threads');list.replaceChildren();list.setAttribute('role',this.config.mode==='tree'?'tree':'list');
