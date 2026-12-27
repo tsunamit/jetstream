@@ -173,6 +173,13 @@
         api.group();
       });
     },
+    relayout(update) {
+      if (!adapter?.id()) return update();
+      if (!api.canFollow()) return change(update);
+      update();
+      adapter.invalidate();
+      toTail();
+    },
     reveal(node) {
       if (!node?.toolRun || node.toolRun.getAttribute('aria-expanded') === 'true') return;
       for (const key of runKeys(node.toolRunNodes)) current().folds.set(key, true);

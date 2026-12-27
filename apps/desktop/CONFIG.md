@@ -7,6 +7,10 @@ Deep Orbit (true black), Light Orbit, OLED, Tokyo Night and Classic (the origina
 immediately and stay in local storage for this browser or desktop profile.
 They do not change the host config or other devices.
 
+**Settings → Appearance → Chat layout** changes how messages are set apart:
+Compact (default), Bubbles, Cards or Page. `Space v l` switches to the next one
+and keeps your place in the chat. The choice stays in local storage, like the theme.
+
 **Settings → Sound effects** picks a sound, or None, for each action that can
 have one, and sets one volume for all of them. These also stay in local storage
 for this browser or desktop profile. To add an action or a bundled sound, see

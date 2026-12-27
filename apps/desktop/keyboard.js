@@ -16,7 +16,7 @@ const keyHandlers = {
   usage:()=>usageView.open(),
   appSettings:()=>$('open-settings').click(),connection:()=>$('connect').click(),
   reloadThread:()=>reloadThread(),
-  toggleToolActivity:()=>toggleToolActivity(),
+  toggleToolActivity:()=>toggleToolActivity(),chatLayout:()=>nextChatLayout(),
   markRead:()=>readState.explicit('read'),markUnread:()=>readState.explicit('unread'),
   newThread:()=>newThread.open('thread'),newCaptain:()=>newThread.open('captain'),
   newThreadHere:()=>newThread.open('thread'),newCaptainHere:()=>newThread.open('captain'),
