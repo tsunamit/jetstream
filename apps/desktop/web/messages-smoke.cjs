@@ -145,7 +145,7 @@ if (process.argv[2] === '--host') {
     assert.match(await menu.innerText(), /YOUR MESSAGE[\s\S]*Edit and resend[\s\S]*Rewinds this thread/); await shot('sent-menu'); await page.keyboard.press('Enter');
     await page.locator('.outbox-row[data-editing]').waitFor(); assert.equal(await reply(), 'Fix it'); await shot('editing');
     await page.getByRole('button', {name:'Cancel edit'}).click(); assert.equal(await reply(), 'My other draft');
-    await page.locator('#entries article', {hasText:'Fix it'}).click({button:'right', position:{x:200, y:10}}); await choose('edit');
+    await page.locator('#entries article', {hasText:'Fix it'}).click({button:'right', position:{x:20, y:10}}); await choose('edit');
     await page.locator('.outbox-row[data-editing]').waitFor(); await load(); await page.locator('.outbox-row[data-editing]').waitFor();
     assert.equal(await reply(), 'Fix it', 'an edit survives a reload'); await calls();
     host.send({next:{status:409, body:{_tag:'capy/EditNotAllowed', reason:'not_settled'}}});

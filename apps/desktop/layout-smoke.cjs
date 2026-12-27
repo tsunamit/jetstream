@@ -75,7 +75,7 @@ const path = require('node:path');
     async function checkLayout() {
       const fonts = await page.locator('body, h1, h2, button, input, select, textarea, kbd, .markdown, .markdown p, .markdown th, .markdown td, .markdown code, .diagram svg text').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).fontFamily));
       assert.ok(fonts.length > 0);
-      for (const font of fonts) assert.match(font, /^ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace$/);
+      for (const font of fonts) assert.match(font, /^"Iosevka Roomy", ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace$/);
       const layout = await page.evaluate(() => {
         const entries = document.getElementById('entries');
         const area = entries.getBoundingClientRect();
