@@ -137,9 +137,8 @@ async function jumpPin(index) {
 }
 function openMark(item) {
   const alreadyOpen = thread?.id === item.id && !newThread.active && !referenceTarget;
-  const opening = openThread(item, { projectId: item.projectId, focus: 'conversation' });
   if (!alreadyOpen) Sounds.play('markSwitch');
-  return opening;
+  return openThread(item, { projectId: item.projectId, focus: 'conversation' });
 }
 function marksEditable(id) {
   if (!picker.open || collection !== 'pins') return false;
