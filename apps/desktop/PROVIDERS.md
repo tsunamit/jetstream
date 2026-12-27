@@ -38,7 +38,7 @@ Preload transports plain `{value}` / `{error,code}` envelopes; the renderer's `c
 | Subthreads | A provider with capability `subthreads` returns them from `context('thread', id)` with `readOnly:true` when they cannot take messages. The shell turns off Reply and keeps them out of the thread list. |
 | Error | Bounded preload errors preserve a safe message and a code: `unsupported`, `stale`, `invalid`, `unauthorized`, `forbidden`, `not-found`, `rate-limited`, or generic `provider`. Existing actionable Capy validation errors remain intact; transport bodies and credentials are not exposed. |
 
-Facade methods are `info`, `workspace`, `workspaceSettings`, `saveWorkspaceSettings`, `projects`, `conversations`, `content`, `send`, `models`, `creationOptions`, `createConversation`, `createCaptain` (capability `captainCreation`), `metadata`, `capacity`, `readState`, `markRead`, `reference`, `resolveLink`, `activity`, `stream`, `ack`, `cancelContent`, and `onStream`.
+Facade methods are `info`, `workspace`, `workspaceSettings`, `saveWorkspaceSettings`, `taskBoard`, `saveTaskBoard`, `projects`, `conversations`, `content`, `send`, `models`, `creationOptions`, `createConversation`, `createCaptain` (capability `captainCreation`), `metadata`, `capacity`, `readState`, `markRead`, `reference`, `resolveLink`, `activity`, `stream`, `ack`, `cancelContent`, and `onStream`.
 
 ## Stream contract
 

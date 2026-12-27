@@ -41,15 +41,15 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
     {id:'fixture-reply',projectId:'fixture-project',title:'Investigate scrolling latency',status:'idle'}]};
    workActivity.model.sentReply('fixture-reply');workActivity.model.frame('fixture-done',{event:'turn',data:{phase:'start'}});
    workActivity.model.frame('fixture-done',{event:'transcript',id:'fixture-cursor',data:{id:'fixture-result',source:'assistant',text:'Fixture result: resize limits are verified. Ready for your review.'}});
-   workActivity.model.frame('fixture-done',{event:'turn',data:{phase:'end',outcome:'settled'}});workActivity.column=0;workActivity.rows=[0,0,0];workActivity.render(false);
+   workActivity.model.frame('fixture-done',{event:'turn',data:{phase:'end',outcome:'settled'}});workActivity.tasks={version:1,columns:[{name:'Inbox',items:[]},{name:'Review',items:['fixture-done']},{name:'Doing',items:['fixture-reply','fixture-captain','fixture-work']}]};workActivity.column=0;workActivity.rows=[0,0,0];workActivity.render(false);
   });
   assert.match(await page.locator('#activity-preview-text').innerText(),/Pick A or B/);
-  assert.deepEqual(await page.locator('.activity-column h3').allTextContents(),['Needs you','Recently finished','Working']);
+  assert.deepEqual(await page.locator('.activity-column h3').allTextContents(),['Inbox','Review','Doing']);
   await shot('activity-wide');
   await page.getByRole('button',{name:'List',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'List',exact:true}).getAttribute('aria-pressed'),'true');assert.equal(await page.evaluate(()=>workActivity.selected().id),'fixture-ask');
   const listBounds=await page.evaluate(()=>({list:$('activity-board').getBoundingClientRect().right,preview:$('activity-preview').getBoundingClientRect().left}));assert.ok(listBounds.list<=listBounds.preview,'Sectioned list stays left of the preview');
-  assert.equal(await page.locator('.activity-column').count(),3);assert.match(await page.locator('#activity-keys').innerText(),/h\/l sections/);
+  assert.equal(await page.locator('.activity-column').count(),3);assert.match(await page.locator('#activity-keys').innerText(),/H\/J\/K\/L move thread/);
   await page.keyboard.press('j');assert.equal(await page.evaluate(()=>workActivity.selected().id),'fixture-done');
   await shot('activity-list');
   await page.keyboard.press('j');assert.equal(await page.evaluate(()=>workActivity.selected().id),'fixture-reply');await page.keyboard.press('k');assert.equal(await page.evaluate(()=>workActivity.selected().id),'fixture-done');
@@ -92,7 +92,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   assert.deepEqual({...readingAfter,scroll:0},{...readingBefore,scroll:0},'Cancel keeps settled reading geometry: '+diagnostic);
   assert.ok(Math.abs(readingAfter.scroll-readingBefore.scroll)<=1,'Cancel restores reading scroll without viewport changes: '+diagnostic);
   await page.locator('#conversation').focus();await page.keyboard.type(' pf');await page.locator('#picker[open]').waitFor();assert.ok(await page.locator('#picker-preview').isVisible());await page.keyboard.press('Escape');
-  await page.evaluate(async()=>{await workActivity.open();workActivity.data.threads=[{...thread,status:'working'}];workActivity.data.captains=[];workActivity.column=2;workActivity.rows=[0,0,0];workActivity.render(false);});
+  await page.evaluate(async()=>{await workActivity.open();workActivity.data.threads=[{...thread,status:'working'}];workActivity.data.captains=[];workActivity.column=0;workActivity.rows=[0,0,0];workActivity.render(false);});
   await page.keyboard.press('Enter');await page.waitForFunction(()=>!workActivity.dialog.open&&!navigating&&!messageBusy);assert.equal(await page.evaluate(()=>thread.id),before.id);
   await page.waitForFunction(()=>workActivity.timer===null);assert.equal(await page.evaluate(()=>workActivity.timer),null);
   await page.locator('#keymaps-button').click();await page.locator('#map-workActivity').fill('<leader>pf');await page.locator('#keymaps-form').evaluate(f=>f.requestSubmit());assert.match(await page.locator('#keymaps-error').innerText(),/conflict|collision|already|overlap/i);
@@ -122,6 +122,6 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
   await page.waitForFunction(()=>!workActivity.dialog.open&&workActivity.origin===null&&workActivity.timer===null);
   assert.ok(await page.evaluate(()=>workActivity.request)>closingRequest,'Delivered close invalidates the active request');
   await app.evaluate(()=>activityReleases.forEach(release=>release()));await page.evaluate(()=>Promise.all([activityOpening,activityReopening]));assert.equal(await page.evaluate(()=>workActivity.dialog.open),false);assert.equal(await page.evaluate(()=>workActivity.timer),null);
-  assert.deepEqual(errors,[]);console.log('PASS activity hidden rendering, three columns/right preview, known ask/result, recent reply order, selection, responsive bounds, reversible composer/draft/history, Insert isolation, Enter commit, timer cleanup, keymap collision/remap and search split preview');
+  assert.deepEqual(errors,[]);console.log('PASS activity hidden rendering, label columns/preview, known ask/result, recent reply order, selection, responsive bounds, reversible composer/draft/history, Insert isolation, Enter commit, timer cleanup, keymap collision/remap and search split preview');
  }finally{await app?.close();await fs.rm(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

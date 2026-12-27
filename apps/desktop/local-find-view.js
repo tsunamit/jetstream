@@ -6,8 +6,8 @@ const localFind={
     if(dialog) {
       if(dialog===picker||['chat-search','list-filter'].includes(dialog.id))return null;
       if(dialog.id==='work-activity') {
-        if(target.closest('#activity-preview'))return {host:$('activity-preview'),label:'Work preview'};
-        return {host:$('activity-board'),label:'Work overview',select:node=>{
+        if(target.closest('#activity-preview'))return {host:$('activity-preview'),label:'Thread preview'};
+        return {host:$('activity-board'),label:'Task board',select:node=>{
           const card=node.parentElement.closest('.activity-card');if(!card)return;
           const [,column,row]=/activity-option-(\d+)-(\d+)/.exec(card.id)||[];
           if(column!==undefined){workActivity.column=Number(column);workActivity.rows[Number(column)]=Number(row);workActivity.render(false,false);}

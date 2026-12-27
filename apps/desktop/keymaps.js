@@ -5,7 +5,7 @@
     localFind: ['Window: find local text', 'localWindow', ['/']],
     localNextMatch: ['Window: next local match', 'localMatch', ['n']],
     localPreviousMatch: ['Window: previous local match', 'localMatch', ['N']],
-    workActivity: ['Work overview', 'navigation', ['<leader>k']],
+    workActivity: ['Task board', 'navigation', ['<leader>k']],
     attentionList: ['Attention list', 'navigation', ['<leader>q']],
     conversationModel: ['Model for next message', 'navigation', ['<leader>tm']],
     centralSearch: ['Search captains and threads', 'navigation', ['<leader>pf']],

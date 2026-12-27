@@ -1,5 +1,5 @@
 const workActivity={
-  model:new ActivityState.State(),data:{threads:[],captains:[],projects:[]},groups:[[],[],[]],column:0,rows:[0,0,0],layout:'list',origin:null,originId:null,request:0,timer:null,paintTimer:null,loading:false,error:'',updated:0,attention:null,
+  model:new ActivityState.State(),data:{threads:[],captains:[],projects:[]},tasks:null,tasksError:'',locked:false,note:'',undos:[],edits:0,saving:false,unsaved:false,groups:[],column:0,rows:[],layout:'columns',origin:null,originId:null,request:0,timer:null,paintTimer:null,loading:false,error:'',updated:0,attention:null,
   visible(){return this.dialog.open||Boolean(this.attention&&!this.attention.element.hidden);},
   prime(){
     if(workTree.state.updated>this.updated){this.data=workTree.state.data;this.updated=workTree.state.updated;}
@@ -30,7 +30,8 @@ const workActivity={
     await this.refresh();
   },
   stale(){return Boolean(this.error||!this.updated||Date.now()-this.updated>120000||!demoMode&&workTree.state.stale);},
-  health(){return (demoMode?'Mock contexts':'Available API contexts')+' · '+(this.error?'Stale · '+this.error:this.loading?'Refreshing…':this.stale()?'Unknown / stale snapshot':'Current snapshot')+' · recent: observed turns / local replies only · 60s polling';},
+  snapshotHealth(){return (demoMode?'Mock contexts':'Available API contexts')+' · '+(this.error?'Stale · '+this.error:this.loading?'Refreshing…':this.stale()?'Unknown / stale snapshot':'Current snapshot');},
+  health(){return this.snapshotHealth()+' · recent: observed turns / local replies only · 60s polling';},
   preview(item){
     const loaded=messageCache.get(item.id)?.items.findLast(entry=>['assistant','user'].includes(entry.source)&&typeof entry.text==='string'&&entry.text.trim());
     return item.ask?.text||item.completion?.text||(loaded?'Loaded message · '+loaded.text.slice(0,1200):'Latest message not loaded. Open the conversation to inspect context. No decision details inferred.');
@@ -41,7 +42,66 @@ const workActivity={
     if(restore&&origin){if(origin.isConnected)origin.focus({preventScroll:true});else if(this.originId)workTree.focus(this.originId);else $('conversation').focus({preventScroll:true});this.restoreReading?.();}
     this.restoreReading=null;keyboardMode();
   },
-  selected(){return this.groups[this.column][this.rows[this.column]];},
+  selected(){return this.groups[this.column]?.[this.rows[this.column]];},
+  async loadTasks(){
+    if(this.unsaved)return this.saveTasks();
+    const edits=this.edits;
+    try{
+      const {board,error}=await client.taskBoard();
+      if(edits!==this.edits||this.saving)return;
+      this.tasks=board;this.locked=Boolean(error);this.tasksError=error||'';
+    }catch(error){if(edits!==this.edits||this.saving)return;this.locked=!this.tasks;this.tasksError='Board not loaded: '+error.message;}
+    if(this.dialog.open)this.render();
+  },
+  async saveTasks(){
+    this.unsaved=true;
+    if(this.saving)return;
+    this.saving=true;
+    try{
+      let edits;
+      do{edits=this.edits;await client.saveTaskBoard(this.tasks);}while(edits!==this.edits);
+      this.unsaved=false;this.tasksError='';
+    }catch(error){this.tasksError='Board not saved: '+error.message;}
+    finally{this.saving=false;if(this.dialog.open)this.render();}
+  },
+  change(next,{id=this.selected()?.id,column=this.column,note='',undo=true}={}){
+    if(undo){this.undos.push({tasks:this.tasks,id:this.selected()?.id,column:this.column});this.undos=this.undos.slice(-50);}
+    this.tasks=next;this.edits++;this.note=note;this.defaultPending=false;
+    this.groups=TaskBoard.groups(next,this.model.boardRows(this.data));
+    const found=id?this.groups.findIndex(items=>items.some(item=>item.id===id)):-1;
+    this.column=found>=0&&column===this.column?found:Math.min(column,next.columns.length-1);
+    if(found===this.column)this.rows[found]=this.groups[found].findIndex(item=>item.id===id);
+    this.render(false,true);this.board.focus({preventScroll:true});this.saveTasks();
+  },
+  editable(){
+    if(this.tasks&&!this.locked)return true;
+    this.note='';this.render();return false;
+  },
+  moveCard(across,down){
+    if(!this.editable())return;
+    const row=this.rows[this.column],next=across?TaskBoard.relabel(this.tasks,this.groups,this.column,row,across):TaskBoard.reorder(this.tasks,this.groups,this.column,row,down);
+    if(next)this.change(next,{note:across?'Moved to '+next.columns[this.column+across].name:''});
+  },
+  undo(){
+    if(!this.editable())return;
+    const last=this.undos.pop();
+    if(last)this.change(last.tasks,{id:last.id,column:last.column,note:'Undone',undo:false});
+    else{this.note='Nothing to undo';this.render();}
+  },
+  async editColumn(action){
+    if(!this.editable())return;
+    const column=this.column,current=this.tasks.columns[column].name;
+    try{
+      if(action==='remove'){this.change(TaskBoard.removeColumn(this.tasks,column),{id:null,column:column-1,note:'Removed '+current+' · its threads are in '+this.tasks.columns[0].name+' · u undoes'});return;}
+      const heading=$('activity-heading-'+column).getBoundingClientRect(),adding=action==='add';
+      const name=await treeMenu.open({title:adding?'Add column':'Rename column',detail:adding?'after '+current:current,placeholder:'Column name',edit:adding?'':current,at:{top:heading.bottom,right:Math.min(innerWidth,heading.left+360)}});
+      if(name===null||!this.dialog.open||!this.editable())return;
+      const index=this.tasks.columns.findIndex(item=>item.name===current);
+      if(index<0)throw Error('The '+current+' column changed. Try again.');
+      if(adding)this.change(TaskBoard.addColumn(this.tasks,index,name),{column:index+1,note:'Added '+name.trim()});
+      else if(name.trim()!==current)this.change(TaskBoard.renameColumn(this.tasks,index,name),{note:'Renamed to '+name.trim()});
+    }catch(error){this.note=error.message;this.render();}
+  },
   accepted(id){this.model.sentReply(id);this.paintSoon();},
   observed(id,frame){
     this.model.frame(id,frame);
@@ -58,18 +118,16 @@ const workActivity={
     this.origin=document.activeElement;this.originId=this.origin.closest('#threads button')?.dataset.id;
     this.restoreReading=captureReadingLayout();
     this.prime();
-    this.column=0;this.rows=[0,0,0];this.groups=this.model.groups(this.data);
-    this.defaultPending=!this.groups.some(items=>items.length);
-    const first=this.groups.findIndex(items=>items.length);if(first>=0)this.column=first;
+    this.column=0;this.rows=[];this.defaultPending=true;this.note='';
     this.error='';this.loading=false;this.dialog.showModal();this.render(false,true);this.board.focus({preventScroll:true});
     await this.refresh();
   },
   schedule(){clearTimeout(this.timer);this.timer=null;if(this.visible()&&!document.hidden)this.timer=setTimeout(()=>this.refresh(),60000);},
   async refresh(){
     if(this.loading||!this.visible()||document.hidden||changingConnection)return;
-    const request=++this.request;this.loading=true;if(this.dialog.open)this.render();this.attention?.render();
+    const request=++this.request;this.loading=true;if(this.dialog.open)this.render();this.attention?.render();const tasks=this.dialog.open?this.loadTasks():null;
     try{
-      const data=demoMode?await client.activity():await workTree.refresh(true);
+      const data=demoMode?await client.activity():await workTree.refresh(true);await tasks;
       if(request!==this.request||!this.visible())return;
       this.data=data;this.error='';this.updated=Date.now();
     }catch(error){if(request===this.request&&this.visible())this.error=error.message||'Refresh failed';}
@@ -80,16 +138,21 @@ const workActivity={
     this.dialog.classList.toggle('activity-list',this.layout==='list');
     for(const button of $('activity-view-toggle').children)button.setAttribute('aria-pressed',String(button.dataset.layout===this.layout));
     const identity=preserve?this.selected()?.id:null;
-    this.groups=this.model.groups(this.data);
-    if(this.defaultPending){const first=this.groups.findIndex(items=>items.length);if(first>=0){this.column=first;this.defaultPending=false;}}
+    const columns=this.tasks?.columns||[];
+    this.groups=this.tasks?TaskBoard.groups(this.tasks,this.model.boardRows(this.data)):[];
+    this.column=Math.max(0,Math.min(this.column,columns.length-1));
+    if(this.defaultPending){
+      const here=this.groups.findIndex(items=>items.some(item=>item.id===thread?.id)),first=here>=0?here:this.groups.findIndex(items=>items.length);
+      if(first>=0){this.column=first;this.rows[first]=Math.max(0,this.groups[first].findIndex(item=>item.id===thread?.id));this.defaultPending=false;reveal=true;}
+    }
     if(identity){const column=this.groups.findIndex(items=>items.some(item=>item.id===identity));if(column>=0){this.column=column;this.rows[column]=this.groups[column].findIndex(item=>item.id===identity);}}
-    this.rows=this.rows.map((row,column)=>Math.max(0,Math.min(row,this.groups[column].length-1)));
+    this.rows=this.groups.map((items,column)=>Math.max(0,Math.min(this.rows[column]??0,items.length-1)));
     this.board.replaceChildren();$('activity-tabs').replaceChildren();
-    for(const [column,title] of ActivityState.columns.entries()){
+    for(const [column,{name:title}] of columns.entries()){
       const section=document.createElement('section');section.className='activity-column'+(this.column===column?' active':'');
-      const heading=document.createElement('h3');heading.id='activity-heading-'+column;heading.textContent=title;
+      const heading=document.createElement('h3');heading.id='activity-heading-'+column;heading.textContent=title;heading.dataset.count=this.groups[column].length;
       const list=document.createElement('div');list.className='activity-rows';list.setAttribute('role','group');list.setAttribute('aria-labelledby',heading.id);
-      const tab=document.createElement('button');tab.type='button';tab.textContent=heading.textContent;tab.setAttribute('aria-pressed',String(this.column===column));tab.onclick=()=>this.select(column);$('activity-tabs').append(tab);
+      const tab=document.createElement('button');tab.type='button';tab.textContent=title+' '+this.groups[column].length;tab.setAttribute('aria-pressed',String(this.column===column));tab.onclick=()=>this.select(column);$('activity-tabs').append(tab);
       for(const [index,item] of this.groups[column].entries()){
         const row=document.createElement('div');row.className='activity-card';row.id='activity-option-'+column+'-'+index;row.dataset.id=item.id;row.setAttribute('role','option');row.setAttribute('aria-selected',String(column===this.column&&index===this.rows[column]));
         const name=document.createElement('strong');name.className='thread-name';name.textContent=item.title;
@@ -101,48 +164,65 @@ const workActivity={
         if(typeof readState!=='undefined')readState.decorate(row,item);
         row.onclick=()=>{this.select(column,index);this.commit();};list.append(row);
       }
-      if(!this.groups[column].length){const empty=document.createElement('p');empty.className='activity-empty';empty.textContent=['No explicit asks in the available contexts.','No unacknowledged settled turns observed this session. Other conversations may have finished outside this app’s stream.','No working, queued or recently replied-to contexts available.'][column];list.append(empty);}
+      if(!this.groups[column].length){const empty=document.createElement('p');empty.className='activity-empty';empty.textContent=column?'No threads':'No threads without a label';list.append(empty);}
       section.append(heading,list);this.board.append(section);
     }
+    if(reveal)$('activity-tabs').children[this.column]?.scrollIntoView({block:'nearest',inline:'nearest'});
     const item=this.selected();
-    $('activity-preview-meta').textContent=ActivityState.columns[this.column];
+    $('activity-preview-meta').textContent=item?[columns[this.column].name,this.meta(item)].join(' · '):columns[this.column]?.name||'';
     $('activity-preview-title').textContent=item?.title||'Nothing here yet';
-    $('activity-preview-text').textContent=item?this.preview(item):'Use h/l to check another section.';
-    $('activity-preview-note').textContent='Preview only · does not mark read. Finished tracks observed turns in this app session, not completed tasks.';
-    $('activity-health').textContent=this.health();
+    $('activity-preview-text').textContent=item?this.preview(item):'Use h/l to check another column.';
+    $('activity-preview-note').textContent='Preview only · does not mark read. Jetstream saves the columns; Capy does not see them.';
+    $('activity-health').textContent=this.tasksError||(this.note?this.note+' · ':'')+this.snapshotHealth();
     $('activity-open').disabled=!item;
-    $('activity-keys').textContent='BROWSE · h/l '+(this.layout==='list'?'sections':'columns')+' · j/k rows · Enter open · Esc cancel';
-    this.board.setAttribute('aria-label',this.layout==='list'?'Sectioned work list · j/k cards, h/l sections':'Work columns · h/l columns, j/k cards');
+    $('activity-keys').textContent='h/j/k/l select · H/J/K/L move thread · u undo · a/r/D add/rename/remove column · / find · Enter open · q close';
+    this.board.setAttribute('aria-label',this.layout==='list'?'Task board list · j/k threads, h/l columns, Shift moves the thread':'Task board · h/l columns, j/k threads, Shift moves the thread');
     this.board.querySelectorAll('.activity-rows').forEach((node,index)=>node.scrollTop=scrolls[index]??0);this.board.scrollTop=boardScroll;$('activity-preview').scrollTop=previewScroll;
     if(item){this.board.setAttribute('aria-activedescendant','activity-option-'+this.column+'-'+this.rows[this.column]);if(reveal)$('activity-option-'+this.column+'-'+this.rows[this.column]).scrollIntoView({block:'nearest',inline:'nearest'});}else this.board.removeAttribute('aria-activedescendant');
   },
   meta(item){const parent=this.data.captains.concat(this.data.threads).find(i=>i.id===item.parentId);return [item.isCaptain?'Captain':item.parentId?'Crew':'Thread',item.code,this.data.projects.find(p=>p.id===item.projectId)?.name,item.parentId?'crew of '+(parent?.title||parent?.name||item.captain?.name||'Captain not loaded'):null].filter(Boolean).join(' · ');},
-  select(column,row=this.rows[column]){this.defaultPending=false;this.column=Math.max(0,Math.min(2,column));this.rows[this.column]=row;this.render(false,true);this.board.focus({preventScroll:true});},
+  select(column,row=this.rows[column]){this.defaultPending=false;this.note='';this.column=Math.max(0,Math.min(this.groups.length-1,column));this.rows[this.column]=row;this.render(false,true);this.board.focus({preventScroll:true});},
   commit(){const item=this.selected();if(!item)return;this.origin=null;this.dialog.close();openThread(item,{projectId:item.projectId,focus:'conversation'}).catch(fail);},
+  step(delta){
+    if(this.layout!=='list'){this.select(this.column,this.rows[this.column]+delta);return;}
+    const cards=this.groups.flatMap((items,column)=>items.map((item,row)=>({column,row}))),index=cards.findIndex(item=>item.column===this.column&&item.row===this.rows[this.column]);
+    const from=index>=0?index:cards.filter(item=>item.column<this.column).length-(delta>0?1:0);
+    const next=cards[Math.max(0,Math.min(cards.length-1,from+delta))];if(next)this.select(next.column,next.row);
+  },
   key(event){
-    if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.metaKey||event.altKey||event.target!==this.board)return;
+    if(event.defaultPrevented||event.isComposing||event.metaKey||event.altKey||event.target!==this.board)return;
+    if(event.ctrlKey){
+      if(!['d','u'].includes(event.key))return;
+      event.preventDefault();
+      const row=this.board.querySelector('.activity-card'),view=this.layout==='list'?this.board:this.board.querySelector('.activity-column.active .activity-rows');
+      if(row)this.step((event.key==='d'?1:-1)*Math.max(1,Math.floor(view.clientHeight/row.offsetHeight/2)));
+      return;
+    }
+    const move={H:[-1,0],L:[1,0],J:[0,1],K:[0,-1],...(event.shiftKey?{ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}:{})}[event.key];
+    if(move){event.preventDefault();this.moveCard(...move);return;}
     const delta={h:[-1,0],ArrowLeft:[-1,0],l:[1,0],ArrowRight:[1,0],j:[0,1],ArrowDown:[0,1],k:[0,-1],ArrowUp:[0,-1]}[event.key];
     if(delta){
       event.preventDefault();
-      if(this.layout==='list'&&delta[1]){
-        const cards=this.groups.flatMap((items,column)=>items.map((item,row)=>({column,row}))),index=cards.findIndex(item=>item.column===this.column&&item.row===this.rows[this.column]);
-        const next=cards[Math.max(0,Math.min(cards.length-1,index+delta[1]))];if(next)this.select(next.column,next.row);
-      }else this.select(Math.max(0,Math.min(2,this.column+delta[0])),delta[0]?undefined:this.rows[this.column]+delta[1]);
+      if(delta[1])this.step(delta[1]);else this.select(this.column+delta[0]);
     }
+    else if(['g','G','Home','End'].includes(event.key)){event.preventDefault();this.step(['g','Home'].includes(event.key)?-Infinity:Infinity);}
+    else if(['0','$'].includes(event.key)){event.preventDefault();this.select(event.key==='0'?0:this.groups.length-1);}
+    else if(event.key==='q'){event.preventDefault();this.dialog.close();}
+    else if(['u','a','r','D'].includes(event.key)){event.preventDefault();if(event.repeat)return;if(event.key==='u')this.undo();else this.editColumn({a:'add',r:'rename',D:'remove'}[event.key]);}
     else if(event.key==='Enter'&&!event.repeat){event.preventDefault();this.commit();}
   }
 };
 const activityDialog=document.createElement('dialog');activityDialog.id='work-activity';activityDialog.setAttribute('aria-labelledby','activity-title');
-const activityHeader=document.createElement('header'),activityTitle=document.createElement('h2');activityTitle.id='activity-title';activityTitle.textContent='Activity / locations';
+const activityHeader=document.createElement('header'),activityTitle=document.createElement('h2');activityTitle.id='activity-title';activityTitle.textContent='Task board';
 const activityClose=document.createElement('button');activityClose.textContent='Esc · Close';activityClose.onclick=()=>activityDialog.close();
-const activityViewToggle=document.createElement('div');activityViewToggle.id='activity-view-toggle';activityViewToggle.setAttribute('role','group');activityViewToggle.setAttribute('aria-label','Activity layout');
+const activityViewToggle=document.createElement('div');activityViewToggle.id='activity-view-toggle';activityViewToggle.setAttribute('role','group');activityViewToggle.setAttribute('aria-label','Task board layout');
 for(const [layout,label] of [['columns','Columns'],['list','List']]){const button=document.createElement('button');button.type='button';button.dataset.layout=layout;button.textContent=label;button.onclick=()=>workActivity.setLayout(layout);activityViewToggle.append(button);}
 const activityRefresh=document.createElement('button');activityRefresh.textContent='Refresh';activityRefresh.onclick=()=>workActivity.refresh();activityHeader.append(activityTitle,activityViewToggle,activityRefresh,activityClose);
 const activityHealth=document.createElement('p');activityHealth.id='activity-health';activityHealth.setAttribute('role','status');
-const activityTabs=document.createElement('nav');activityTabs.id='activity-tabs';activityTabs.setAttribute('aria-label','Work columns');
+const activityTabs=document.createElement('nav');activityTabs.id='activity-tabs';activityTabs.setAttribute('aria-label','Board columns');
 const activityLayout=document.createElement('div');activityLayout.className='activity-layout';
-const activityBoard=document.createElement('div');activityBoard.id='activity-board';activityBoard.tabIndex=0;activityBoard.setAttribute('role','listbox');activityBoard.setAttribute('aria-label','Work columns · h/l columns, j/k rows');
-const activityPreview=document.createElement('aside');activityPreview.id='activity-preview';activityPreview.tabIndex=0;activityPreview.setAttribute('aria-label','Selected work preview');
+const activityBoard=document.createElement('div');activityBoard.id='activity-board';activityBoard.tabIndex=0;activityBoard.setAttribute('role','listbox');activityBoard.setAttribute('aria-label','Task board');
+const activityPreview=document.createElement('aside');activityPreview.id='activity-preview';activityPreview.tabIndex=0;activityPreview.setAttribute('aria-label','Selected thread preview');
 for(const [tag,id,cls] of [['div','activity-preview-meta','eyebrow'],['h3','activity-preview-title',''],['p','activity-preview-text',''],['p','activity-preview-note','']]){const node=document.createElement(tag);node.id=id;node.className=cls;activityPreview.append(node);}
 activityLayout.append(activityBoard,activityPreview);
 const activityFooter=document.createElement('footer'),activityKeys=document.createElement('span');activityKeys.id='activity-keys';

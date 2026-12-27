@@ -7,6 +7,7 @@ mainFiles.add('changelog.cjs');
 mainFiles.add('host-stats.cjs');
 mainFiles.add('desk-operations.cjs');
 mainFiles.add('link-index.cjs');
+mainFiles.add('task-board.js');
 function classify(name) {
   if (typeof name !== 'string' || path.basename(name) !== name) return null;
   if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.css$/.test(name)) return 'style';

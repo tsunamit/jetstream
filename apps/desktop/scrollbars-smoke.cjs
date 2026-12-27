@@ -90,9 +90,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     assert.equal(await page.locator('#picker-list').evaluate(n=>n.scrollTop),0,'passive picker repaint does not reveal selection');
     await page.keyboard.press('j');await visible('#picker-list [aria-selected="true"]','#picker-list');await rails();await shot('scrollbar-free-picker');
     await page.evaluate(()=>$('preview-text').textContent='Long preview content. '.repeat(200));await page.locator('#picker-preview').focus();await page.keyboard.press('ArrowDown');await settle();
-    assert.ok(await page.locator('#picker-preview').evaluate(n=>n.scrollTop>0),'focused picker preview scrolls with native arrows');await page.keyboard.press('Escape');
+    assert.ok(await page.locator('#picker-preview').evaluate(n=>n.scrollTop>0),'focused picker preview scrolls with native arrows');await page.keyboard.press('Escape');await page.evaluate(()=>picker.close());
     await page.evaluate(async()=>{
-      await workActivity.open();workActivity.model=new ActivityState.State();workActivity.data={...scrollCatalog,threads:scrollCatalog.threads.map(i=>({...i,status:'working'}))};workActivity.select(2,0);
+      await workActivity.open();workActivity.model=new ActivityState.State();workActivity.data={...scrollCatalog,threads:scrollCatalog.threads.map(i=>({...i,status:'working'}))};workActivity.select(0,0);
     });
     for(let i=0;i<35;i++)await page.keyboard.press('j');
     await visible('.activity-card[aria-selected="true"]','.activity-column.active .activity-rows');

@@ -7,6 +7,7 @@ const {download, isHTML, isAudio, Previews} = require('./media.cjs');
 const changelog = require('./changelog.cjs');
 const {LinkIndex} = require('./link-index.cjs');
 const WorkTree = require('./sidebar-state.js');
+const TaskBoard = require('./task-board.js');
 const Workspace = require('./workspace.cjs');
 const ConversationSettings = require('./conversation-settings.js');
 
@@ -25,7 +26,16 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
   let readController = new AbortController(), transcriptController = new AbortController();
   let configWrite = Promise.resolve();
 
-  const treePath = () => path.join(directory, 'workspace-' + (provider.adapter?.id === 'capy' ? Workspace.scope(connection.key, connection.demo) : provider.scope) + '.json');
+  const scopedPath = kind => path.join(directory, kind + '-' + (provider.adapter?.id === 'capy' ? Workspace.scope(connection.key, connection.demo) : provider.scope) + '.json');
+  const treePath = () => scopedPath('workspace'), boardPath = () => scopedPath('board');
+  async function writeScoped(destination, value) {
+    configWrite = configWrite.catch(() => {}).then(async () => {
+      await fs.mkdir(directory, {recursive:true});
+      await fs.writeFile(destination + '.tmp', JSON.stringify(value), {mode:0o600});
+      await fs.rename(destination + '.tmp', destination);
+    });
+    await configWrite;
+  }
   function remember(id, items) {
     for (const attachment of Array.isArray(items) ? items : []) {
       const file = attachment?.file;
@@ -165,13 +175,17 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       } catch (error) { return {config:WorkTree.defaults(), error:error.code === 'ENOENT' ? '' : 'Saved work-tree settings were not changed: ' + error.message}; }
     },
     saveWorkspaceConfig: async value => {
-      const config = WorkTree.config(value), destination = treePath();
-      configWrite = configWrite.catch(() => {}).then(async () => {
-        await fs.mkdir(directory, {recursive:true});
-        await fs.writeFile(destination + '.tmp', JSON.stringify(config), {mode:0o600});
-        await fs.rename(destination + '.tmp', destination);
-      });
-      await configWrite;
+      await writeScoped(treePath(), WorkTree.config(value));
+    },
+    taskBoard: async () => {
+      const file = boardPath();
+      try {
+        if ((await fs.stat(file)).size > TaskBoard.maxBytes) throw Error('The file is too large.');
+        return {board:TaskBoard.config(JSON.parse(await fs.readFile(file, 'utf8')))};
+      } catch (error) { return {board:TaskBoard.defaults(), error:error.code === 'ENOENT' ? '' : 'Could not read the saved board, so it is locked. Fix or remove ' + path.basename(file) + ': ' + error.message}; }
+    },
+    saveTaskBoard: async value => {
+      await writeScoped(boardPath(), TaskBoard.config(value));
     },
     workspace: () => {
       if (!workspaceRead) {
