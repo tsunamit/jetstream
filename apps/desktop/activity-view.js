@@ -134,7 +134,7 @@ const workActivity={
     finally{if(request===this.request){this.loading=false;if(this.visible()){if(this.dialog.open)this.render();this.attention?.render();this.schedule();}}}
   },
   render(preserve=true,reveal=false){
-    const scrolls=[...this.board.querySelectorAll('.activity-rows')].map(node=>node.scrollTop),boardScroll=this.board.scrollTop,previewScroll=$('activity-preview').scrollTop;
+    const scrolls=[...this.board.querySelectorAll('.activity-rows')].map(node=>node.scrollTop),boardScroll=this.board.scrollTop,boardLeft=this.board.scrollLeft,previewScroll=$('activity-preview').scrollTop;
     this.dialog.classList.toggle('activity-list',this.layout==='list');
     for(const button of $('activity-view-toggle').children)button.setAttribute('aria-pressed',String(button.dataset.layout===this.layout));
     const identity=preserve?this.selected()?.id:null;
@@ -177,7 +177,7 @@ const workActivity={
     $('activity-open').disabled=!item;
     $('activity-keys').textContent='h/j/k/l select · H/J/K/L move thread · u undo · a/r/D add/rename/remove column · / find · Enter open · q close';
     this.board.setAttribute('aria-label',this.layout==='list'?'Task board list · j/k threads, h/l columns, Shift moves the thread':'Task board · h/l columns, j/k threads, Shift moves the thread');
-    this.board.querySelectorAll('.activity-rows').forEach((node,index)=>node.scrollTop=scrolls[index]??0);this.board.scrollTop=boardScroll;$('activity-preview').scrollTop=previewScroll;
+    this.board.querySelectorAll('.activity-rows').forEach((node,index)=>node.scrollTop=scrolls[index]??0);this.board.scrollTop=boardScroll;this.board.scrollLeft=boardLeft;if(reveal&&this.layout==='columns')this.board.children[this.column]?.scrollIntoView({block:'nearest',inline:'nearest'});$('activity-preview').scrollTop=previewScroll;
     if(item){this.board.setAttribute('aria-activedescendant','activity-option-'+this.column+'-'+this.rows[this.column]);if(reveal)$('activity-option-'+this.column+'-'+this.rows[this.column]).scrollIntoView({block:'nearest',inline:'nearest'});}else this.board.removeAttribute('aria-activedescendant');
   },
   meta(item){const parent=this.data.captains.concat(this.data.threads).find(i=>i.id===item.parentId);return [item.isCaptain?'Captain':item.parentId?'Crew':'Thread',item.code,this.data.projects.find(p=>p.id===item.projectId)?.name,item.parentId?'crew of '+(parent?.title||parent?.name||item.captain?.name||'Captain not loaded'):null].filter(Boolean).join(' · ');},

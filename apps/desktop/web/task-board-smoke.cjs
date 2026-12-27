@@ -64,6 +64,16 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-task-board-'));
     assert.deepEqual(await names(), ['Inbox', 'Next', 'Doing', 'Waiting', 'Review', 'Done'], 'Columns survive a reload');
     assert.equal(await page.locator('.activity-column').nth(2).locator('.activity-card').count(), 2, 'Labels survive a reload');
 
+    await page.setViewportSize({width:800, height:700});
+    const inView = () => page.evaluate(() => { const box = $('activity-board').getBoundingClientRect(), column = document.querySelector('.activity-column.active').getBoundingClientRect(); return column.left >= box.left - 1 && column.right <= box.right + 1; });
+    await press('$'); assert.equal((await at()).column, 'Done');
+    assert.equal(await inView(), true, 'Selecting an empty column scrolls it into view'); await shot('task-board-scrolled');
+    const left = await page.evaluate(() => $('activity-board').scrollLeft); assert.ok(left > 0);
+    await page.evaluate(() => workActivity.render());
+    assert.equal(await page.evaluate(() => $('activity-board').scrollLeft), left, 'A background update keeps the horizontal position');
+    await press('0'); assert.equal(await inView(), true);
+    await page.setViewportSize({width:1280, height:800});
+
     await page.getByRole('button', {name:'List', exact:true}).click(); await shot('task-board-list');
     await press('g', 'g', 'L'); assert.equal((await at()).column, 'Next');
     await press('u'); await page.getByRole('button', {name:'Columns', exact:true}).click();
