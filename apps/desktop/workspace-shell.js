@@ -29,8 +29,7 @@
   function toast(text) {
     const node = byId('toast');
     clearTimeout(toastTimer);
-    node.hidePopover();
-    node.showPopover();
+    if (!node.matches(':popover-open')) node.showPopover();
     node.textContent = text;
     toastTimer = setTimeout(() => node.hidePopover(), 1800);
   }

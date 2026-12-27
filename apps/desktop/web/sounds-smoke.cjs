@@ -68,7 +68,22 @@ async function check(name, page, restart) {
   await page.waitForFunction(() => !referenceDialog); await heard([], 'closing a file is silent');
   await page.evaluate(() => traverseHistory(-historyIndex)); await press('Control+o'); await heard(['bump'], 'going back at the start plays Bump'); await toasted('Nothing older to jump to');
   if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'jump-end-' + name + '.png')}); }
-  await page.waitForFunction(() => !$('toast').matches(':popover-open'));
+  const motion = () => page.evaluate(async () => {
+    const node = $('toast'), sample = () => { const style = getComputedStyle(node); return {opacity:Number(style.opacity), x:new DOMMatrix(style.transform).e, shown:style.display !== 'none'}; };
+    const settle = () => Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {})));
+    node.hidePopover(); await settle(); const hidden = sample();
+    jumpHistory(-1); const start = sample(); await settle(); const open = sample();
+    jumpHistory(-1); const repeat = sample(), moving = node.getAnimations().length;
+    node.hidePopover(); const leaving = sample(); await settle(); return {hidden, start, open, repeat, moving, leaving, gone:sample().shown};
+  });
+  const rest = {opacity:1, x:0, shown:true};
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({reducedMotion}); const seen = await motion();
+    assert.equal(seen.hidden.shown, false); assert.deepEqual(seen.start, {opacity:0, x:reducedMotion === 'reduce' ? 0 : 12, shown:true}, name + ': the toast enters, ' + reducedMotion);
+    assert.deepEqual([seen.open, seen.repeat, seen.moving], [rest, rest, 0], name + ': a repeat press keeps the toast still');
+    assert.deepEqual([seen.leaving, seen.gone], [rest, false], name + ': the toast stays drawn while it fades out');
+  }
+  await page.emulateMedia({reducedMotion:null}); await page.waitForTimeout(250); await page.evaluate(() => played.splice(0));
   await page.evaluate(end => traverseHistory(end - historyIndex), end);
 
   await settings();
