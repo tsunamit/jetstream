@@ -67,6 +67,11 @@ async function latency(page, key, changed) {
     results.treeMoveMs = await latency(page, 'j', () => document.querySelectorAll('#threads button')[1] === document.activeElement);
     now = await state(page);
     assert.equal(now.cursor, 1); assert.equal(now.open, 0, 'j moves the cursor without opening'); assert.equal(now.title, firstTitle);
+    const outline = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector('main'), '::after'), sidebar = document.getElementById('navigator').getBoundingClientRect();
+      return {drawn:[parseFloat(style.width), parseFloat(style.height)], sidebar:[sidebar.width, sidebar.height]};
+    });
+    assert.deepEqual(outline.drawn, outline.sidebar, 'the active outline surrounds only the sidebar');
     await page.keyboard.press('Enter');
     await page.waitForFunction(title => document.getElementById('title').textContent !== title, firstTitle);
     now = await state(page);
