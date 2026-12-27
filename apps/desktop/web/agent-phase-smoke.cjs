@@ -77,6 +77,17 @@ if (process.argv[2] === '--host') {
     push('status', {threadId:'a', status:'working'}); push('turn', {phase:'start'}); await until(/^Thinking/);
     push('run', {phase:'end'}); push('status', {threadId:'a', status:'idle'}); assert.equal((await until(/^Idle/)).tone, 'rest');
     const retry = page.getByRole('button', {name:'Retry loading messages'});
+    const barLayout = () => page.evaluate(() => {
+      const bar = $('agent-phase').getBoundingClientRect();
+      const draft = document.querySelector('#draft .cm-content').getBoundingClientRect();
+      const indicator = document.querySelector('#agent-phase .work-indicator').getBoundingClientRect();
+      const label = $('agent-phase-label').getBoundingClientRect();
+      const end = $($('newer').hidden ? 'agent-phase-note' : 'newer').getBoundingClientRect();
+      return {top:bar.top, height:bar.height, left:indicator.left - draft.left, right:end.right - draft.right,
+        centered:[indicator,end].every(rect => rect.top + rect.height / 2 === label.top + label.height / 2)};
+    });
+    const idleLayout = await barLayout();
+    assert.ok(idleLayout.centered && Math.abs(idleLayout.left) < 1 && Math.abs(idleLayout.right) < 1);
     assert.equal(await page.locator('#transcript :is(#newer,#message-health)').count(), 0);
     assert.equal(await retry.isVisible(), false);
     await shot('idle');
@@ -93,6 +104,7 @@ if (process.argv[2] === '--host') {
       client.content = window.restoreContent;
     });
     assert.equal(await retry.isVisible(), true);
+    assert.deepEqual(await barLayout(), idleLayout, 'Retry keeps the same baseline and composer edges');
     assert.equal(await page.locator('#agent-phase-label').innerText(), 'Idle');
     await shot('failure');
     await retry.focus(); await page.keyboard.press('Enter');
