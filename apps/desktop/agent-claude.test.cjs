@@ -35,6 +35,8 @@ require('node:readline').createInterface({input:process.stdin}).on('line', line 
     else if (mode === 'signed out') { reply('msg_1', ['Not logged in'], {error:'authentication_failed'}); result({is_error:true, result:'Not logged in'}); }
     else if (mode === 'silent denial') { useTool(); out({type:'system', subtype:'permission_denied', tool_name:'Bash', tool_use_id:'toolu_1'}); toolResult(true); result(); }
     else if (mode === 'dialog') { out({type:'control_request', request_id:'d-1', request:{subtype:'elicitation'}}); }
+    else if (mode === 'long command') { useTool(); ask({input:{command:'echo ' + 'x'.repeat(20000) + ' && rm -rf build', description:'Print text'}}); }
+    else if (mode === 'long words') { useTool(); ask({input:{command:'npm test', description:'d'.repeat(400) + ' end', dangerouslyDisableSandbox:true}, decision_reason:'r'.repeat(2000) + ' why', permission_suggestions:[{type:'addRules', rules:[{toolName:'Bash', ruleContent:'npm test ' + 'y'.repeat(100)}], behavior:'allow'}]}); }
     else if (mode === 'form') { useTool(); ask({requires_user_interaction:true}); }
     else if (mode === 'tool' || mode === 'withdraw') { useTool(); ask(); if (mode === 'withdraw') { out({type:'control_cancel_request', request_id:'ask-1'}); toolResult(true); result(); } }
   } else if (message.request?.subtype === 'interrupt' && mode !== 'stuck') {
@@ -174,4 +176,26 @@ test('the real host accepts every event and keeps the chat after a restart', asy
   await again.send(id, 'hello', 'k2');
   await until(again, id, item => item.status === 'idle');
   assert.deepEqual((await again.page(id)).items.map(item => [item.source, item.text]), [['user','tool'], ['tool','Run the tests'], ['assistant','Done'], ['user','hello'], ['assistant','Hello']]);
+});
+
+test('a request too long to show in full is declined by the host and never offered', async t => {
+  const {directory, make, lines} = fixture(t), emitted = [];
+  const host = new AgentHost({directory:path.join(directory, 'data'), agents:[{...agent, create:({emit}) => make((id, event) => { emitted.push(event); emit(id, event); })}]});
+  t.after(() => host.dispose());
+  const asks = [], done = async id => { for (let count = 0; count < 300; count++) { const item = (await host.conversations()).find(row => row.id === id); if (item.ask) asks.push(item.ask); if (item.status === 'idle') return; await new Promise(resolve => setTimeout(resolve, 10)); } throw Error('Timed out.'); };
+  const {id} = await host.create({requestId:'r1', projectId:'claude', message:'long command', cwd:directory});
+  await done(id);
+  assert.match(emitted.find(event => event.type === 'approval').approval.detail, /&& rm -rf build$/, 'The adapter sends the whole command');
+  assert.deepEqual(asks, []);
+  assert.deepEqual(lines().filter(line => line.type === 'control_response').map(line => line.response.response.behavior), ['deny']);
+  assert.ok((await host.page(id)).items.some(item => item.source === 'tool' && /declined/i.test(item.text)), JSON.stringify((await host.page(id)).items));
+});
+
+test('long descriptions, reasons and rules are shown in full or not offered', async t => {
+  const {connection, thread, seen} = fixture(t);
+  await connection.prompt(thread, {text:'long words', model:null});
+  const {approval} = await seen('approval');
+  assert.equal(approval.title, 'Bash');
+  for (const part of ['d'.repeat(400) + ' end', 'npm test', '"dangerouslyDisableSandbox": true', 'r'.repeat(2000) + ' why']) assert.ok(approval.detail.includes(part), part.slice(0, 40));
+  assert.deepEqual(approval.options.map(option => option.id), ['allow','deny'], 'A rule too long for its label is not offered');
 });

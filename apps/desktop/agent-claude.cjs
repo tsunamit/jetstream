@@ -4,7 +4,7 @@ const {existsSync} = require('node:fs');
 const os = require('node:os'), path = require('node:path');
 const {environment, launch} = require('./agent-process.cjs');
 
-const oldest = '2.1.355', maxDetail = 19000;
+const oldest = '2.1.355', maxTitle = 300, maxLabel = 100;
 const blockedTools = 'AskUserQuestion,EnterPlanMode,ExitPlanMode,CronCreate,ScheduleWakeup,Monitor';
 const paidMessage = 'Claude Code is set to use a paid API key or cloud account. Jetstream uses subscriptions only. Remove that setting, or run claude auth login and choose your Claude plan.';
 const signedOutMessage = 'Claude Code is signed out. Run claude auth login in a terminal on the computer running Jetstream.';
@@ -26,12 +26,26 @@ function summary(name, input) {
   return clean(input?.description) || (file ? name + ' ' + file : name);
 }
 function detail({tool_name:name, input = {}, decision_reason:reason}) {
-  let value = JSON.stringify(input, null, 2);
-  if (name === 'Bash' && typeof input.command === 'string') value = input.command;
-  else if (name === 'Write' && typeof input.content === 'string') value = input.file_path + '\n' + lines('+ ', input.content);
-  else if (name === 'Edit' && typeof input.old_string === 'string') value = input.file_path + (input.replace_all ? ' (every match)' : '') + '\n' + lines('- ', input.old_string) + '\n' + lines('+ ', input.new_string);
-  if (reason) value += '\n\nWhy it asks: ' + clean(reason, 1000);
-  return value.length > maxDetail ? 'Too long to show in full: this is the first ' + maxDetail + ' of ' + value.length + ' characters.\n\n' + value.slice(0, maxDetail) : value;
+  const {description, ...shown} = input;
+  let value = '';
+  if (name === 'Bash' && typeof input.command === 'string') { value = input.command; delete shown.command; }
+  else if (name === 'Write' && typeof input.content === 'string') { value = input.file_path + '\n' + lines('+ ', input.content); delete shown.file_path; delete shown.content; }
+  else if (name === 'Edit' && typeof input.old_string === 'string' && typeof input.new_string === 'string') {
+    value = input.file_path + '\n' + lines('- ', input.old_string) + '\n' + lines('+ ', input.new_string);
+    for (const key of ['file_path','old_string','new_string']) delete shown[key];
+  } else return JSON.stringify(input, null, 2) + (reason ? '\n\nWhy it asks: ' + clean(reason, Infinity) : '');
+  if (Object.keys(shown).length) value += '\n\nOptions: ' + JSON.stringify(shown, null, 2);
+  return reason ? value + '\n\nWhy it asks: ' + clean(reason, Infinity) : value;
+}
+function approval(id, ask, rules) {
+  const name = clean(ask.tool_name, Infinity), label = 'Allow in this thread: ' + rules.map(ruleText).join(', ');
+  const full = clean(ask.title, Infinity) || name + ': ' + (clean(ask.input?.description, Infinity) || summary(name, ask.input));
+  const fits = full.length <= maxTitle;
+  return {id, title:fits ? full : name, detail:(fits ? '' : full + '\n\n') + detail(ask), options:[
+    {id:'allow', label:'Allow once', kind:'allow-once'},
+    ...(rules.length && label.length <= maxLabel ? [{id:'allow-thread', label, kind:'allow-always'}] : []),
+    {id:'deny', label:'Decline', kind:'reject-once'}
+  ]};
 }
 function sessionRules(request) {
   const suggestions = request.permission_suggestions ?? [], rules = suggestions.flatMap(item => item.rules ?? []);
@@ -122,13 +136,9 @@ function create({emit, command = 'claude', env = {}, stopAfter = 5000, initializ
       reply(turn, id, {behavior:'deny', message:'Jetstream cannot show this prompt. Ask in plain text instead.'});
       note(turn, id, summary(clean(ask.tool_name, 100), ask.input) + ': needs a form Jetstream can\'t show yet, so it was declined.');
     } else {
-      const rules = sessionRules(ask), name = clean(ask.tool_name, 100);
+      const rules = sessionRules(ask);
       turn.approvals.set(id, {input:ask.input ?? {}, rules});
-      emit(turn.id, {type:'approval', approval:{id, title:clean(ask.title) || name + ': ' + summary(name, ask.input), detail:detail(ask), options:[
-        {id:'allow', label:'Allow once', kind:'allow-once'},
-        ...(rules.length ? [{id:'allow-thread', label:clean('Allow in this thread: ' + rules.map(ruleText).join(', '), 100), kind:'allow-always'}] : []),
-        {id:'deny', label:'Decline', kind:'reject-once'}
-      ]}});
+      emit(turn.id, {type:'approval', approval:approval(id, ask, rules)});
     }
   }
   function assistant(turn, message) {
