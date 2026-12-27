@@ -16,7 +16,7 @@ async function ready(page) {
     window.played = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function() {
-      const entry = {sound:this.src.split('/').at(-1), volume:this.volume, started:false}; played.push(entry);
+      const entry = {sound:this.src.split('/').at(-1), volume:this.volume, started:false}; played.push(entry); window.openAtPlay = thread?.id;
       return play.call(this).then(() => { entry.started = true; });
     };
   });
@@ -40,6 +40,7 @@ async function check(name, page, restart) {
   await press('Space a'); await heard([], 'marking again is silent');
   await visit(ids[1]); await press('Space a'); await heard(['tap'], 'marking a second thread plays Tap');
   await press('Space 1'); await heard(['flick'], 'switching plays Flick'); assert.equal(await page.evaluate(() => thread.id), ids[0]);
+  assert.equal(await page.evaluate(() => openAtPlay), ids[1], name + ': the switch sound is requested before the marked thread is drawn');
   await press('Space 1'); await heard([], 'switching to the open thread is silent');
   await press('Space 4'); await heard([], 'an empty mark is silent');
   await press('Space h'); await page.waitForFunction(() => picker.open && !pickerLoading); await page.keyboard.press('j'); await page.keyboard.press('Enter');
@@ -52,6 +53,7 @@ async function check(name, page, restart) {
   const at = () => page.evaluate(() => [thread.id, historyIndex]);
   const end = await page.evaluate(() => historyIndex);
   await press('Control+o'); await heard(['flick'], 'going back plays Flick'); assert.deepEqual(await at(), [ids[0], end - 1]);
+  assert.equal(await page.evaluate(() => openAtPlay), ids[1], name + ': the sound is requested before going back draws the thread');
   await press('Control+i'); await heard(['flick'], 'going forward plays Flick'); assert.deepEqual(await at(), [ids[1], end]);
   await press('Control+i'); await heard([], 'going forward at the end is silent'); assert.deepEqual(await at(), [ids[1], end]);
   await press('Control+o Control+i Control+o Control+i'); await page.waitForTimeout(250);
