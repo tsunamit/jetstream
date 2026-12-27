@@ -63,6 +63,17 @@ function compare(view, mac, web) {
     compare('Tree options', await measure(mac), await measure(web));
     for (const page of [mac, web]) { await page.locator('#toggle-tree-options').click(); await page.waitForTimeout(300); }
     compare('Work tree', await measure(mac), await measure(web));
+    for (const page of [mac, web]) {
+      const row = page.locator('#threads button[aria-current="true"]');
+      const id = await row.getAttribute('data-id');
+      const visits = await page.evaluate(() => history.length);
+      await row.focus();
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await page.evaluate(() => [thread.id, document.activeElement.id, pane, history.length]),
+        [id, 'conversation', 'conversation', visits]);
+      await page.keyboard.press('Control+h');
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.id), id);
+    }
     console.log('PASS Mac and web lay out the same: thread list, tree options and work tree');
   } finally {
     await browser?.close(); await app?.close(); host.kill();

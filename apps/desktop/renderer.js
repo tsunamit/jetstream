@@ -268,6 +268,10 @@ async function projects(result, restoring = false) {
 function selectProject() {
   return openThread(null, { projectId: projectPicker.value, first: true });
 }
+function openSidebarThread(event, item, options = {}) {
+  if (event.isTrusted && event.detail === 0) options.focus = 'conversation';
+  openThread(item, options).catch(fail);
+}
 function appendThreadRow(item) {
   if([...$('threads').querySelectorAll('button')].some(button=>button.dataset.id===item.id))return;
   const row=document.createElement('li'),button=document.createElement('button');
@@ -276,7 +280,7 @@ function appendThreadRow(item) {
   const meta=document.createElement('span');meta.className='thread-meta';meta.textContent=[item.code,item.status].filter(Boolean).join(' · ');
   const details=document.createElement('span');details.className='row-details';details.textContent=meta.textContent;meta.replaceChildren(details);button.title=[titleOf(item),details.textContent].filter(Boolean).join(' · ');
   const name=document.createElement('span');name.className='thread-name';name.textContent=titleOf(item);
-  button.append(name,meta);button.onclick=()=>openThread(item).catch(fail);row.append(button);$('threads').append(row);
+  button.append(name,meta);button.onclick=event=>openSidebarThread(event,item);row.append(button);$('threads').append(row);
   if(typeof workIndicator==='function')workIndicator(button,item);
   if(typeof readState!=='undefined')readState.decorate(button,item);
 }
