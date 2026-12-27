@@ -8,6 +8,10 @@ test('Claude Code usage text becomes remaining windows with model scope',()=>{
   assert.equal(windows[0].resets,'Aug 10 at 8:59pm (Asia/Seoul)');
   assert.deepEqual(parseClaude('Estimated cost: $0.0000\nUsage: 0 input'),[]);
 });
+test('Claude Code usage lines may include progress through the window',()=>{
+  const windows=parseClaude('Current session: 43% used · 3h 14m of 5h · resets Dec 13 at 1:50am (Europe/Warsaw)\nCurrent week (all models): 17.5% used · resets Dec 17 at 9am (Europe/Warsaw) · day 3 of 7\nCurrent week (Sonnet only): 20% used · day 3 of 7');
+  assert.deepEqual(windows.map(w=>[w.label,w.left,w.scope,w.resets]),[['5h',57,null,'Dec 13 at 1:50am (Europe/Warsaw)'],['week',83,null,'Dec 17 at 9am (Europe/Warsaw)'],['week',80,'Sonnet',null]]);
+});
 test('Codex rate limits keep window lengths and model-specific limits apart',()=>{
   const main={limitId:'codex',primary:{usedPercent:25,windowDurationMins:300,resetsAt:1798761600},secondary:{usedPercent:90,windowDurationMins:10080}};
   const windows=parseCodex({rateLimits:main,rateLimitsByLimitId:{codex:main,other:{limitId:'other',normalModelSlug:'gpt-6-luna',primary:{usedPercent:50,windowDurationMins:1440}}}});
