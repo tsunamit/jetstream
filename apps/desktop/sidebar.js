@@ -145,7 +145,10 @@ const workTree = {
         const count=document.createElement('span');count.className='tree-type row-details';count.textContent=row.count+' matching loaded'+(unread?' · '+unread+' unread threads (loaded)':'')+(working?' · '+working+' working '+(item.isProject?'threads':'crew')+' (loaded)':'');b.append(count);
       }
       b.draggable=!item.isDraft&&!item.isProject;
-      b.onclick=()=>{if(item.isDraft)newThread.show(newThread.drafts.find(d=>d.id===item.id));else if(!item.isProject)openThread(item,{projectId:item.projectId}).catch(fail);};
+      b.onclick=event=>{
+        if(item.isDraft)newThread.show(newThread.drafts.find(d=>d.id===item.id));
+        else if(!item.isProject)openSidebarThread(event,item,{projectId:item.projectId});
+      };
       li.append(b);list.append(li);
     }
     if(!rows.some(r=>r.item)){const li=document.createElement('li');li.textContent='No matching threads. Check filters or refresh.';list.append(li);}
