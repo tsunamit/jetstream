@@ -243,6 +243,7 @@ const keyboardMode = () => {
     status.mode='ATTENTION';status.pane='attention';
     status.position='Row '+(attention?.items.length?attention.index+1:0)+'/'+(attention?.items.length??0)+' · '+(ActivityState.lenses[attention?.lens]??'Attention locations');
   }
+  if(resolved.scope==='crew'){status.mode='SUBTHREADS';status.pane='subthreads';status.position=crewPane.view.folded?'Folded':'Row '+(crewPane.view.index+1)+'/'+crewPane.rows.length;}
   if(typeof navigationStatus==='function'&&['chat','navigator','picker','pickerBrowse'].includes(resolved.scope))Object.assign(status,navigationStatus(status));
   if (['dialog','text','chatControl','editorPrompt'].includes(resolved.scope)) status.position = resolved.scope === 'editorPrompt' ? 'Vim search / Ex input' : resolved.scope === 'chatControl' ? 'Native chat action' : 'Native form controls';
   $('mode').textContent = status.mode;
@@ -399,6 +400,7 @@ async function traverseHistory(delta) {
     if (['conversation','transcript'].includes(document.activeElement.id)) { reconcileChatCursor(); paintChat(false); }
     historyIndex = next;
     keyboardMode();
+    if(view.pane==='crew-pane'&&crewPane.visible())$('crew-pane').focus({preventScroll:true});
     if(view.reference)showReferenceView(view.reference).catch(fail);
     if(view.item?.referencePending)hydrateReferenceContext(view.item.referencePending,request).catch(fail);
     return hydration;
@@ -434,7 +436,7 @@ function displayThread(item, savedMessages) {
     workTree.render();
   }
   else {
-    renderWorkingCrew(catalog,item?.id);
+    crewPane.render(catalog,item?.id);
     if(item)appendThreadRow(item);
   }
   updateTarget = null;

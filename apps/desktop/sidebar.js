@@ -106,7 +106,7 @@ const workTree = {
   schedule(){clearTimeout(this.timer);if(!document.hidden)this.timer=setTimeout(()=>this.refresh(true).catch(()=>{}),60000);},
   render(){
     if(!this.enabled)return;
-    renderWorkingCrew(this.state.data,thread?.id);
+    crewPane.render(this.state.data,thread?.id);
     if(typeof treeActions!=='undefined'&&treeActions.drag){treeActions.drag.stale=true;return;}
     const active=document.activeElement,focused=active.closest('#threads button')?.dataset.id,parents=new Map([...$('threads').querySelectorAll('button')].map(b=>[b.dataset.id,b.dataset.parent])),scroll=$('navigator').scrollTop;
     const list=$('threads');list.replaceChildren();list.setAttribute('role',this.config.mode==='tree'?'tree':'list');

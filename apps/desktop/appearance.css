@@ -62,7 +62,7 @@
   #navigator #threads button[aria-current=true] {
     background: var(--orbit-current-row); color: #b8c5df; box-shadow: inset 2px 0 #7993c9;
   }
-  #conversation:not(.workspace-active) :is(#entries,#working-crew) {
+  #conversation:not(.workspace-active) #entries {
     --ink: #dae1ee;
     --hl-cursorline: var(--orbit-message-dim);
   }
@@ -72,6 +72,7 @@
     #chat-actions > summary, #tool-visibility-status { color: white; }
     #title { font-weight: 700; }
   }
+  #crew-pane.workspace-active > #crew-winbar { background: var(--primary); color: white; }
   #entries article[data-role=user] {
     background: var(--hl-cursorline);
     box-shadow: inset 3px 0 #7ca4ff;
