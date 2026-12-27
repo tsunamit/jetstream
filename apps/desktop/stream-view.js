@@ -20,7 +20,11 @@ const liveStream = {
   suppressesPolling() {return ['access','unavailable'].includes(this.state)||this.record.partial.size===0&&!this.record.unplaced(messageState.items)&&this.state==='streaming';},
   paintPhase() {
     const strip=$('agent-phase'),view=this.phase?.view(this.state);
-    strip.hidden=!view;
+    strip.hidden=!view && $('message-health').classList.contains('sr-only');
+    if(!view && !strip.hidden) {
+      if(strip.dataset.tone==='active')WorkingSpinner.unmount(strip.querySelector('.work-indicator'));
+      strip.dataset.tone='history';
+    }
     if(!view)return;
     const set=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
     if(strip.dataset.tone!==view.tone) {
