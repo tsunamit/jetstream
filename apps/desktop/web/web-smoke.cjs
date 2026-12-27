@@ -72,6 +72,11 @@ async function latency(page, key, changed) {
     now = await state(page);
     assert.equal(now.open, 1);
     const secondTitle = now.title;
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'conversation');
+    await page.keyboard.press('Control+h');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'conversation');
+    await page.keyboard.press('Control+h');
 
     await page.keyboard.press('Control+p');
     now = await state(page);
@@ -114,6 +119,7 @@ async function latency(page, key, changed) {
     await page.keyboard.press('Enter');
     await page.waitForFunction(title => document.getElementById('title').textContent === title, firstTitle);
     assert.equal((await state(page)).draft, '', 'drafts are per conversation');
+    await page.keyboard.press('Control+h');
     await page.keyboard.press('j'); await page.keyboard.press('Enter');
     await page.waitForFunction(title => document.getElementById('title').textContent === title, secondTitle);
     assert.equal((await state(page)).draft, 'xello from the web', 'draft survives switching conversations');

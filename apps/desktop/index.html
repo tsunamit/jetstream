@@ -89,10 +89,16 @@
       <div id="transcript" tabindex="0" aria-label="Transcript">
         <button id="earlier" hidden>Earlier messages</button>
         <div id="entries"></div>
-        <button id="newer" hidden aria-label="Retry loading messages">Retry</button>
-        <span id="message-health" role="status"></span>
       </div>
-      <div id="agent-phase" aria-label="Agent activity" hidden><span class="work-indicator" aria-hidden="true"></span><span id="agent-phase-label" role="status"></span><span id="agent-phase-elapsed"></span><span id="agent-phase-detail"></span><span id="agent-phase-note"></span></div>
+      <div id="agent-phase" aria-label="Agent activity" hidden>
+        <span class="work-indicator" aria-hidden="true"></span><span id="agent-phase-label" role="status"></span><span id="agent-phase-elapsed"></span><span id="agent-phase-detail"></span><span id="agent-phase-note"></span>
+        <span id="message-health" class="sr-only" role="status"></span>
+        <button id="newer" hidden aria-label="Retry loading messages" aria-describedby="message-health">Retry</button>
+      </div>
+      <details id="working-crew" hidden>
+        <summary><span role="status"></span></summary>
+        <ul></ul>
+      </details>
       <div id="outbox" role="region" aria-label="Messages not in the chat yet" hidden></div>
     </section>
       <div id="attention-host"></div>

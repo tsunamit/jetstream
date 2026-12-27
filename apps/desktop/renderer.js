@@ -268,6 +268,10 @@ async function projects(result, restoring = false) {
 function selectProject() {
   return openThread(null, { projectId: projectPicker.value, first: true });
 }
+function openSidebarThread(event, item, options = {}) {
+  if (event.isTrusted && event.detail === 0) options.focus = 'conversation';
+  openThread(item, options).catch(fail);
+}
 function appendThreadRow(item) {
   if([...$('threads').querySelectorAll('button')].some(button=>button.dataset.id===item.id))return;
   const row=document.createElement('li'),button=document.createElement('button');
@@ -276,7 +280,7 @@ function appendThreadRow(item) {
   const meta=document.createElement('span');meta.className='thread-meta';meta.textContent=[item.code,item.status].filter(Boolean).join(' · ');
   const details=document.createElement('span');details.className='row-details';details.textContent=meta.textContent;meta.replaceChildren(details);button.title=[titleOf(item),details.textContent].filter(Boolean).join(' · ');
   const name=document.createElement('span');name.className='thread-name';name.textContent=titleOf(item);
-  button.append(name,meta);button.onclick=()=>openThread(item).catch(fail);row.append(button);$('threads').append(row);
+  button.append(name,meta);button.onclick=event=>openSidebarThread(event,item);row.append(button);$('threads').append(row);
   if(typeof workIndicator==='function')workIndicator(button,item);
   if(typeof readState!=='undefined')readState.decorate(button,item);
 }
@@ -426,7 +430,10 @@ function displayThread(item, savedMessages) {
     if(item){const key=item.isCaptain?'captains':'threads',data=workTree.state.data;if(!data[key].some(row=>row.id===item.id))workTree.state.data={...data,[key]:[...data[key],item]};}
     workTree.render();
   }
-  else if(item)appendThreadRow(item);
+  else {
+    renderWorkingCrew(catalog,item?.id);
+    if(item)appendThreadRow(item);
+  }
   updateTarget = null;
   messagePages = 1;
   savedMessages ??= messageCache.get(item?.id);
@@ -447,10 +454,7 @@ function displayThread(item, savedMessages) {
   $('earlier').hidden = !messageState.before;
   $('newer').hidden = true;
   if (item) messageStatus(savedMessages ? 'Cached history · checking for updates…' : 'Loading history toward latest…', !savedMessages || Boolean(messageState.next));
-  else {
-    $('message-health').classList.remove('waiting');
-    $('message-health').textContent = 'Choose a thread. The navigator remains available while loading.';
-  }
+  else messageStatus('Choose a thread. The navigator remains available while loading.');
   $('refresh').disabled = !item;
   draft.disabled = !item;
   composer.switchTo(item?.id, item ? drafts.get(item.id) ?? '' : '');
@@ -471,11 +475,20 @@ function displayThread(item, savedMessages) {
 function messageStatus(text, waiting = false) {
   const health = $('message-health');
   health.classList.toggle('waiting', waiting);
-  if (health.textContent === text) return;
-  const label = document.createElement('span');
-  label.className = 'sr-only';
-  label.textContent = text;
-  health.replaceChildren(label);
+  health.classList.add('sr-only');
+  if (health.title && $('notice').textContent === health.title) say('');
+  health.removeAttribute('title');
+  if (health.textContent !== text) health.textContent = text;
+  if (typeof liveStream !== 'undefined') liveStream.paintPhase();
+}
+
+function historyIssue(text, {error, retry = false} = {}) {
+  const health = $('message-health');
+  health.classList.remove('waiting', 'sr-only');
+  health.title = error?.message || '';
+  health.textContent = text;
+  $('newer').hidden = !retry;
+  liveStream.paintPhase();
 }
 
 async function loadMessages(older = false, cached = false, pageLimit = 5) {
@@ -542,11 +555,9 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
       state.caughtUp = false;
       nextDelay = 100;
     } else if (state.next && autoPages >= 200) {
-      $('message-health').classList.remove('waiting');
-      $('message-health').textContent = 'Paused after 200 pages. More history remains; Reload continues.';
+      historyIssue('Paused after 200 pages. Reload to continue.');
     } else if (state.next && stalled && !older && state.stalls > 1) {
-      messageStatus('Loading paused. Retry to continue.');
-      $('newer').hidden = false;
+      historyIssue('History paused.', {retry:true});
     } else if (state.next) {
       messageStatus('Loading messages…', true);
       nextDelay = stalled && !older ? 1000 : 100;
@@ -566,12 +577,13 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     if (!navigationTouched && ['conversation','transcript'].includes(document.activeElement.id)) { reconcileChatCursor(); paintChat(false); }
   } catch (error) {
     if (request === messageRequest) {
-      $('message-health').classList.remove('waiting');
-      $('message-health').textContent = older ? 'Loading failed. Try Earlier messages again.' : 'Loading failed. Use Reload to try again.';
-      if (!older && ++messageRetries <= 3) {
+      if (older) historyIssue('Loading failed. Try Earlier messages again.', {error});
+      else if (++messageRetries <= 3 && !(messageState.caughtUp && ['access','unavailable'].includes(liveStream.state))) {
         const rate = error.message.match(/Retry after ([0-9.]+) seconds/);
         nextDelay = rate ? Number(rate[1]) * 1000 : 1000 * 2 ** (messageRetries - 1);
-        $('message-health').textContent = 'Loading failed. Loaded messages kept; retrying automatically (' + messageRetries + '/3).';
+        historyIssue('History load failed. Retrying ' + messageRetries + '/3.', {error});
+      } else {
+        historyIssue('History load failed.', {error, retry:true});
       }
       throw error;
     }
@@ -722,7 +734,10 @@ projectPicker.onchange = () => selectProject().catch(fail);
 $('more').onclick = () => loadThreads(true).catch(fail);
 $('earlier').onclick = () => loadMessages(true).catch(fail);
 $('newer').onclick = () => {
+  transcript.focus({preventScroll:true});
+  messageRetries = 0;
   messageState.stalls = 0;
+  messageStatus('Retrying history…', true);
   loadMessages().catch(fail);
 };
 async function reloadThread() {

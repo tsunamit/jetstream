@@ -101,7 +101,7 @@ Mode/account changes reload only the renderer after main commits the connection,
 
 ## Automatic conversation history
 
-Threads stay chronological and land at the newest loaded message. The API returns the oldest page first. Jetstream follows forward cursors automatically in batches of up to five requests, including sparse or tool-only pages. Three dots show while chat catches up, not during idle polls. If a cursor repeats or cycles, Jetstream retries once after a second, then offers **Retry**. After 200 pages, use **Reload** to continue.
+Threads stay chronological and land at the newest loaded message. The API returns the oldest page first. Jetstream follows forward cursors automatically in batches of up to five requests, including sparse or tool-only pages. History loads quietly. If a cursor repeats or cycles, Jetstream retries once after a second, then offers **Retry** in the activity bar. After 200 pages, use **Reload** to continue.
 
 The active account/mode renderer caches up to 30 transcripts in memory. Reopening shows cached history immediately and checks the tail. Visible live threads check for updates every 15 seconds (60 seconds while the live stream is healthy), independently of sidebar refreshes. Errors retain the previous complete batch and retry up to three times with exponential backoff or the server’s numeric Retry-After, then offer explicit retry. Thread/mode changes and hidden windows cancel/discard stale loads. Existing message nodes, semantic selections and scroll positions stay stable; appends follow only while already at the bottom without a Visual selection. Earlier/Newer buttons remain exception/retry tools, not the normal path.
 
@@ -325,7 +325,7 @@ The pager contains HTTP records only. A separate bounded stream record is retain
 
 ### Working motion and account unread state
 
-Working rows in the sidebar, tree, pins, picker and activity views share a 16px afterburner with the agent activity strip. Five dots flicker in a fixed 3×3 grid. The top and bottom middle dots flare in turn over a 15-frame loop. One 80 ms timer drives all instances and stops when none are visible, the document is hidden or the app is offline. Reduced motion holds the first frame. Fresh-working/stale/offline conditions, status text and unread flags are unchanged. A fresh workspace poll can keep known working rows animated through reconnect; stale/offline observations retain the static diamond and last-known label.
+Working rows in the sidebar, tree, pins, picker and activity views share a 16px afterburner with the agent activity strip. Five square dots flicker in a fixed 3×3 grid. The top and bottom middle dots flare in turn over a 15-frame loop. Inactive dots are off, and brightness reaches full at 75%. One 160 ms timer drives all instances and stops when none are visible, the document is hidden or the app is offline. Reduced motion holds the first frame. Fresh-working/stale/offline conditions, status text and unread flags are unchanged. A fresh workspace poll can keep known working rows animated through reconnect; stale/offline observations retain the static diamond and last-known label.
 
 `node working-smoke.cjs [capture-directory]` checks actual hidden rendering, freshness/status parity, the fixed footprint, shared-clock/instance cleanup, offscreen stopping, reduced motion and zoom. The unread suite also samples native rendered pixels and saves an enlarged frame contact sheet. Math unit tests cover rigid rotations, quarter-turn permutations, depth crossings/occlusion, bounds and period continuity.
 
