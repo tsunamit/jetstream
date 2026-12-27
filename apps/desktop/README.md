@@ -63,7 +63,7 @@ Other devices need HTTPS. Over plain `http://<LAN address>` the browser withhold
 
 To add a font, put regular and bold `.woff2` files and the license in `fonts/`, add its `@font-face` rules and a `[data-font="<id>"]` rule to `fonts.css`, then add it to `fonts` in `appearance.js`.
 
-Iosevka Roomy is a custom Iosevka Term: 548 units wide instead of 500, with a base on `1` and a tail on `l`. To rebuild it, copy `fonts/iosevka-roomy.toml` to `private-build-plans.toml` in the Iosevka source and run `npm run build -- ttf-unhinted::IosevkaRoomy`. It uses the license in `fonts/iosevka-term-OFL.txt`.
+Iosevka Roomy is a custom Iosevka Term: 548 units wide instead of 500, with the same letter shapes. To rebuild it, copy `fonts/iosevka-roomy.toml` to `private-build-plans.toml` in the Iosevka source and run `npm run build -- ttf-unhinted::IosevkaRoomy`. It uses the license in `fonts/iosevka-term-OFL.txt`.
 
 Both Iosevka fonts are version 34.9.2, cut down to Latin, Greek, punctuation, arrows, math, box drawing and common symbols. Other characters use the system font.
 

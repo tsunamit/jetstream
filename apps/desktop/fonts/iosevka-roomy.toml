@@ -4,10 +4,6 @@ spacing = "term"
 serifs = "sans"
 exportGlyphNames = true
 
-[buildPlans.IosevkaRoomy.variants.design]
-one = "base"
-l = "tailed-serifed"
-
 [buildPlans.IosevkaRoomy.widths.Normal]
 shape = 548
 menu = 5
