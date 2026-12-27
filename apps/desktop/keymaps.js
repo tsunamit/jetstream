@@ -51,6 +51,9 @@
     threads: ['Recent by your last message · all', 'navigation', ['<leader>rt']],
     captains: ['Recent by your last message · captains', 'navigation', ['<leader>rc']],
     views: ['View stack', 'navigation', ['<leader>rv']],
+    notifications: ['Notifications: open list', 'navigation', ['<leader>rn']],
+    notificationOpen: ['Notifications: open newest unseen', 'navigation', ['<leader>ro']],
+    notificationClear: ['Notifications: clear banners', 'navigation', ['<leader>rx']],
     running: ['Running picker', 'navigation', ['<leader>rr']],
     needs: ['Needs me picker', 'navigation', ['<leader>n']],
     results: ['Recently done turns · results (demo)', 'navigation', ['<leader>rd']],
@@ -227,7 +230,7 @@
     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
     const bindings = [];
-    const soft = id => (id.startsWith('chatFold') || ['crewFold','chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp','pickerPreviewFocus'].includes(id)) && !Object.hasOwn(config.mappings, id);
+    const soft = id => (id.startsWith('chatFold') || ['crewFold','chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp','pickerPreviewFocus','notifications','notificationOpen','notificationClear'].includes(id)) && !Object.hasOwn(config.mappings, id);
     for (const [id, [label, scope]] of Object.entries(actions)) {
       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');
@@ -280,7 +283,7 @@
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',usage:'View',appSettings:'View',connection:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',notifications:'Recent',notificationOpen:'Recent',notificationClear:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',usage:'View',appSettings:'View',connection:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];

@@ -65,8 +65,8 @@ function cancelPickerQuery() {
 }
 const visits = new Map(), viewed = new Set();
 let visitOrder = 0;
-function recordVisit(item) { if (item) visits.set(item.id, ++visitOrder); }
-const labels = { commands:'Commands for current window', centralSearch:'Search captains and threads', threads:'Recent by your last message · all', captains:'Recent by your last message · captains', views:'View stack', running:'What’s running', needs:'What needs me', results:'Recent results', pins:'Marks' };
+function recordVisit(item) { if (item) { visits.set(item.id, ++visitOrder); notifications.visit(item.id); } }
+const labels = { commands:'Commands for current window', centralSearch:'Search captains and threads', threads:'Recent by your last message · all', captains:'Recent by your last message · captains', views:'View stack', running:'What’s running', needs:'What needs me', results:'Recent results', pins:'Marks', notifications:'Notifications' };
 let pins = RecentViews.marks(readStored('demo-pins'));
 let pinsKey = 'demo-pins', sentKey = '';
 let markRegister = null, markUndos = [];
@@ -214,7 +214,7 @@ function pickerPreview(item, context) {
 
 const glimpses = new Map(), glimpseFresh = 15000, glimpsePages = 5;
 let glimpseTimer = null;
-const showsGlimpse = () => ['threads','captains'].includes(collection);
+const showsGlimpse = () => ['threads','captains','notifications'].includes(collection);
 function glimpseItems(id) {
   const cached = messageCache.get(id);
   if (thread?.id === id && cached?.caughtUp && RecentViews.mine(cached.items)) return {items:Transcript.live(cached.items), live:true};
@@ -409,6 +409,7 @@ function pickerItems(data, contexts) {
     return Number.isFinite(at) ? at : minutes == null ? undefined : Date.now() - minutes * 60000;
   };
   if (collection === 'views') return RecentViews.views(history, historyIndex).map(viewRow);
+  if (collection === 'notifications') return notifications.rows();
   if (collection === 'pins') return pins.map((id, index) => {
     const item = knownContext(id);
     return {...item, id, threadId:id, slot:String(index + 1), title:item ? titleOf(item) : pickerLoading ? 'Loading…' : 'Thread not found',
@@ -438,7 +439,7 @@ function renderPicker(preserve = true, reveal = !preserve) {
   const identity = preserve ? matches[selected]?.id : null;
   const data = catalog ?? {threads:[],captains:[],activity:[],projects:[]};
   const contexts = CentralSearch.contexts(data);
-  const ownViews = ['threads','captains','views','pins'].includes(collection);
+  const ownViews = ['threads','captains','views','pins','notifications'].includes(collection);
   const contextOf = item => contexts.find(t => t.id === item?.threadId) ?? (ownViews ? knownContext(item?.threadId) : undefined);
   const items = pickerItems(data, contexts);
   matches = CentralSearch.search(items, search.value, item => item.title || '', item => {
@@ -479,6 +480,7 @@ function renderPicker(preserve = true, reveal = !preserve) {
     const details=document.createElement('span');details.className='row-details';details.textContent=meta.textContent;meta.replaceChildren(details);row.title=[item.title,details.textContent].join(' · ');
     if(ownViews&&item.age){const age=document.createElement('span');age.className='picker-age';age.setAttribute('aria-hidden','true');age.textContent=item.age;meta.append(age);}
     if(item.slot){const slot=document.createElement('span');slot.className='picker-slot';slot.setAttribute('aria-hidden','true');slot.textContent=item.slot;row.append(slot);}
+    if(collection==='notifications'){row.dataset.notification=item.kind;row.toggleAttribute('data-fresh',item.fresh);}
     if(item.step===0)row.setAttribute('aria-current','true');
     if(context&&collection!=='commands')row.append(kindIcon(context));
     row.append(title, meta);
@@ -498,7 +500,7 @@ function renderPicker(preserve = true, reveal = !preserve) {
   $('mark-actions').hidden = collection !== 'pins' || !item;
   for (const button of $('mark-actions').children) button.disabled = button.dataset.mark !== 'cut' && Boolean(search.value.trim());
   if (!item) $('preview-meta').textContent = pickerError;
-  $('preview-title').textContent = item?.title ?? (pickerLoading ? 'Loading available contexts…' : pickerError ? 'Catalog unavailable' : collection === 'pins' && !search.value.trim() ? 'No marks yet' : 'Try a different search');
+  $('preview-title').textContent = item?.title ?? (pickerLoading ? 'Loading available contexts…' : pickerError ? 'Catalog unavailable' : collection === 'pins' && !search.value.trim() ? 'No marks yet' : collection === 'notifications' && !search.value.trim() ? 'No notifications yet' : 'Try a different search');
   paintPreview();
   queueGlimpse();
   if (item) {
@@ -542,7 +544,7 @@ async function showPicker(next) {
     pickerLoading = !['commands','views'].includes(next) && (!catalog || !demoMode); pickerError = '';
     renderPicker(false);
     if(saved?.id){const index=matches.findIndex(item=>item.id===saved.id);if(index>=0){selected=index;renderPicker();}}
-    if(browsing||['threads','captains','pins'].includes(next))browsePicker();else search.focus();
+    if(browsing||['threads','captains','pins','notifications'].includes(next))browsePicker();else search.focus();
     if (saved) $('picker-list').scrollTop=saved.scroll;
     if (pickerLoading) {
       const readRevision = typeof readState!=='undefined'?readState.model.version:0;

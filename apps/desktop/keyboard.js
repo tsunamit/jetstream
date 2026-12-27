@@ -34,6 +34,7 @@ const keyHandlers = {
   threads: () => showPicker('threads'), running: () => showPicker('running'),
   captains: () => showPicker('captains'), views: () => showPicker('views'),
   needs: () => showPicker('needs'), results: () => showPicker('results'), pins: () => showPicker('pins'),
+  notifications: () => showPicker('notifications'), notificationOpen: () => notifications.openNext(), notificationClear: () => notifications.clear(),
   pin: addMark, pin1: () => jumpPin(0), pin2: () => jumpPin(1), pin3: () => jumpPin(2), pin4: () => jumpPin(3),
   markCut: cutMark, markPaste: () => pasteMark(1), markPasteAbove: () => pasteMark(0), markMoveDown: () => moveMark(1), markMoveUp: () => moveMark(-1), markUndo: undoMarks,
   pickerOpen: commitPicker
@@ -133,7 +134,7 @@ function renderKeyHints() {
     $(id).title = label + keyHint(action);
   }
   $('find').title = 'Search captains and threads' + keyHint('centralSearch');
-  for (const [id, action] of [['new-thread-menu-button','newThread'], ['new-captain-menu-button','newCaptain'], ['open-usage','usage'], ['open-settings','appSettings'], ['connect','connection'], ['help','help'], ['hide-sidebar','toggleSidebar']]) {
+  for (const [id, action] of [['new-thread-menu-button','newThread'], ['new-captain-menu-button','newCaptain'], ['open-notifications','notifications'], ['open-usage','usage'], ['open-settings','appSettings'], ['connect','connection'], ['help','help'], ['hide-sidebar','toggleSidebar']]) {
     $(id).title = Keymaps.actions[action][0] + keyHint(action);
     $(id).dataset.key = primaryMappingLabel(action);
   }

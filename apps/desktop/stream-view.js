@@ -130,6 +130,7 @@ const liveStream = {
     const update=item=>item.id===id?{...item,...(frame.event==='status'?{status:d.status,archived:d.archived}:{lastActivityAt:d.createdAt || item.lastActivityAt})}:item;
     workTree.state.accept({...data,threads:data.threads.map(update),captains:data.captains.map(update)},workTree.state.updated || Date.now());
     catalog=workTree.state.data;
+    notifications.observe(catalog);
     const row=[...catalog.threads,...catalog.captains].find(t=>t.id===id);
     if(row) {
       catalog.activity=catalog.activity.filter(a=>a.threadId!==id || !['running','needs'].includes(a.kind));
