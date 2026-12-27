@@ -66,6 +66,8 @@
     "tree-actions-smoke": "node web/tree-actions-smoke.cjs",
     "messages-smoke": "node web/messages-smoke.cjs",
     "picker-views-smoke": "node web/picker-views-smoke.cjs",
+    "long-thread-smoke": "node web/long-thread-smoke.cjs",
+    "thread-load-bench": "node web/thread-load-bench.cjs",
     "live-updates-smoke": "node web/live-updates-smoke.cjs",
     "status-usage-smoke": "node web/status-usage-smoke.cjs",
     "usage-smoke": "node web/usage-smoke.cjs",

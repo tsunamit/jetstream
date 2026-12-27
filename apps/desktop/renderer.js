@@ -538,7 +538,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
     const referenceControl=referenceFocus();
     const readingRestore=window.ConversationBuffer?.captureUpdate({initial,target:Boolean(updateTarget&&!navigationTouched&&!cached),pendingRestore:Boolean(pendingViewRestore&&!navigationTouched)});
     const previews = [...entries.children].filter(node=>node.dataset.preview && liveStream.record.live.has(node.dataset.preview));
-    entries.replaceChildren(...nodes, ...previews);
+    placeEntries(nodes, previews);
     window.ConversationBuffer?.group();
     outgoing.settle(id);
     if(referenceControl&&document.activeElement===document.body)restoreReferenceFocus(referenceControl);
@@ -601,6 +601,16 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
       if (typeof liveStream !== 'undefined') liveStream.hydrated();
       if (nextDelay !== null) scheduleMessages(nextDelay);
     }
+  }
+}
+
+function placeEntries(nodes, previews) {
+  const entries = $('entries'), keep = new Set([...nodes, ...previews]);
+  for (const node of [...entries.children]) if (!keep.has(node)) node.remove();
+  let expected = entries.firstChild;
+  for (const node of keep) {
+    if (node === expected) expected = expected.nextSibling;
+    else entries.insertBefore(node, expected);
   }
 }
 
