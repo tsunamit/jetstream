@@ -16,7 +16,9 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-reader-width-'));
   const browser = await chromium.launch({executablePath, args:['--no-sandbox']});
   try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} await new Promise(resolve => setTimeout(resolve, 100)); }
-    const page = await browser.newPage({viewport:{width:1800, height:900}}), errors = [], items = [...fixture.base, ...fixture.long];
+    const page = await browser.newPage({viewport:{width:1800, height:900}}), errors = [], items = [...fixture.base, ...fixture.long,
+      {id:'wide-ask', source:'user', text:'A long question that has to wrap. '.repeat(20), createdAt:'2026-12-08T05:00:00Z'},
+      {id:'wide-answer', source:'assistant', callId:'wide-answer', text:'A long answer that has to wrap. '.repeat(20), createdAt:'2026-12-08T05:01:00Z'}];
     page.on('pageerror', error => errors.push(error.message));
     await fixture.install(page, items);
     const load = async () => { await page.goto(base); await page.waitForFunction(count => keyReady && layoutView.ready && !messageBusy && $('entries').children.length === count, items.length); };
@@ -29,7 +31,8 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-reader-width-'));
       const ch = probe.getBoundingClientRect().width / 100; probe.remove();
       const pane = $('conversation').getBoundingClientRect(), head = inner(document.querySelector('.thread-head')), reply = inner($('composer'));
       const content = [...document.querySelectorAll('#entries > article:not([hidden]) > .markdown')].map(node => node.getBoundingClientRect());
-      return {ch, pane:{left:pane.left, right:pane.right}, head, reply, left:Math.min(...content.map(rect => rect.left)), right:Math.max(...content.map(rect => rect.right)), overflow:transcript.scrollWidth - transcript.clientWidth};
+      const box = selector => { const {left, right} = document.querySelector(selector).getBoundingClientRect(); return {left, right}; };
+      return {ch, mine:box('[data-message-id=wide-ask]'), text:box('[data-message-id=wide-answer] .markdown'), paragraph:box('[data-message-id=wide-answer] .markdown p'), pane:{left:pane.left, right:pane.right}, head, reply, left:Math.min(...content.map(rect => rect.left)), right:Math.max(...content.map(rect => rect.right)), overflow:transcript.scrollWidth - transcript.clientWidth};
     });
     const cursor = () => page.evaluate(() => {
       const projection = chatText(), rect = chatRanges(projection, chatPosition, chatPosition + 1)[0].getBoundingClientRect();
@@ -42,6 +45,8 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-reader-width-'));
         assert.ok(Math.abs(look[part].right - look[part].left - width) < 2, at + ': ' + part + ' is ' + columns + ' characters wide');
         assert.ok(Math.abs(look[part].left - look.pane.left - (look.pane.right - look[part].right)) < 2, at + ': ' + part + ' is centered');
       }
+      for (const side of ['left', 'right']) assert.ok(Math.abs(look.mine[side] - look.reply[side]) < 2, at + ': your message fills the same column as the reply box');
+      assert.deepEqual(look.paragraph, look.text, at + ': reply text uses the full column');
       assert.ok(look.left >= look.reply.left - 1 && look.right <= look.reply.right + 1, at + ': messages stay inside the column');
       assert.ok(look.overflow <= 0, at + ' fits');
     };
@@ -55,7 +60,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-reader-width-'));
     const after = await cursor();
     assert.equal(after.text, before.text); assert.ok(Math.abs(after.top - before.top) <= 1.5, 'toggling does not move the line you are on');
     await shot('compact');
-    for (const name of ['bubbles', 'cards', 'page', 'compact']) { await press(['Space', 'v', 'l']); limited(await measure(), 100, name); await shot(name); }
+    for (const name of ['bubbles', 'cards', 'page', 'compact']) { await press(['Space', 'v', 'l']); limited(await measure(), 100, name); await page.evaluate(() => ConversationBuffer.follow()); await settle(); await shot(name); }
     await page.evaluate(() => ConversationBuffer.follow());
     for (let i = 0; i < 2; i++) { await toggle(); assert.ok(await page.evaluate(() => transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight <= 2 && ConversationBuffer.canFollow()), 'toggling keeps following the latest output'); }
 
@@ -67,10 +72,11 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-reader-width-'));
     await page.keyboard.press('Escape'); limited(await measure(), 60, 'narrowest');
     await load(); limited(await measure(), 60, 'after a reload');
     await press(['Space', 'v', 'l']); limited(await measure(), 60, 'narrowest bubbles'); await shot('bubbles-60');
+    for (let i = 0; i < 3; i++) await press(['Space', 'v', 'l']);
     await page.setViewportSize({width:420, height:900}); await settle();
     const narrow = await measure();
     await page.evaluate(() => toggleReaderWidth()); await settle();
-    assert.deepEqual(await measure(), narrow, 'a narrow window looks the same either way');
+    assert.deepEqual(await measure(), narrow, 'Compact in a narrow window looks the same either way');
     await page.setViewportSize({width:1800, height:900}); await settle();
     assert.deepEqual((await measure()).reply, full.reply, 'turning it off restores the full width');
     await page.evaluate(() => { localStorage.setItem('jetstream.limitReaderWidth', 'true'); localStorage.setItem('jetstream.readerWidth', '9000'); });
