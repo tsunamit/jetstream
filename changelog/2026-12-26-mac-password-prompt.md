@@ -1,1 +1,1 @@
-Mac updates no longer ask for your password to unlock the saved key. The first launch may ask one last time.
+Jetstream on Mac no longer asks for your password. Enter your Capy key once more after updating.
