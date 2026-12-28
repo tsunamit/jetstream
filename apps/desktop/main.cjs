@@ -27,22 +27,23 @@ function changeZoom(action) {
   window.webContents.send('desk:zoom', state);
 }
 const shownNotifications = new Set();
-let notificationState = 'granted';
+const systemNotification = () => hiddenTest ? globalThis.NotificationStandIn : Notification;
 function openNotification(threadId) {
   if (!window || window.isDestroyed()) return;
-  if (window.isMinimized()) window.restore();
-  window.show(); window.focus(); app.focus({steal:true});
+  if (!hiddenTest) {
+    if (window.isMinimized()) window.restore();
+    window.show(); window.focus(); app.focus({steal:true});
+  }
   window.webContents.send('desk:notification', threadId);
 }
 function showNotification({title, body, threadId = ''}) {
   if (![title, body, threadId].every(value => typeof value === 'string' && value.length <= 1000)) throw Error('Invalid notification.');
-  if (hiddenTest || !Notification.isSupported()) return 'unsupported';
-  return new Promise(resolve => {
-    const item = new Notification({title, body, silent:true});
-    const settle = state => { clearTimeout(timer); notificationState = state === 'denied' ? state : 'granted'; resolve(state); };
-    const timer = setTimeout(() => resolve('default'), 60000);
-    item.on('show', () => settle('granted'));
-    item.on('failed', () => { shownNotifications.delete(item); settle('denied'); });
+  const Notice = systemNotification();
+  if (!Notice?.isSupported()) return 'unsupported';
+  return new Promise((resolve, reject) => {
+    const item = new Notice({title, body, silent:true});
+    item.on('show', () => resolve('sent'));
+    item.on('failed', (_event, error) => { shownNotifications.delete(item); reject(Error(error)); });
     item.on('close', () => shownNotifications.delete(item));
     item.on('click', () => { shownNotifications.delete(item); if (threadId !== 'jetstream') openNotification(threadId); });
     shownNotifications.add(item);
@@ -86,7 +87,7 @@ const desk = createDesk({
       if (typeof text !== 'string' || text.length > 200000) throw Error('Invalid clipboard text.');
       clipboard.writeText(text);
     },
-    notifyPermission: ask => ask ? showNotification({title:'Jetstream', body:'System notifications are on.', threadId:'jetstream'}) : hiddenTest || !Notification.isSupported() ? 'unsupported' : notificationState,
+    notifyPermission: ask => ask ? showNotification({title:'Jetstream', body:'This is a test notification.', threadId:'jetstream'}) : systemNotification()?.isSupported() ? 'sent' : 'unsupported',
     notify: input => showNotification(input),
     openLink: async value => {
       const url = safeURL(value);

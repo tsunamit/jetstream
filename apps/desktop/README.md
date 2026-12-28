@@ -91,7 +91,7 @@ A sound plays only when something changes: marking a thread that is already mark
 
 Loudness between sounds is balanced in the files. Match new sounds to Tap: its loudest 50 ms measures -24.5 dB, K-weighted. Lift and Settle are 6 and 8 dB softer on purpose, because menus open often. Chime is 3 dB softer, because it lasts longer and plays unprompted. Chutter is 2.5 dB softer.
 
-`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, menus, notifications, system notifications, a hidden window, Preview, None, volume and a restart in both apps.
+`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, menus, notifications, system notifications, a hidden window, Preview, None, volume and a restart in both apps. It runs muted, with a hidden Electron window and a stand-in for system notifications.
 
 ## Notifications
 
@@ -107,7 +107,7 @@ The list is a normal picker: newest first, with the chat in the preview. Unseen 
 
 **Settings → Notifications** has two switches, both on by default and saved in the settings file: **Banners**, and **Crew thread banners** for threads that belong to a captain. The list records every one either way.
 
-**System notifications** is a third switch, off by default and saved on this device only. Turning it on asks for permission. When Jetstream isn’t focused, each event then also shows a notification from macOS or the browser, with the thread title and Finished, Needs you or Failed. It never includes message text. Click it to open the thread. It is always silent, because Jetstream plays its own sound. Turning off banners turns these off too. The Mac app must be code-signed; an ad-hoc signature is meant to be enough. iPad and iPhone show notifications only from an installed page that uses push, which Jetstream doesn’t have.
+**System notifications** is a third switch, off by default and saved on this device only. Turning it on asks for permission. macOS doesn’t tell Jetstream your answer: Electron reports a notification as shown even when macOS hides it. So the Mac app only says the switch is on, and offers **Send test**. If no test appears, allow Jetstream in System Settings → Notifications. When Jetstream isn’t focused, each event then also shows a notification from macOS or the browser, with the thread title and Finished, Needs you or Failed. It never includes message text. Click it to open the thread. It is always silent, because Jetstream plays its own sound. Turning off banners turns these off too. The Mac app must be code-signed; an ad-hoc signature is meant to be enough. iPad and iPhone show notifications only from an installed page that uses push, which Jetstream doesn’t have.
 
 - **Timing.** Other threads are read by the 60-second workspace refresh, so a banner can be up to a minute late. Refresh continues while the window is hidden, without drawing: the sound and system notification come right away, and the banner waits for you to return. Hidden refreshes back off to 10 minutes after errors and stop while offline. Several hidden browser tabs share one refresh. Nothing runs once the app or page is closed; after a restart, chats that finished in the meantime appear as banners.
 - **What counts.** Finished means a working or waiting chat became idle, or an idle chat gained an unread reply between two refreshes. It is a finished turn, not a claim that the task is complete. A chat that is waiting, queued or archived does not count. The chat you are looking at is recorded as seen, with no banner.
