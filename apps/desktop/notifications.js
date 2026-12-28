@@ -1,5 +1,5 @@
 const notifications = {
-  log:new NotificationState.Log(), key:'', toasts:[], limit:4, excerptWait:1500,
+  log:new NotificationState.Log(), key:'', toasts:[], limit:4, excerptWait:1500, liveAt:0, soundedAt:0,
   settings:{'notification-banners':'jetstream.notification-banners', 'notification-crew':'jetstream.notification-crew'},
   names:{'notification-banners':'banners', 'notification-crew':'crewBanners'},
   enabled(id) { return readStored(this.settings[id]) !== 'false'; },
@@ -20,6 +20,7 @@ const notifications = {
   working() { return JSON.stringify([...this.log.active].sort()); },
   observe(data) {
     if (!this.ready()) return;
+    const live = Date.now() - this.liveAt <= 120000, since = this.log.observedAt;
     const active = this.working(), events = this.log.observe(data);
     for (const event of events) if (this.watching(event.threadId)) event.seen = true;
     if (!events.length && active === this.working()) return;
@@ -27,7 +28,8 @@ const notifications = {
     if (!events.length) return;
     this.repaint();
     const shown = events.filter(event => !event.seen && this.allowed(event.threadId));
-    if (shown.length) this.announce(shown).catch(fail);
+    const elsewhere = event => this.log.items.some(item => item !== event && item.threadId === event.threadId && item.kind === event.kind && item.foundAt > since);
+    if (shown.length) this.announce(shown, live ? shown.filter(event => !elsewhere(event)) : []).catch(fail);
   },
   visit(id) {
     for (const toast of this.toasts.filter(toast => toast.threadId === id)) this.dismiss(toast);
@@ -53,11 +55,17 @@ const notifications = {
     const page = await client.content(event.threadId, {latest:true});
     return page.items.findLast(item => item.source === 'assistant' && typeof item.text === 'string' && item.text.trim())?.text;
   },
-  async announce(events) {
+  async announce(events, audible) {
     const over = events.length > this.limit, latest = over ? events.slice(1 - this.limit) : events;
     const texts = await Promise.all(latest.map(event => Promise.race([this.words(event).catch(() => ''), new Promise(resolve => setTimeout(resolve, this.excerptWait))])));
+    if (audible.some(event => !event.seen && this.allowed(event.threadId))) this.sound();
     if (over) this.summarize(events.length - latest.length);
     latest.forEach((event, index) => { if (!event.seen && this.allowed(event.threadId)) this.banner(event, texts[index]); });
+  },
+  sound() {
+    if (Date.now() - this.soundedAt < 2000) return;
+    this.soundedAt = Date.now();
+    Sounds.play('notification');
   },
   banner(event, text) {
     const [icon, label] = NotificationState.kinds[event.kind];

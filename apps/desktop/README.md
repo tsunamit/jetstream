@@ -81,15 +81,17 @@ Both Iosevka fonts are version 34.9.2, cut down to Latin, Greek, punctuation, ar
 
 - **Add a menu:** add its selector to `menus`. It must be a `<dialog>` or `<details>`.
 
-A sound plays only when something changes: marking a thread that is already marked, or switching to the thread already open, is silent. Repeats restart the sound instead of stacking it. `node sounds/generate.cjs` makes Tap, Flick, Bump, Lift and Settle from sine waves.
+A sound plays only when something changes: marking a thread that is already marked, or switching to the thread already open, is silent. Repeats restart the sound instead of stacking it. `node sounds/generate.cjs` makes Tap, Flick, Bump, Lift, Settle and Chime from sine waves. Kunai keeps its first id, `straight`, so saved choices still work.
 
 **Menus:** `sounds.js` watches the elements in `menus`, so a menu needs no sound code of its own. The close sound waits a moment for your choice to play its own sound, so opening a mark plays only Flick. The picker yields once before it draws a thread, so the close sound still comes before the drawing. Going from one menu to another, including between pickers, plays only the open sound. If pressing a button closes a menu, the close sound waits for the release, in case that button opens another menu. Dialogs such as Settings and Usage are silent.
 
+**Notification** plays with the banner described in [Notifications](#notifications), once however many arrive together. It uses its own player (`overlap` in `actions`), so it never cuts off another sound. It is silent when the banner is catching you up: at launch, after a failed refresh or going offline, and when you return to a window that was hidden for over a minute. Turning off a banner turns off its sound. A browser also keeps it silent until you click or press a key in the page.
+
 **Volume:** 100% plays each file as it is, and 0% is silent. Releasing the slider, or pressing an arrow key on it, plays a sound at the new level. Sounds played through `Sounds.play` follow it with no extra work. Safari on iPhone ignores `audio.volume`, so when a browser ignores it, `sounds.js` sets the level with a Web Audio gain node instead.
 
-Loudness between sounds is balanced in the files. Match new sounds to Tap: its loudest 50 ms measures -24.5 dB, K-weighted. Lift and Settle are 6 and 8 dB softer on purpose, because menus open often.
+Loudness between sounds is balanced in the files. Match new sounds to Tap: its loudest 50 ms measures -24.5 dB, K-weighted. Lift and Settle are 6 and 8 dB softer on purpose, because menus open often. Chime is 3 dB softer, because it lasts longer and plays unprompted. Chutter is 2.5 dB softer.
 
-`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, menus, Preview, None, volume and a restart in both apps.
+`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, menus, notifications, Preview, None, volume and a restart in both apps.
 
 ## Notifications
 
