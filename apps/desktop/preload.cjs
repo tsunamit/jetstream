@@ -111,6 +111,7 @@ methods.push('providerInfo');
 methods.push('changelog');
 methods.push('taskBoard','saveTaskBoard');
 methods.push('creationOptions','createCaptain');
+methods.push('notifyPermission','notify');
 let providerContext;
 const invoke = name => async (...args) => {
   const result = await ipcRenderer.invoke('desk:' + name, ...args);
@@ -139,6 +140,11 @@ contextBridge.exposeInMainWorld('desk', {provider:{...Object.fromEntries(Object.
   const listener=(_event,state)=>callback(state);
   ipcRenderer.on('desk:config',listener);
   return ()=>ipcRenderer.removeListener('desk:config',listener);
+}, onNotification: callback => {
+  if(typeof callback!=='function')throw Error('Invalid notification listener.');
+  const listener=(_event,threadId)=>callback(threadId);
+  ipcRenderer.on('desk:notification',listener);
+  return ()=>ipcRenderer.removeListener('desk:notification',listener);
 }, onDev: callback => {
   if(typeof callback!=='function')throw Error('Invalid Dev listener.');
   const listener=(_event,state)=>callback(state);

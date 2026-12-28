@@ -85,13 +85,13 @@ A sound plays only when something changes: marking a thread that is already mark
 
 **Menus:** `sounds.js` watches the elements in `menus`, so a menu needs no sound code of its own. The close sound waits a moment for your choice to play its own sound, so opening a mark plays only Flick. The picker yields once before it draws a thread, so the close sound still comes before the drawing. Going from one menu to another, including between pickers, plays only the open sound. If pressing a button closes a menu, the close sound waits for the release, in case that button opens another menu. Dialogs such as Settings and Usage are silent.
 
-**Notification** plays with the banner described in [Notifications](#notifications), once however many arrive together. It uses its own player (`overlap` in `actions`), so it never cuts off another sound. It is silent when the banner is catching you up: at launch, after a failed refresh or going offline, and when you return to a window that was hidden for over a minute. Turning off a banner turns off its sound. A browser also keeps it silent until you click or press a key in the page.
+**Notification** plays with the banner described in [Notifications](#notifications), once however many arrive together. It uses its own player (`overlap` in `actions`), so it never cuts off another sound. It plays while the window is hidden too. It is silent when the banner is catching you up: at launch, after a failed refresh or going offline, and after a gap of more than 3.5 minutes, such as sleep. Turning off a banner turns off its sound. A browser also keeps it silent until you click or press a key in the page.
 
 **Volume:** 100% plays each file as it is, and 0% is silent. Releasing the slider, or pressing an arrow key on it, plays a sound at the new level. Sounds played through `Sounds.play` follow it with no extra work. Safari on iPhone ignores `audio.volume`, so when a browser ignores it, `sounds.js` sets the level with a Web Audio gain node instead.
 
 Loudness between sounds is balanced in the files. Match new sounds to Tap: its loudest 50 ms measures -24.5 dB, K-weighted. Lift and Settle are 6 and 8 dB softer on purpose, because menus open often. Chime is 3 dB softer, because it lasts longer and plays unprompted. Chutter is 2.5 dB softer.
 
-`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, menus, notifications, Preview, None, volume and a restart in both apps.
+`xvfb-run -a npm run sounds-smoke -- /path/to/screenshots` checks marking, switching, menus, notifications, system notifications, a hidden window, Preview, None, volume and a restart in both apps.
 
 ## Notifications
 
@@ -107,7 +107,9 @@ The list is a normal picker: newest first, with the chat in the preview. Unseen 
 
 **Settings → Notifications** has two switches, both on by default and saved in the settings file: **Banners**, and **Crew thread banners** for threads that belong to a captain. The list records every one either way.
 
-- **Timing.** Other threads are read by the 60-second workspace refresh, so a banner can be up to a minute late. Refresh stops while the window is hidden; when you return, or after a restart, chats that finished in the meantime appear then.
+**System notifications** is a third switch, off by default and saved on this device only. Turning it on asks for permission. When Jetstream isn’t focused, each event then also shows a notification from macOS or the browser, with the thread title and Finished, Needs you or Failed. It never includes message text. Click it to open the thread. It is always silent, because Jetstream plays its own sound. Turning off banners turns these off too. The Mac app must be code-signed; an ad-hoc signature is meant to be enough. iPad and iPhone show notifications only from an installed page that uses push, which Jetstream doesn’t have.
+
+- **Timing.** Other threads are read by the 60-second workspace refresh, so a banner can be up to a minute late. Refresh continues while the window is hidden, without drawing: the sound and system notification come right away, and the banner waits for you to return. Hidden refreshes back off to 10 minutes after errors and stop while offline. Several hidden browser tabs share one refresh. Nothing runs once the app or page is closed; after a restart, chats that finished in the meantime appear as banners.
 - **What counts.** Finished means a working or waiting chat became idle, or an idle chat gained an unread reply between two refreshes. It is a finished turn, not a claim that the task is complete. A chat that is waiting, queued or archived does not count. The chat you are looking at is recorded as seen, with no banner.
 
 `npm run notifications-smoke -- /path/to/screenshots` drives this in the web host against a fake live API. The rules are in `notification-state.js`.

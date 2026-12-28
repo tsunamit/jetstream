@@ -48,6 +48,8 @@ const desk = createDesk({
     zoomState:() => ({percent:100, error:''}),
     openConfig:() => { throw Error('The web client cannot open host files in another editor. Use Edit settings file, or edit ' + userConfig.file + ' on the server.'); },
     copyText:() => { throw Error('Copy runs in the browser.'); },
+    notifyPermission:() => { throw Error('Notifications run in the browser.'); },
+    notify:() => { throw Error('Notifications run in the browser.'); },
     openLink:() => { throw Error('Links open in the browser.'); },
     connect:(candidate, remember = false) => { requireLive(); return shared.connect(candidate, Boolean(remember)); },
     setMode:mode => { if (mode === 'live') requireLive(); return shared.setMode(mode); }

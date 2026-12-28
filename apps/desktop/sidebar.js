@@ -72,7 +72,7 @@ function workIndicator(button,item,fresh = true,key = 'tree:'+button.dataset.id)
 }
 const sortNames={recent:'recent',name:'name',status:'status',manual:'my order'};
 const workTree = {
-  enabled:false, state:new WorkTree.State(), config:WorkTree.defaults(), loaded:false, busy:null, timer:null,
+  enabled:false, state:new WorkTree.State(), config:WorkTree.defaults(), loaded:false, busy:null, timer:null, attempted:0, failures:0, unpainted:false,
   async activate(){
     this.enabled=true;
     $('tree-controls').hidden=false;
@@ -120,6 +120,7 @@ const workTree = {
     $('tree-health').textContent=this.state.updated?'Cached navigator · refreshing…':'Loading navigator…';
     this.busy=(async()=>{
       try{
+        if(notifications.ready())store(notifications.key+'-poll',JSON.stringify({id:notifications.log.source,at:Date.now()}));
         const started=Date.now(),readRevision=typeof readState!=='undefined'?readState.model.version:0;
         const data=await client.workspace(),changed=JSON.stringify(data.projects)!==JSON.stringify(this.state.data.projects);
         if(typeof readState!=='undefined')readState.overlay(data,readRevision);
@@ -128,9 +129,11 @@ const workTree = {
         const selected=data.threads.concat(data.captains).find(i=>i.id===thread?.id);
         if(selected){thread.status=selected.status;thread.archived=selected.archived;}
         this.state.accept(data);catalog=this.state.data;notifications.observe(catalog);this.lastSync=notifications.liveAt=this.state.updated;
-        if(changed)this.controls();this.render();if(!demoMode)renderPins().catch(fail);return data;
-      }catch(error){this.lastSync=notifications.liveAt=0;this.state.fail(error);this.render();throw error;}
-      finally{this.busy=null;this.schedule();}
+        this.failures=0;
+        if(document.hidden)this.unpainted=true;else this.paint(changed);
+        return data;
+      }catch(error){this.lastSync=notifications.liveAt=0;this.failures++;this.state.fail(error);if(document.hidden)this.unpainted=true;else this.render();throw error;}
+      finally{this.busy=null;this.attempted=Date.now();this.schedule();}
     })();
     return this.busy;
   },
@@ -138,7 +141,21 @@ const workTree = {
     if(sort==='manual'&&this.config.sort!=='manual'&&!this.config.order.length)this.config.order=this.state.ordered(this.config).slice(0,5000);
     this.config.sort=sort;
   },
-  schedule(){clearTimeout(this.timer);if(!document.hidden)this.timer=setTimeout(()=>this.refresh(true).catch(()=>{}),60000);},
+  paint(controls=true){this.unpainted=false;if(controls)this.controls();this.render();if(!demoMode)renderPins().catch(fail);},
+  schedule(){
+    clearTimeout(this.timer);
+    if(document.hidden&&!navigator.onLine)return;
+    const wait=document.hidden?Math.min(55000*2**this.failures,600000):60000;
+    this.timer=setTimeout(()=>this.poll(),Math.max(1000,this.attempted+wait-Date.now()));
+  },
+  poll(){
+    if(document.hidden){
+      let other;try{other=JSON.parse(readStored(notifications.key+'-poll'));}catch{}
+      const age=Date.now()-other?.at;
+      if(other?.id!==notifications.log.source&&age>=0&&age<45000){this.timer=setTimeout(()=>this.poll(),65000-age);return;}
+    }
+    this.refresh(true).catch(()=>{});
+  },
   render(){
     if(!this.enabled)return;
     crewPane.render(this.state.data,thread?.id);
@@ -235,6 +252,6 @@ $('toggle-tree-options').onclick=()=>{
   row?.focus({preventScroll:true});row?.scrollIntoView({block:'nearest'});
 };
 $('work-tree-button').onclick=()=>{if(workTree.enabled&&$('tree-options'))$('tree-options').open=!$('tree-options').open;else workTree.refresh(true).catch(fail);};
-document.addEventListener('visibilitychange',()=>{if(!workTree.enabled)return;if(document.hidden){clearTimeout(workTree.timer);workTree.state.seen.clear();}else if(Date.now()-workTree.state.updated>60000){notifications.liveAt=0;workTree.refresh(true).catch(()=>{});}else workTree.schedule();});
+document.addEventListener('visibilitychange',()=>{if(!workTree.enabled)return;if(document.hidden){workTree.schedule();return;}if(workTree.unpainted)workTree.paint();if(Date.now()-workTree.state.updated>60000)workTree.refresh(true).catch(()=>{});else workTree.schedule();});
 window.addEventListener('offline',()=>{if(workTree.enabled){workTree.state.fail(Error('Offline. Last-known statuses retained.'));workTree.render();}});
 window.addEventListener('online',()=>{notifications.liveAt=0;if(workTree.enabled)workTree.refresh(true).catch(()=>{});});
