@@ -12,7 +12,7 @@ const Workspace = require('./workspace.cjs');
 const ConversationSettings = require('./conversation-settings.js');
 
 const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
-const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig'];
+const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','notifyPermission','notify','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig'];
 const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','not-found','rate-limited'];
 const linkSyncEvery = 30 * 60000, linkRetryAfter = 60000;
 const redact = message => message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]');
