@@ -4,7 +4,7 @@ const {spawn} = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {chromium, _electron} = require('playwright-core');
+const {chromium, _electron} = require('../test-support.cjs');
 
 const root = path.resolve(__dirname, '..'), shots = process.argv[2];
 const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(file => fs.existsSync(file));
@@ -17,16 +17,20 @@ async function ready(page) {
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function() {
       const entry = {sound:this.src.split('/').at(-1), volume:this.volume, started:false}; played.push(entry); window.openAtPlay = thread?.id; window.titleAtPlay = $('picker-title').textContent;
-      return play.call(this).then(() => { entry.started = true; }, error => { entry.cut = error.name === 'AbortError'; throw error; });
+      return play.call(this).then(() => { entry.started = true; }, error => { entry.cut = error.name === 'AbortError'; entry.failed = !entry.cut; throw error; });
     };
   });
+}
+async function settled(page, count) {
+  await page.waitForTimeout(250);
+  await page.waitForFunction(count => { const live = played.filter(entry => !entry.cut); return live.length >= count && live.every(entry => entry.started || entry.failed); }, count, {timeout:5000}).catch(() => {});
 }
 async function check(name, page, restart, system) {
   const errors = [];
   const watch = () => { page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message)); page.on('console', message => { if (['error', 'warning'].includes(message.type()) && /sound|media|security policy/i.test(message.text())) errors.push(message.text()); }); };
   const press = async keys => { await page.locator('#conversation').focus(); for (const key of keys.split(' ')) await page.keyboard.press(key); };
   const heard = async (expected, message, volume = 1) => {
-    await page.waitForTimeout(250);
+    await settled(page, expected.length);
     assert.deepEqual(await page.evaluate(() => played.splice(0).filter(entry => !entry.cut)), expected.map(sound => ({sound:sound + '.wav', volume, started:true})), name + ': ' + message);
   };
   const settings = async () => { await (async()=>{ if (await page.evaluate(() => innerWidth <= 600)) await page.locator('#toggle-sidebar').click(); await page.locator('#workspace-actions > summary').click(); })(); await page.locator('#open-settings').click(); await page.locator('#app-settings[open]').waitFor(); await page.waitForTimeout(250); await page.evaluate(() => played.splice(0)); };
@@ -71,7 +75,7 @@ async function check(name, page, restart, system) {
   if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'jump-end-' + name + '.png')}); }
   const motion = () => page.evaluate(async () => {
     const node = $('toast'), sample = () => { const style = getComputedStyle(node); return {opacity:Number(style.opacity), x:new DOMMatrix(style.transform).e, shown:style.display !== 'none'}; };
-    const settle = () => Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {})));
+    const settle = async () => { for (const animation of node.getAnimations()) animation.finish(); };
     node.hidePopover(); await settle(); const hidden = sample();
     jumpHistory(-1); const start = sample(); await settle(); const open = sample();
     jumpHistory(-1); const repeat = sample(), moving = node.getAnimations().length;
@@ -211,8 +215,9 @@ async function checkSystem(name, page, {heard, finish, poll, again, banners, sys
   await place(false, true); await heard([], 'coming back does not replay it'); await banners(1);
   assert.equal(await page.evaluate(() => workTree.unpainted), false, name + ': coming back draws what was skipped');
 
-  await system.allow(false); assert.equal(await toggle(true, /Blocked by/), false, name + ': a blocked permission leaves it off');
-  await system.allow(true); assert.equal(await toggle(true, /On for this device/), true); await system.take();
+  await system.allow(false); assert.equal(await toggle(true, system.off), false, name + ': a blocked permission leaves it off');
+  await system.allow(true); assert.equal(await toggle(true, system.on), true); await system.take();
+  if (name === 'mac') await checkTestButton(page, {system, sent, toggle}); else assert.equal(await page.evaluate(() => $('notification-test').hidden), true, 'the web app needs no test button');
   await finish(other); await heard(['chime'], 'a focused window plays'); await sent([], 'a focused window sends no system notification');
   await place(false, false); await finish(other); await heard(['chime'], 'a visible window without focus plays'); await banners(1); await sent(one('Finished'), 'and sends one');
   await poll({}); await sent([], 'the next refresh sends nothing');
@@ -249,6 +254,16 @@ async function checkSystem(name, page, {heard, finish, poll, again, banners, sys
   await place(false, true); await page.evaluate(id => openThread(knownContext(id), {focus:'conversation'}), open);
   assert.equal(await toggle(false, /^$/), false); await place(true, false); await finish(other); await page.waitForTimeout(100); await sent([], 'turning it off stops them');
   await place(false, true); await page.waitForTimeout(400); await page.evaluate(() => { delete document.hidden; notifications.clear(); notifications.soundedAt = 0; played.splice(0); });
+}
+async function checkTestButton(page, {system, sent, toggle}) {
+  const state = () => page.evaluate(() => [$('notification-system').checked, $('notification-test').hidden]);
+  const text = value => page.waitForFunction(value => value.test($('notification-system-status').textContent), value);
+  assert.deepEqual(await state(), [true, false], 'the Mac app offers a test');
+  await page.evaluate(() => $('notification-test').click()); await page.waitForTimeout(100); await sent([{title:'Jetstream', body:'This is a test notification.', silent:true}], 'Send test sends one');
+  await system.allow(false); await page.evaluate(() => $('notification-test').click()); await text(/Could not show a notification. Not allowed/);
+  await page.evaluate(() => notifications.checkSystem()); await text(system.on);
+  assert.equal(await toggle(true, /Could not show/), false, 'an error leaves the switch off'); assert.deepEqual(await state(), [false, true]);
+  await system.allow(true); assert.equal(await toggle(true, system.on), true); await system.take();
 }
 async function checkNotifications(name, page, {heard, ids, system}) {
   const [open, other, asking] = await page.evaluate(ids => {
@@ -327,7 +342,7 @@ async function checkLockedVolume(context) {
   });
   await page.goto(base); await ready(page);
   await page.evaluate(() => $('open-settings').click());
-  const levels = async () => { await page.waitForTimeout(250); return page.evaluate(() => [played.splice(0).map(entry => entry.started), gains.map(gain => [gain.gain.value, gain.context.state])]); };
+  const levels = async () => { await settled(page, 1); return page.evaluate(() => [played.splice(0).map(entry => entry.started), gains.map(gain => [gain.gain.value, gain.context.state])]); };
   await page.locator('#sound-volume').focus();
   await page.keyboard.press('End'); assert.deepEqual(await levels(), [[true], []], 'a locked volume needs no gain at 100%');
   await page.keyboard.press('Home'); assert.deepEqual(await levels(), [[true], [[0, 'running']]], 'a locked volume is silent at 0%');
@@ -340,13 +355,18 @@ async function checkLockedVolume(context) {
   const host = spawn(process.execPath, [path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + webData, '--demo'], {stdio:['ignore', 'ignore', 'inherit'], env:{...process.env, CAPY_API_KEY:''}});
   let app, browser;
   try {
-    const launchApp = async () => { app = await _electron.launch({cwd:root, env:{...process.env, HOME:macData}, args:['.', '--demo', '--disable-gpu', '--user-data-dir=' + macData]}); return app.firstWindow(); };
+    const launchApp = async () => { app = await _electron.launch({cwd:root, env:{...process.env, HOME:macData}, args:['.', '--demo', '--disable-gpu', '--mute-audio', '--user-data-dir=' + macData]}); return app.firstWindow(); };
     const first = await launchApp();
-    await app.evaluate(({Notification}) => {
-      globalThis.sentItems = []; globalThis.allowItems = true; Notification.isSupported = () => true;
-      Notification.prototype.show = function() { if (!allowItems) { this.emit('failed', {}, 'Not allowed'); return; } sentItems.push(this); this.emit('show'); };
+    await app.evaluate(() => {
+      globalThis.sentItems = []; globalThis.allowItems = true;
+      globalThis.NotificationStandIn = class extends process.getBuiltinModule('node:events') {
+        static isSupported() { return true; }
+        constructor(options) { super(); Object.assign(this, options); }
+        show() { if (!allowItems) { this.emit('failed', {}, 'Not allowed'); return; } sentItems.push(this); this.emit('show'); }
+      };
     });
     await check('mac', first, async () => { await app.close(); return launchApp(); }, {
+      on:/^Turned on in Jetstream/, off:/^Could not show a notification/,
       allow:value => app.evaluate((_electron, value) => { globalThis.allowItems = value; }, value),
       take:() => app.evaluate(() => sentItems.splice(0).map(({title, body, silent}) => ({title, body, silent}))),
       click:() => app.evaluate(() => { sentItems.splice(0).at(-1).emit('click', {}); })
@@ -363,13 +383,14 @@ async function checkLockedVolume(context) {
     assert.equal((await fetch(base + 'sounds/tap.wav', {headers:{Range:'bytes=999999-'}})).status, 416);
     assert.equal((await fetch(base + 'sounds/generate.cjs')).status, 404);
     const launchWeb = async () => {
-      browser = await chromium.launchPersistentContext(webProfile, {executablePath, args:['--no-sandbox'], viewport:{width:1180, height:820}});
+      browser = await chromium.launchPersistentContext(webProfile, {executablePath, args:['--no-sandbox', '--mute-audio'], viewport:{width:1180, height:820}});
       const page = browser.pages()[0]; await page.goto(base); return page;
     };
     const page = await launchWeb();
     const stub = () => { window.sentItems = []; window.Notification = class { static permission = 'granted'; static requestPermission = async () => Notification.permission; constructor(title, options) { Object.assign(this, options, {title}); sentItems.push(this); } close() {} }; };
     await page.evaluate(stub);
     await check('web', page, async () => { await browser.close(); return launchWeb(); }, {
+      on:/^On for this device/, off:/^Blocked by the browser/,
       allow:value => page.evaluate(value => { Notification.permission = value ? 'granted' : 'denied'; }, value),
       take:() => page.evaluate(() => sentItems.splice(0).map(({title, body, silent}) => ({title, body, silent}))),
       click:() => page.evaluate(() => { sentItems.splice(0).at(-1).onclick(); })

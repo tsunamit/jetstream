@@ -96,9 +96,11 @@ const notifications = {
   showSystem(state, detail = '') {
     const on = readStored(this.systemKey) === 'true';
     $('notification-system').checked = on;
+    $('notification-test').hidden = !on || Boolean(desk.web);
     $('notification-system-status').textContent = {
       default:'Permission was not given. Turn this on to ask again.',
-      denied:desk.web ? 'Blocked by the browser. Allow notifications for this site in the browser settings.' : 'Blocked by macOS. Allow Jetstream in System Settings → Notifications.',
+      denied:'Blocked by the browser. Allow notifications for this site in the browser settings.',
+      sent:on ? 'Turned on in Jetstream. Allow it if macOS asks, then send a test. If no test appears, allow Jetstream in System Settings → Notifications.' : '',
       insecure:'Not available here. The browser needs HTTPS or localhost.',
       push:'Not available on iPad or iPhone yet.',
       unsupported:'Not available on this device.',
@@ -110,7 +112,7 @@ const notifications = {
     if (!on) { this.showSystem('granted'); return; }
     $('notification-system-status').textContent = 'Waiting for permission…';
     const state = await desk.notifyPermission(true);
-    if (state === 'granted') store(this.systemKey, 'true');
+    if (['granted', 'sent'].includes(state)) store(this.systemKey, 'true');
     this.showSystem(state);
   },
   checkSystem() { if (readStored(this.systemKey) === 'true') desk.notifyPermission(false).then(state => this.showSystem(state)).catch(fail); },
@@ -191,6 +193,7 @@ notifications.preferences = {
 notifications.applySettings();
 notifications.checkSystem();
 $('notification-system').onchange = event => notifications.setSystem(event.target.checked).catch(error => notifications.showSystem('failed', error.message));
+$('notification-test').onclick = () => desk.notifyPermission(true).then(state => notifications.showSystem(state), error => notifications.showSystem('failed', error.message));
 desk.onNotification(id => { $('app-settings').close(); if (id) notifications.open(id).catch(fail); else showPicker('notifications'); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) notifications.returned(); });
 window.addEventListener('blur', () => notifications.markFocus());
