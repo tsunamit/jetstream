@@ -1,5 +1,5 @@
 const workActivity={
-  model:new ActivityState.State(),data:{threads:[],captains:[],projects:[]},tasks:null,tasksError:'',locked:false,note:'',undos:[],edits:0,saving:false,unsaved:false,groups:[],column:0,rows:[],layout:'columns',origin:null,originId:null,request:0,timer:null,paintTimer:null,loading:false,error:'',updated:0,attention:null,
+  model:new ActivityState.State(),data:{threads:[],captains:[],projects:[]},tasks:null,tasksError:'',locked:false,note:'',undos:[],edits:0,saving:null,unsaved:false,groups:[],column:0,rows:[],layout:'columns',origin:null,originId:null,request:0,timer:null,paintTimer:null,loading:false,error:'',updated:0,attention:null,
   visible(){return this.dialog.open||Boolean(this.attention&&!this.attention.element.hidden);},
   prime(){
     if(workTree.state.updated>this.updated){this.data=workTree.state.data;this.updated=workTree.state.updated;}
@@ -53,16 +53,17 @@ const workActivity={
     }catch(error){if(edits!==this.edits||this.saving)return;this.locked=!this.tasks;this.tasksError='Board not loaded: '+error.message;}
     if(this.dialog.open)this.render();
   },
-  async saveTasks(){
+  saveTasks(){
     this.unsaved=true;
-    if(this.saving)return;
-    this.saving=true;
+    return this.saving??=this.writeTasks();
+  },
+  async writeTasks(){
     try{
       let edits;
       do{edits=this.edits;await client.saveTaskBoard(this.tasks);}while(edits!==this.edits);
       this.unsaved=false;this.tasksError='';
     }catch(error){this.tasksError='Board not saved: '+error.message;}
-    finally{this.saving=false;if(this.dialog.open)this.render();}
+    finally{this.saving=null;if(this.dialog.open)this.render();}
   },
   change(next,{id=this.selected()?.id,column=this.column,note='',undo=true}={}){
     if(undo){this.undos.push({tasks:this.tasks,id:this.selected()?.id,column:this.column});this.undos=this.undos.slice(-50);}
@@ -72,6 +73,16 @@ const workActivity={
     this.column=found>=0&&column===this.column?found:Math.min(column,next.columns.length-1);
     if(found===this.column)this.rows[found]=this.groups[found].findIndex(item=>item.id===id);
     this.render(false,true);this.board.focus({preventScroll:true});this.saveTasks();
+  },
+  async assign(items,column){
+    const visible=TaskBoard.groups(this.tasks,this.model.boardRows(workTree.state.data));
+    this.undos.push({tasks:this.tasks,id:items[0].id,column:Math.max(0,visible.findIndex(rows=>rows.some(row=>row.id===items[0].id)))});this.undos=this.undos.slice(-50);
+    this.tasks=TaskBoard.assign(this.tasks,visible,items.map(item=>item.id),column);
+    await this.storeTasks();
+  },
+  async storeTasks(){
+    this.edits++;await this.saveTasks();
+    if(this.unsaved)throw Error(this.tasksError+' Open the board to retry.');
   },
   editable(){
     if(this.tasks&&!this.locked)return true;
