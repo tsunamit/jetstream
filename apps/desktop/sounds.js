@@ -7,17 +7,19 @@
     'flashstep-2':'Flashstep 2',
     'flashstep-3':'Flashstep 3',
     biwa:'Biwa',
-    straight:'Straight',
+    straight:'Kunai',
     chutter:'Chutter',
     lift:'Lift',
-    settle:'Settle'
+    settle:'Settle',
+    chime:'Chime'
   };
   const actions = {
     mark:{label:'Mark a thread', description:'Add the open thread to Marks', sound:'tap'},
     markSwitch:{label:'Jump between threads', description:'Open a mark, or go back and forward in the view stack', sound:'flick'},
     jumpEnd:{label:'Nothing to jump to', description:'Go back or forward past the end of the view stack', sound:'bump'},
     menuOpen:{label:'Open a menu', description:'Pickers, ☰, ⋯ and right-click menus', sound:'lift'},
-    menuClose:{label:'Close a menu', description:'Silent when your choice plays its own sound', sound:'settle'}
+    menuClose:{label:'Close a menu', description:'Silent when your choice plays its own sound', sound:'settle'},
+    notification:{label:'Notification', description:'With the banner when another chat finishes, fails or needs you', sound:'chime', overlap:true}
   };
   const menus = '#picker, #create-picker, #tree-menu, #workspace-actions, #chat-actions';
   const key = 'jetstream.sounds', volumeKey = 'jetstream.sound-volume';
@@ -61,10 +63,10 @@
     gains.get(player).gain.value = level;
     if (context.state !== 'running') context.resume();
   }
-  async function playSound(id) {
+  async function playSound(id, name = id) {
     if (id === 'none') return;
-    if (!players.has(id)) players.set(id, new Audio(file(id)));
-    const player = players.get(id);
+    if (!players.has(name)) players.set(name, new Audio(file(id)));
+    const player = players.get(name);
     setLevel(player);
     player.currentTime = 0;
     try { await player.play(); }
@@ -73,9 +75,10 @@
   const openMenus = new Set();
   let closing, pressing = false, closeWaiting = false;
   api.play = action => {
-    const id = selected(choices, action);
+    const id = selected(choices, action), warn = error => console.warn('Sound effect: ' + error.message);
+    if (actions[action].overlap) { playSound(id, action + ' ' + id).catch(warn); return; }
     if (id !== 'none' || action === 'menuOpen') { closing?.pause(); closing = null; closeWaiting = false; }
-    playSound(id).catch(error => console.warn('Sound effect: ' + error.message));
+    playSound(id).catch(warn);
     if (action === 'menuClose') closing = players.get(id);
   };
   root.Sounds = api;

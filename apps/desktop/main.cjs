@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, Menu, Notification } = require('electron');
 const { Connection, fileStorage } = require('./connection.cjs');
 const fs = require('node:fs/promises');
 const { safeURL, saveName } = require('./media.cjs');
@@ -25,6 +25,30 @@ function changeZoom(action) {
   const state = zoom.change(action);
   window.webContents.setZoomFactor(state.percent / 100);
   window.webContents.send('desk:zoom', state);
+}
+const shownNotifications = new Set();
+let notificationState = 'granted';
+function openNotification(threadId) {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show(); window.focus(); app.focus({steal:true});
+  window.webContents.send('desk:notification', threadId);
+}
+function showNotification({title, body, threadId = ''}) {
+  if (![title, body, threadId].every(value => typeof value === 'string' && value.length <= 1000)) throw Error('Invalid notification.');
+  if (hiddenTest || !Notification.isSupported()) return 'unsupported';
+  return new Promise(resolve => {
+    const item = new Notification({title, body, silent:true});
+    const settle = state => { clearTimeout(timer); notificationState = state === 'denied' ? state : 'granted'; resolve(state); };
+    const timer = setTimeout(() => resolve('default'), 60000);
+    item.on('show', () => settle('granted'));
+    item.on('failed', () => { shownNotifications.delete(item); settle('denied'); });
+    item.on('close', () => shownNotifications.delete(item));
+    item.on('click', () => { shownNotifications.delete(item); if (threadId !== 'jetstream') openNotification(threadId); });
+    shownNotifications.add(item);
+    if (shownNotifications.size > 50) shownNotifications.delete(shownNotifications.values().next().value);
+    item.show();
+  });
 }
 async function saveFile({file, load}) {
   const name = saveName(file.name);
@@ -62,6 +86,8 @@ const desk = createDesk({
       if (typeof text !== 'string' || text.length > 200000) throw Error('Invalid clipboard text.');
       clipboard.writeText(text);
     },
+    notifyPermission: ask => ask ? showNotification({title:'Jetstream', body:'System notifications are on.', threadId:'jetstream'}) : hiddenTest || !Notification.isSupported() ? 'unsupported' : notificationState,
+    notify: input => showNotification(input),
     openLink: async value => {
       const url = safeURL(value);
       if (connection.demo) throw Error('External links are disabled in demo mode.');

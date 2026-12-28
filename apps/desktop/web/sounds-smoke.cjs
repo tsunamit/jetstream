@@ -21,7 +21,7 @@ async function ready(page) {
     };
   });
 }
-async function check(name, page, restart) {
+async function check(name, page, restart, system) {
   const errors = [];
   const watch = () => { page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message)); page.on('console', message => { if (['error', 'warning'].includes(message.type()) && /sound|media|security policy/i.test(message.text())) errors.push(message.text()); }); };
   const press = async keys => { await page.locator('#conversation').focus(); for (const key of keys.split(' ')) await page.keyboard.press(key); };
@@ -87,9 +87,10 @@ async function check(name, page, restart) {
   await page.emulateMedia({reducedMotion:null}); await page.waitForTimeout(250); await page.evaluate(() => played.splice(0));
   await page.evaluate(end => traverseHistory(end - historyIndex), end);
   await checkMenus(name, page, {press, heard, ids});
+  await checkNotifications(name, page, {heard, ids, system});
 
   await settings();
-  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle'], ['sound-markSwitch', 'flick', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle'], ['sound-jumpEnd', 'bump', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle'], ['sound-menuOpen', 'lift', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle'], ['sound-menuClose', 'settle', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Straight Chutter Lift Settle']]);
+  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => [node.id, node.value, [...node.options].map(option => option.text).join(' ')])), [['sound-mark', 'tap', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Kunai Chutter Lift Settle Chime'], ['sound-markSwitch', 'flick', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Kunai Chutter Lift Settle Chime'], ['sound-jumpEnd', 'bump', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Kunai Chutter Lift Settle Chime'], ['sound-menuOpen', 'lift', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Kunai Chutter Lift Settle Chime'], ['sound-menuClose', 'settle', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Kunai Chutter Lift Settle Chime'], ['sound-notification', 'chime', 'None Tap Flick Bump Flashstep 1 Flashstep 2 Flashstep 3 Biwa Kunai Chutter Lift Settle Chime']]);
   if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.locator('#sound-actions').scrollIntoViewIfNeeded(); await page.screenshot({path:path.join(shots, 'sound-settings-' + name + '.png')}); }
   await page.locator('.sound-row button').first().click(); await heard(['tap'], 'Preview plays the selected sound');
   const volume = () => page.evaluate(() => [Number($('sound-volume').value), $('sound-volume-level').textContent, localStorage.getItem(Sounds.volumeKey)]);
@@ -120,7 +121,7 @@ async function check(name, page, restart) {
 
   page = await restart(); watch(); await ready(page); await checkStartup(name, page);
   await settings();
-  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => node.value)), ['flick', 'none', 'bump', 'lift', 'settle'], name + ': choices survive a restart');
+  assert.deepEqual(await page.locator('.sound-row select').evaluateAll(nodes => nodes.map(node => node.value)), ['flick', 'none', 'bump', 'lift', 'settle', 'chime'], name + ': choices survive a restart');
   assert.deepEqual(await page.evaluate(() => [$('sound-volume').value, $('sound-volume-level').textContent]), ['50', '50%'], name + ': volume survives a restart');
   await page.keyboard.press('Escape');
   await page.evaluate(() => setMarks([])); await visit(ids[1]); await press('Space a'); await heard(['flick'], 'the saved mark sound plays after a restart', .5);
@@ -193,6 +194,124 @@ async function checkMenus(name, page, {press, heard, ids}) {
   await press('Space h'); await loaded(); await key('Escape'); await heard(['lift'], 'None is silent when closing');
   await page.evaluate(() => { for (const [action, {sound}] of Object.entries(Sounds.actions)) { $('sound-' + action).value = sound; $('sound-' + action).onchange(); } });
 }
+async function checkSystem(name, page, {heard, finish, poll, again, banners, system, open, other, many}) {
+  const place = (hidden, focus) => page.evaluate(([hidden, focus]) => {
+    focused = focus; Object.defineProperty(document, 'hidden', {configurable:true, value:hidden});
+    window.dispatchEvent(new Event(focus ? 'focus' : 'blur')); document.dispatchEvent(new Event('visibilitychange'));
+  }, [hidden, focus]);
+  const toggle = async (value, text) => {
+    await page.evaluate(value => { $('notification-system').checked = value; $('notification-system').onchange({target:$('notification-system')}); }, value);
+    await page.waitForFunction(text => text.test($('notification-system-status').textContent), text);
+    return page.evaluate(() => $('notification-system').checked);
+  };
+  const title = await page.evaluate(id => titleOf(knownContext(id)), other), one = body => [{title, body, silent:true}];
+  const sent = async (expected, message) => assert.deepEqual(await system.take(), expected, name + ': ' + message);
+
+  await place(true, false); await finish(other); await heard(['chime'], 'a hidden window plays Chime'); await banners(0); await sent([], 'system notifications start off');
+  await place(false, true); await heard([], 'coming back does not replay it'); await banners(1);
+  assert.equal(await page.evaluate(() => workTree.unpainted), false, name + ': coming back draws what was skipped');
+
+  await system.allow(false); assert.equal(await toggle(true, /Blocked by/), false, name + ': a blocked permission leaves it off');
+  await system.allow(true); assert.equal(await toggle(true, /On for this device/), true); await system.take();
+  await finish(other); await heard(['chime'], 'a focused window plays'); await sent([], 'a focused window sends no system notification');
+  await place(false, false); await finish(other); await heard(['chime'], 'a visible window without focus plays'); await banners(1); await sent(one('Finished'), 'and sends one');
+  await poll({}); await sent([], 'the next refresh sends nothing');
+  await finish(open); await heard(['chime'], 'the open chat plays without focus'); assert.equal((await system.take()).length, 1);
+  await place(true, false); await finish(other); await heard(['chime'], 'a hidden window plays'); await sent(one('Finished'), 'a hidden window sends one');
+  await again(); await poll({[other]:{status:'failed'}}); await heard(['chime'], 'a failure plays while hidden'); await sent(one('Failed'), 'and says so');
+  await finish(...many); await heard(['chime'], 'several while hidden play once'); assert.equal((await system.take()).length, many.length);
+  await place(false, true); await heard([], 'coming back replays nothing'); await sent([], 'coming back sends nothing');
+  await place(true, false); await page.evaluate(() => { notifications.alert(Array.from({length:6}, (_, index) => ({threadId:'x' + index, title:'x', kind:'done'}))); });
+  await page.waitForTimeout(300); await sent([{title:'6 chats have updates', body:'Open the notification list', silent:true}], 'a large batch sends one'); await page.evaluate(() => played.splice(0));
+
+  await page.evaluate(() => store(notifications.key + '-focus', JSON.stringify({id:'another-tab', at:Date.now()})));
+  await finish(other); await heard(['chime'], 'it still plays'); await sent([], 'another focused tab holds back the system notification'); await page.evaluate(() => store(notifications.key + '-focus', '{}'));
+  await page.evaluate(() => { $('sound-notification').value = 'none'; $('sound-notification').onchange(); }); await finish(other); await heard([], 'None is silent while hidden'); await sent(one('Finished'), 'None still sends one');
+  await page.evaluate(() => { $('sound-notification').value = 'chime'; $('sound-notification').onchange(); });
+  await page.evaluate(() => $('notification-banners').click()); await finish(other); await heard([], 'banners off is silent while hidden'); await sent([], 'and sends nothing'); await page.evaluate(() => $('notification-banners').click());
+  await again(); await poll({[other]:{status:'working'}}); await page.evaluate(() => { failing = true; }); await poll({}); await page.evaluate(() => { failing = false; });
+  await poll({[other]:{status:'idle'}}); await heard([], 'catching up while hidden is silent'); await sent([], 'and sends nothing');
+
+  const waits = await page.evaluate(async () => {
+    const real = window.setTimeout, waits = [], calls = [], {workspace} = client;
+    const delay = work => { waits.length = 0; window.setTimeout = (_run, ms) => { waits.push(Math.round(ms / 1000)); return 0; }; try { work(); } finally { window.setTimeout = real; } return waits[0]; };
+    const after = failures => delay(() => { workTree.failures = failures; workTree.attempted = Date.now(); workTree.schedule(); });
+    client.workspace = () => { calls.push(1); return workspace(); };
+    const result = {steps:[0, 1, 2, 3, 9].map(after)}; workTree.failures = 0;
+    store(notifications.key + '-poll', JSON.stringify({id:'another-tab', at:Date.now() - 5000}));
+    result.shared = delay(() => workTree.poll()); result.calls = calls.length; client.workspace = workspace;
+    Object.defineProperty(navigator, 'onLine', {configurable:true, value:false}); result.offline = delay(() => workTree.schedule()) ?? 'none'; delete navigator.onLine;
+    workTree.schedule(); return result;
+  });
+  assert.deepEqual(waits, {steps:[55, 110, 220, 440, 600], shared:60, calls:0, offline:'none'}, name + ': hidden refreshes back off, share between tabs and stop offline');
+
+  await finish(other); await page.waitForTimeout(100); await system.click(); await page.waitForFunction(id => thread?.id === id, other);
+  await place(false, true); await page.evaluate(id => openThread(knownContext(id), {focus:'conversation'}), open);
+  assert.equal(await toggle(false, /^$/), false); await place(true, false); await finish(other); await page.waitForTimeout(100); await sent([], 'turning it off stops them');
+  await place(false, true); await page.waitForTimeout(400); await page.evaluate(() => { delete document.hidden; notifications.clear(); notifications.soundedAt = 0; played.splice(0); });
+}
+async function checkNotifications(name, page, {heard, ids, system}) {
+  const [open, other, asking] = await page.evaluate(ids => {
+    const rows = [...workTree.state.data.threads, ...workTree.state.data.captains].filter(item => !item.archived && !item.parentId);
+    window.fixture = {...workTree.state.data, threads:[], captains:[], ...structuredClone({threads:workTree.state.data.threads, captains:workTree.state.data.captains})};
+    for (const item of [...fixture.threads, ...fixture.captains]) Object.assign(item, {status:'idle', needsYou:false, ask:null, hasUnreads:false, queuedAt:null});
+    window.original = {workspace:client.workspace, content:client.content, focus:document.hasFocus}; window.failing = false; window.focused = true;
+    client.workspace = async () => { if (failing) throw Error('Offline'); return structuredClone(fixture); };
+    client.content = async (id, ...rest) => { await new Promise(resolve => setTimeout(resolve, 20)); return original.content(id, ...rest); };
+    document.hasFocus = () => focused;
+    window.fixtureRow = id => [...fixture.threads, ...fixture.captains].find(item => item.id === id);
+    window.crewIds = fixture.threads.filter(item => item.parentId).map(item => item.id);
+    window.poll = async changes => { for (const [id, change] of Object.entries(changes)) Object.assign(fixtureRow(id), change, {lastActivityAt:new Date().toISOString()}); await workTree.refresh(true).catch(() => {}); };
+    return [thread.id, ...rows.map(item => item.id).filter(id => id !== thread.id)];
+  }, ids);
+  const poll = changes => page.evaluate(changes => poll(changes), changes);
+  const again = () => page.evaluate(() => { notifications.clear(); notifications.soundedAt = 0; });
+  const finish = async (...targets) => { await again(); await poll(Object.fromEntries(targets.map(id => [id, {status:'working'}]))); await poll(Object.fromEntries(targets.map(id => [id, {status:'idle'}]))); };
+  const banners = async count => assert.equal(await page.evaluate(() => notifications.toasts.length), count, name + ': ' + count + ' banners');
+  await poll({}); await page.waitForTimeout(100); await again(); await page.evaluate(() => played.splice(0));
+
+  await finish(other); await heard(['chime'], 'a finished chat plays Chime with its banner'); await banners(1);
+  await poll({}); await heard([], 'the next refresh does not repeat it');
+  await again(); await poll({[other]:{status:'failed'}}); await heard(['chime'], 'a failed chat plays Chime');
+  await poll({[other]:{status:'idle'}}); await again(); await poll({[asking]:{status:'idle', needsYou:true, ask:{key:'one', text:'Ship it?'}}}); await heard(['chime'], 'a chat that needs you plays Chime');
+  await poll({}); await heard([], 'an ask still waiting is silent'); await poll({[asking]:{needsYou:false, ask:null}});
+  const many = await page.evaluate(skip => fixture.threads.map(item => item.id).filter(id => !skip.includes(id)).slice(0, 3), [open, asking]); assert(many.length > 1);
+  await finish(...many); await heard(['chime'], 'several together play once'); await banners(many.length);
+  await finish(open); await heard([], 'the open chat in a focused window is silent'); await banners(0);
+  await page.evaluate(() => { focused = false; }); await finish(open); await heard(['chime'], 'the open chat plays when the window is not focused'); await page.evaluate(() => { focused = true; });
+
+  await again(); await poll({[other]:{status:'working'}}); await page.evaluate(() => { failing = true; }); await poll({}); await page.evaluate(() => { failing = false; });
+  await poll({[other]:{status:'idle'}}); await heard([], 'catching up after a failed refresh is silent'); await banners(1);
+  await finish(other); await heard(['chime'], 'and the next one plays');
+  await again(); await poll({[other]:{status:'working'}});
+  await page.evaluate(other => store(notifications.key + '-claims', JSON.stringify({[other + ' done']:{id:'another-tab', at:Date.now() + 1}})), other);
+  await poll({[other]:{status:'idle'}}); await heard([], 'a finish another tab already announced is silent');
+  await checkSystem(name, page, {heard, finish, poll, again, banners, system, open, other, many});
+
+  await page.evaluate(() => $('notification-banners').click()); await finish(other); await heard([], 'turning banners off mutes it'); await page.evaluate(() => $('notification-banners').click());
+  const crew = await page.evaluate(open => crewIds.find(id => id !== open), open);
+  assert(crew, 'the demo has a crew thread');
+  await page.evaluate(() => $('notification-crew').click()); await finish(crew); await heard([], 'turning crew banners off mutes crew threads'); await page.evaluate(() => $('notification-crew').click());
+  await finish(crew); await heard(['chime'], 'crew threads play when their banners are on');
+
+  const choose = value => page.evaluate(value => { $('sound-notification').value = value; $('sound-notification').onchange(); }, value);
+  await choose('none'); await finish(other); await heard([], 'None is silent'); await banners(1);
+  await choose('flick');
+  assert.deepEqual(await page.evaluate(async () => {
+    const elements = [], play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function() { elements.push(this); return play.call(this); };
+    Sounds.play('markSwitch'); Sounds.play('notification'); await new Promise(resolve => setTimeout(resolve, 30));
+    HTMLMediaElement.prototype.play = play;
+    return [elements.length, elements[0] !== elements[1], elements.map(element => element.paused && !element.ended)];
+  }), [2, true, [false, false]], name + ': a notification leaves the same sound playing for a switch');
+  await heard(['flick', 'flick'], 'and both are heard');
+  await page.evaluate(() => { Sounds.play('menuClose'); Sounds.play('notification'); }); await heard(['settle', 'flick'], 'a notification does not cut off a menu closing');
+  await choose('chime'); await page.waitForFunction(() => !preferences.saving);
+  await page.evaluate(() => { $('sound-volume').value = 40; $('sound-volume').oninput(); }); await finish(other); await heard(['chime'], 'it follows the volume', .4);
+  await page.evaluate(() => { $('sound-volume').value = 100; $('sound-volume').oninput(); });
+  await page.evaluate(async () => { client.workspace = original.workspace; client.content = original.content; document.hasFocus = original.focus; await workTree.refresh(true); notifications.clear(); });
+  await page.waitForTimeout(250); await page.evaluate(() => played.splice(0));
+}
 async function checkStartup(name, page) {
   await page.addInitScript(() => { window.startupSounds = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function() { startupSounds.push(this.src); return play.call(this); }; });
   await page.reload(); await ready(page); await page.waitForTimeout(500);
@@ -222,7 +341,16 @@ async function checkLockedVolume(context) {
   let app, browser;
   try {
     const launchApp = async () => { app = await _electron.launch({cwd:root, env:{...process.env, HOME:macData}, args:['.', '--demo', '--disable-gpu', '--user-data-dir=' + macData]}); return app.firstWindow(); };
-    await check('mac', await launchApp(), async () => { await app.close(); return launchApp(); });
+    const first = await launchApp();
+    await app.evaluate(({Notification}) => {
+      globalThis.sentItems = []; globalThis.allowItems = true; Notification.isSupported = () => true;
+      Notification.prototype.show = function() { if (!allowItems) { this.emit('failed', {}, 'Not allowed'); return; } sentItems.push(this); this.emit('show'); };
+    });
+    await check('mac', first, async () => { await app.close(); return launchApp(); }, {
+      allow:value => app.evaluate((_electron, value) => { globalThis.allowItems = value; }, value),
+      take:() => app.evaluate(() => sentItems.splice(0).map(({title, body, silent}) => ({title, body, silent}))),
+      click:() => app.evaluate(() => { sentItems.splice(0).at(-1).emit('click', {}); })
+    });
     await app.close(); app = null;
 
     for (let tries = 0; ; tries++) {
@@ -238,9 +366,16 @@ async function checkLockedVolume(context) {
       browser = await chromium.launchPersistentContext(webProfile, {executablePath, args:['--no-sandbox'], viewport:{width:1180, height:820}});
       const page = browser.pages()[0]; await page.goto(base); return page;
     };
-    await check('web', await launchWeb(), async () => { await browser.close(); return launchWeb(); });
+    const page = await launchWeb();
+    const stub = () => { window.sentItems = []; window.Notification = class { static permission = 'granted'; static requestPermission = async () => Notification.permission; constructor(title, options) { Object.assign(this, options, {title}); sentItems.push(this); } close() {} }; };
+    await page.evaluate(stub);
+    await check('web', page, async () => { await browser.close(); return launchWeb(); }, {
+      allow:value => page.evaluate(value => { Notification.permission = value ? 'granted' : 'denied'; }, value),
+      take:() => page.evaluate(() => sentItems.splice(0).map(({title, body, silent}) => ({title, body, silent}))),
+      click:() => page.evaluate(() => { sentItems.splice(0).at(-1).onclick(); })
+    });
     await checkLockedVolume(browser);
-    console.log('PASS sound effects on Mac and web: mark, switch, menus, Marks list, back and forward, preview, None, volume, repeats and restart');
+    console.log('PASS sound effects on Mac and web: mark, switch, menus, notifications, system notifications, hidden window, Marks list, back and forward, preview, None, volume, repeats and restart');
   } finally {
     await browser?.close(); await app?.close(); host.kill();
     for (const directory of [macData, webData, webProfile]) fs.rmSync(directory, {recursive:true, force:true});
