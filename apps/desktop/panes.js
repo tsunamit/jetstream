@@ -174,7 +174,7 @@ function paintChat(scroll = true) {
       else if(rect.right>bounds.right)host.scrollLeft+=Math.min(rect.right-bounds.right,rect.left-bounds.left);
     }
     const rect = (range ?? piece.node).getBoundingClientRect(), bounds = transcript.getBoundingClientRect();
-    if (rect.top < bounds.top || rect.bottom > bounds.bottom) transcript.scrollTop += rect.top - bounds.top - bounds.height / 3;
+    transcript.scrollTop += ChatGeometry.reveal(rect,bounds);
   }
 }
 function chatSelected() {
@@ -183,11 +183,14 @@ function chatSelected() {
 }
 function chatMove(motion,count=1) {
   const origin = chatPosition;
+  let panned = false;
   window.ConversationBuffer?.pause();
   const projection = chatText(), {text} = projection;
   if(['Down','Up'].includes(motion)) {
     for(let index=0;index<count;index++){
-      const next=chatGeometry.move(projection,chatPosition,motion==='Down'?1:-1);
+      const direction=motion==='Down'?1:-1;
+      if(chatGeometry.pan(projection,chatPosition,direction)){panned=true;continue;}
+      const next=chatGeometry.move(projection,chatPosition,direction);
       if(next===chatPosition)break;
       chatPosition=next;
     }
@@ -197,7 +200,7 @@ function chatMove(motion,count=1) {
   if (motion === 'End' && chatPosition > Motions.move(text,chatPosition,'Start')) chatPosition = Motions.move(text,chatPosition,'Left');
   chatPosition = chatOffset(projection,chatPosition,['Left','BackWord','Up','Start','First'].includes(motion));
   paintChat(); keyboardMode();
-  if (chatAnchor === null && (motion === 'Last' || motion === 'Down' && chatPosition === origin)) window.ConversationBuffer?.follow();
+  if (chatAnchor === null && (motion === 'Last' || motion === 'Down' && chatPosition === origin && !panned)) window.ConversationBuffer?.follow();
 }
 function chatVisual(line = false) {
   if (chatAnchor !== null && chatLineVisual === line) cancelChatVisual();
@@ -441,6 +444,7 @@ function chatHalfPage(direction, fraction = 0.5) {
   if(y>=last&&direction>0)chatPosition=chatOffset(projection,Motions.move(projection.text,projection.pieces.at(-1).end,'Left'),true);
   transcript.scrollTop+=distance;paintChat(false);
   const next=projection.pieces.find(p=>p.start<=chatPosition&&p.end>chatPosition),r=rectAt(next).getBoundingClientRect();
+  if(!r.height)return keyboardMode();
   if(r.top<bounds.top)transcript.scrollTop+=r.top-bounds.top;
   else if(r.bottom>bounds.bottom)transcript.scrollTop+=Math.min(r.bottom-bounds.bottom,r.top-bounds.top);
   keyboardMode();
