@@ -64,7 +64,7 @@
       return await request(operation, [...args, {providerContext:{scope:providerContext.scope, generation:providerContext.generation}}]);
     } catch (error) { return {error:error.message, code:'provider'}; }
   };
-  const listeners = {stream:new Set(), config:new Set(), zoom:new Set(), dev:new Set()};
+  const listeners = {stream:new Set(), config:new Set(), zoom:new Set(), dev:new Set(), notification:new Set()};
   const listen = kind => callback => {
     if (typeof callback !== 'function') throw Error('Invalid listener.');
     listeners[kind].add(callback);
@@ -205,6 +205,20 @@
     if (tab) tab.opener = null;
     else throw Error('The browser blocked the new tab. Allow pop-ups for Jetstream.');
   };
+  const notifyPermission = async ask => {
+    if (!isSecureContext) return 'insecure';
+    if (ipad || /iPhone/.test(navigator.userAgent)) return 'push';
+    if (!('Notification' in window)) return 'unsupported';
+    return ask && Notification.permission === 'default' ? Notification.requestPermission() : Notification.permission;
+  };
+  const notify = async ({title, body, threadId}) => {
+    const state = await notifyPermission(false);
+    if (state !== 'granted') return state;
+    let item;
+    try { item = new Notification(title, {body, tag:'jetstream ' + threadId, silent:true, icon:'web/icon.svg'}); } catch { return 'unsupported'; }
+    item.onclick = () => { window.focus(); item.close(); dispatch('notification', threadId); };
+    return state;
+  };
   const mediaInvoke = invoke('media');
   const media = async (id, fileId, action) => {
     const result = await mediaInvoke(id, fileId, action);
@@ -213,9 +227,9 @@
     return {saved:true};
   };
   const methods = ['changelog','workspaceConfig','saveWorkspaceConfig','taskBoard','saveTaskBoard','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','messageAction','dev','conversationMetadata','capacity','providerLimits','usage','hostStats','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig','providerInfo','agentList','answerApproval','creationOptions','createCaptain'];
-  const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, media,
+  const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, notifyPermission, notify, media,
     provider:{...Object.fromEntries(Object.entries(providerMethods).map(([name, operation]) => [name, providerInvoke(operation)])), onStream:listen('stream')},
-    onStream:listen('stream'), onConfig:listen('config'), onZoom:listen('zoom'), onDev:listen('dev'), web};
+    onStream:listen('stream'), onConfig:listen('config'), onZoom:listen('zoom'), onDev:listen('dev'), onNotification:listen('notification'), web};
   Object.defineProperty(window, 'desk', {value:Object.freeze(surface), writable:false, configurable:false});
   function sendHint() {
     const button = document.getElementById('send');
