@@ -1,168 +1,123 @@
-# Workspaces for several agents
+# Spaces: one codebase, any agent
 
-**Status:** proposal. Nothing here is built. The screens are the real Jetstream UI with fake data.
+**Status:** proposal. Nothing here is built. The screens are the real Jetstream UI with fake data and mocked-up new parts.
 
-**The idea:** a workspace is one agent working on one thing, such as `jetstream · Codex`. Every thread in it uses that agent. The same code can have several workspaces, and they sit next to each other in one list.
+**The idea:** a space is a codebase, such as `jetstream`. It holds every thread about that code, from Capy, Codex, Claude or Grok. Jetstream owns spaces. A Capy project is one way to get one, and a folder on your Mac is another.
 
-- **You switch workspaces, not agents.** `Space s` opens the list. Enter goes back to the last one.
-- **One list shows everything that needs you,** from every workspace. It keeps its key, `Space n`.
-- **Every thread shows where its work is:** a folder on this Mac, or Capy.
-- **Jetstream warns you** before two threads change the same folder at once.
+- **Capy projects become spaces by themselves.** You set nothing up.
+- **For Codex, Claude and Grok, you point the space at a folder.** Jetstream reads its git remote to find the right space.
+- **You pick the agent and the environment for each thread.** Each agent offers its own environments.
+- **Captains stay.** They're a "coordinator" role that only Capy fills today.
 
 Read next: [the API proposal](api.md) · [decisions for Ryan](#decisions-for-ryan)
 
-## What we're trying to do
-
-Ryan's question: "right now we just assume everything is under capy and managed by capy. now there could be several providers and perhaps confusing unless we have some concept of workspaces".
-
-So the goal is: **use any agent without having to remember where a chat is, who runs it, or what stops when you close the app.**
+```mermaid
+flowchart TD
+  P[Capy project] -->|its repositories| S[Space: jetstream]
+  F[Folder on this Mac] -->|its git remote| S
+  S --> T1[Capy threads and Captains]
+  S --> T2[Codex threads]
+  S --> T3[Claude threads]
+  S --> T4[Grok threads]
+```
 
 ## The screens
 
-### 1. A local workspace
+### 1. A space with mixed agents
 
-![A Codex workspace](screens/01-workspace-codex.png)
+![A space with mixed agents](screens/01-space.png)
 
-- The project menu at the top left becomes the workspace menu.
-- The title bar shows the folder and the computer. Two threads can use different folders, so this belongs to the thread.
-- The status line names the workspace and counts what needs you.
+- The agent is a quiet label on the right, so titles still line up. Working, unread and needs-you marks look the same for every agent.
+- `Focus bugs` is a folder. It can hold threads from any agent.
+- `Release` is a Captain, with its crew nested under it. Only Capy has Captains, so those rows need no label.
+- A space that uses one agent shows no labels at all.
+- The title bar names the agent and where this thread runs.
 
-### 2. A Capy workspace
+### 2. Switch space: `Space s`
 
-![A Capy workspace](screens/02-workspace-capy.png)
+![The space list](screens/02-switch-space.png)
 
-- It is a Capy project, shown the way it is today. Captains appear only here.
-- `dock studio` is the machine. Capy's API names a machine only when it's a dock, so other threads just say `in Capy`.
+- It opens on the last space you used, so `Space s` then Enter goes back and forth.
+- A space opens to the thread you left.
 
-### 3. Switch workspace: `Space s`
+### 3. A space from a Capy project
 
-![The workspace list](screens/03-switch-workspace.png)
+![A space made from a Capy project](screens/03-space-from-capy.png)
 
-- Workspaces for the same code stay together, in a fixed order. The agent has its own color.
-- It opens on the last workspace you used, so `Space s` then Enter goes back and forth.
-- Type to filter, such as `har cl`.
-- A workspace opens to the thread you left.
+- The space already exists. This screen is only for adding a folder, so local agents can work there too.
+- Nothing is written to Capy.
 
-### 4. Create a workspace
+### 4. A space from a folder
 
-![Create a workspace](screens/04-new-workspace.png)
+![A new space from a folder](screens/04-space-from-folder.png)
 
-- Pick the agent once, here. New threads don't ask again.
-- Each Capy project is already a workspace. If you pick Capy here, you choose one of your projects.
+- If a space already has this code, Jetstream adds the folder to it. It doesn't make a second space.
+- A folder without a git remote works too. It gets its own space, without Capy.
 
 ### 5. Start a thread
 
 ![Start a thread](screens/05-new-thread.png)
 
-- There is no agent field, only the folder and the model.
-- Two threads are already working in this folder. One is in a different workspace, `jetstream · Codex`. The folder line warns you either way.
+- The space is already known. You pick the agent, then the environment.
+- The warning counts every local thread in that folder, whichever agent it uses.
 
-### 6. Two agents, one folder: `Space o f`
+### 6. Environments for Capy: `Space o e`
 
-![Choose a folder](screens/06-same-folder.png)
+![Environments for Capy](screens/06-environment-capy.png)
 
-- You can still share the folder. Jetstream warns you, but doesn't block you.
-- A git worktree gives the thread its own copy of the code and its own branch.
+- Docks are new here. Capy's API accepts one, but Jetstream doesn't send it today.
 
-### 7. What needs you, everywhere: `Space n`
+### 7. Environments for Claude
 
-![Everything that needs you](screens/07-needs-you.png)
+![Environments for Claude](screens/07-environment-claude.png)
 
-- The list exists today. New: the workspace name, the full request, and answering from here.
-- You move into the preview before a number key works. That stops you from allowing something by accident.
+- Codex and Grok get the same list.
+- Claude, Codex and Grok also have their own clouds. Jetstream can't use those yet. [Here's why](api.md#4-environments).
 
 ### 8. An agent that isn't ready
 
 ![Claude signed out and Grok not installed](screens/08-agent-not-ready.png)
 
-### 9. A workspace whose agent signed out
+### 9. What needs you, in every space: `Space n`
 
-![A signed-out workspace](screens/09-signed-out-workspace.png)
+![Everything that needs you](screens/09-needs-you.png)
 
-- You can still read the chats and write a draft.
-- Jetstream shows the command. It never signs in for you.
+- The list exists today. New: the space and agent, the full request, and answering from here.
+- You move into the preview before a number key works, so you can't allow something by accident.
 
-### Later: two agents side by side
+### Today: jetstream#118
 
-![Codex and Claude side by side](screens/10-later-side-by-side.png)
+![jetstream#118 today](screens/10-today-pull-request-118.png)
 
-**This is not in version one.** The page can hold only one open thread. Splits need each pane to have its own chat, reply and live updates. Until then, the web app can do this with two browser windows. The Mac app has one window.
+Each agent is its own project. Under Codex, `Fix MIDI import timing` is harmonize work mixed in with jetstream work. Spaces fix that.
 
-## Compare: other main screens
+## What you asked for, and where it is
 
-**Mixed agents in one workspace.** One place per piece of work, with the agent as a label. This can come later without changing saved threads.
+| You said | In this proposal |
+| --- | --- |
+| "jet stream needs its own concept of spaces" | Jetstream saves spaces itself, not Capy |
+| "pretty compatible with every providers' concept" | Each harness says how it knows a codebase: a Capy project or a folder |
+| "might be nested or further organized into folders" | Captains nest their crew. Folders belong to Jetstream and hold any agent |
+| "tied to a codebase" | A space is matched by its repositories |
+| "people should be able to choose their env" | An environment field on every new thread. The harness decides the list |
+| "no concept of nested or subagents then ... top level threads" | A thread is top level unless its harness names a parent |
+| "we can still use captains concept for now" | A coordinator role that only Capy supports |
 
-![Mixed agents in one workspace](screens/11-alternative-mixed-agents.png)
+## What this costs
 
-**What jetstream#118 does today.** Each agent is a project. This screen is the real branch, not a mockup. Look under Codex: `Fix MIDI import timing` is harmonize work, mixed in with jetstream work.
-
-![jetstream#118 today](screens/12-today-pull-request-118.png)
-
-## The options
-
-| Option | Good | Bad | Pick |
-| --- | --- | --- | --- |
-| **By agent** (jetstream#118) | Already built | Mixes unrelated work under one agent | No |
-| **One list of everything** | Nothing to set up | Gets long. No place for a folder or a saved view | No. `Space p f` already searches everything |
-| **Workspace with one agent** | Small step from jetstream#118. Simple rules | Same code shows up more than once | **Version one** |
-| **Workspace with any agent** | One place per piece of work | Every thread needs an agent label, and actions differ by row | Later |
-| **Full tmux style** (sessions, windows, panes) | Powerful for two agents at once | Needs splits, which Jetstream doesn't have. More to learn | Take the switcher now, splits later |
-
-### What one agent per workspace changes
-
-- **Simpler:** no agent question for each thread, no agent labels in the sidebar, one sign-in state and one set of actions per workspace.
-- **Cost:** three agents on one repository means three workspaces. Your view of that work is split, and a thread can't change agent.
-- **Compared with jetstream#118:** close. It groups local threads by agent. This groups them by agent and folder. The sidebar already filters by one group, and the adapters don't change.
-
-## What the UI has to do
-
-**Ryan** = he asked for it. **Evidence** = the code or the adapter work showed it. **Assumption** = our guess.
-
-| # | Requirement | Why | From |
-| --- | --- | --- | --- |
-| 1 | One agent per workspace, for now | "what if each workspace had to be declared under which type of agent harness (for now)" | Ryan |
-| 2 | Switch workspaces by key and return to where you were | He compared it to tmux. The keys are our guess | Ryan |
-| 3 | Talk to Codex, Claude and Grok using his subscriptions | "Yes subs are best please" | Ryan |
-| 4 | Show where each thread runs and what stops on quit | Quitting Jetstream stops local agents. Capy threads don't depend on it | Evidence |
-| 5 | Show agents that can't run, and the command that fixes it | Each has its own sign-in, version and billing checks | Evidence |
-| 6 | Show the full request before you allow it | The first Claude and Grok adapters cut long requests and still offered Allow. Both are fixed on their branches, and the host now declines a request that's too long to show | Evidence |
-| 7 | Show only actions the agent supports | Local threads have no Captain, web link or attachments | Evidence |
-| 8 | One agent failing must not hide the others | Today, if Capy's list fails to load, local threads don't load either | Evidence |
-| 9 | Local agents work without Capy | Today they need Live mode, which needs a Capy key | Evidence |
-| 10 | Warn before two threads change one folder | Nothing stops this today | Evidence |
-| 11 | One needs-you list for all workspaces | We think he'll run several at once | Assumption |
-| 12 | Keep workspaces for the same code together | Otherwise the names are easy to mix up | Assumption |
-
-Two things the screens don't show, but he should know:
-
-- **Grok runs some commands without asking,** such as `touch`. Saying no ends its turn. The agent picker should say so.
-- **Quitting needs a warning** when local agents are still working.
-
-## Your workspace questions, checked against the code
-
-1. **Two agents, one folder.** The risk is real, and jetstream#118 has no check for it. One host runs all local agents, so it can compare folders across workspaces. It can't see an agent you started in a terminal, or a Capy thread that uses the same folder.
-2. **Where the work is.** True for local threads. For Capy, "on a cloud branch" isn't always right: a thread can also run on a dock or on your own computer. The API doesn't give the branch.
-3. **A "General" workspace.** Drop it. It would need an agent, and local threads always have a folder. Capy threads with no project are the only gap, and Jetstream doesn't list those today either.
-4. **Moving a thread.**
-   - Local: moving never changes the folder. In version one you can move only between workspaces with the same agent.
-   - Capy: this doesn't hold. A Capy workspace is a project, so moving changes the drives, MCP servers and tools the thread can use. Leave that to Capy for now.
-   - Captains: a crew must stay in its Captain's project. Capy enforces that.
-5. **Actions.** They can be set per workspace, with a few exceptions per thread. A Capy subagent is read-only, for example.
-
-## If our guesses are wrong
-
-- **He wants one place per piece of work:** move to mixed workspaces. Threads already record their agent, so only the workspace file changes.
-- **He wants agents to work together:** splits aren't enough. We'd need a way to send one thread's result or changes to another, and to show that link. That's a separate design.
+- **More to read in each row.** Mixed agents need a label, which shortens long titles.
+- **More work than one agent per space.** The sidebar, new threads and saved settings all assume a Capy project today. [The full list](api.md#3-where-the-code-assumes-a-space-is-a-capy-project).
+- **Setup for local agents.** Each space needs a folder once.
 
 ## Decisions for Ryan
 
-One agent per workspace is already decided. These are open:
+1. **How big can a space be?** *Pick: it can have several repositories, and two Capy projects with the same main repositories share one space.* That fits "something bigger". The catch: a new Capy thread there also asks which project.
+2. **Who owns folders?** *Pick: Jetstream.* They can mix agents. Your Capy folders wouldn't show up at first, but your pins still would.
+3. **When a folder is in use, share it or make a worktree by default?** *Pick: share it, with the warning.* A worktree leaves out uncommitted changes, which would be a surprise.
+4. **Should spaces and local agents work without Capy connected?** *Pick: yes.* If not, Capy still sits at the center. It means changing the connection screen.
+5. **Change jetstream#118 before it merges, or after?** *Pick: before.* It saves local threads by agent, so changing it later means regrouping saved threads. jetstream#115, jetstream#116 and jetstream#117 don't need changes for this.
 
-1. **Leave side by side out of version one?** *Pick: yes.* It's the biggest UI change, and everything else works without it.
-2. **When a folder is in use, share it or make a worktree by default?** *Pick: share it, with the warning.* A worktree leaves out uncommitted changes, which would be a surprise.
-3. **Answer requests from the needs-you list?** *Pick: yes,* after moving into the preview, and only with the full request on screen.
-4. **Should local agents work without Capy connected?** *Pick: yes, in version one.* It means changing the connection screen.
-5. **Change jetstream#118 before it merges, or after?** *Pick: before.* Then there are no saved threads to regroup. jetstream#115, jetstream#116 and jetstream#117 stay as they are.
+Side by side panes stay out for now. The page can hold only one open thread.
 
 ## About the screens
 

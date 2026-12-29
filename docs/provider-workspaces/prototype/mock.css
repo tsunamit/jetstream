@@ -12,19 +12,12 @@
 .proposal-ask { margin:0 0 10px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .proposal-ask strong { color:var(--hl-warn); font-weight:700; }
 #preview-text pre.proposal-detail { margin:0 0 10px; padding:7px 14px; background:var(--hl-winbar-nc); white-space:pre-wrap; overflow-wrap:anywhere; }
-body.proposal-split main { grid-template-columns:var(--sidebar-width,280px) 6px minmax(0,1fr) 1px minmax(0,1fr) !important; }
-body.proposal-split main > :is(#conversation,#composer,#reply-resize):not(.proposal-other) { grid-column:5 !important; }
-body.proposal-split main > .proposal-other { grid-column:3 !important; }
-body.proposal-split main > .proposal-divider { grid-column:4; grid-row:1 / -1; background:var(--hl-border); }
-body.proposal-split main:has(> #conversation.workspace-active)::after { content:none; }
 #statusline #status-context.proposal-space { flex:0 0 auto !important; max-width:none; color:var(--hl-info); }
 #create-buffer.proposal-new-space #create-editor { display:none; }
 #create-buffer:not(.proposal-new-space) .proposal-explain { display:none; }
 .proposal-explain { grid-row:3; padding:14px 24px; max-width:80ch; }
 .proposal-explain p { margin:0 0 14px; }
 .proposal-explain p.warn, #create-fields .create-why.warn { color:var(--hl-warn) !important; white-space:normal; }
-body.proposal-split #conversation { grid-template-columns:minmax(0,1fr); min-width:0; overflow:hidden; }
 #preview-text .approval-actions { gap:8px; margin-bottom:10px; }
 #picker #preview-text .approval-actions button { padding:2px 1ch; border:1px solid var(--hl-border); color:var(--hl-fg); }
 #picker-list .proposal-first { margin-top:8px; }
-#picker-list .proposal-agent { color:var(--hl-info); }

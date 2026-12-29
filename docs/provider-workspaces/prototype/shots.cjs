@@ -28,7 +28,7 @@ function seed(data, env) {
 }
 const port = () => new Promise(resolve => { const probe = net.createServer().listen(0, '127.0.0.1', () => { const {port:value} = probe.address(); probe.close(() => resolve(value)); }); });
 
-async function shoot(browser, name, {width = 1200, height = 750, env = {}, mock = 'single', run}) {
+async function shoot(browser, name, {width = 1200, height = 750, env = {}, mock = true, run}) {
   if (only.length && !only.some(part => name.includes(part))) return;
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-proposal-')), at = await port();
   seed(data, env);
@@ -43,7 +43,7 @@ async function shoot(browser, name, {width = 1200, height = 750, env = {}, mock 
     await page.waitForFunction(() => typeof workTree !== 'undefined' && keyReady && workTree.state.data.threads.length === 15);
     await page.evaluate(async rows => { for (const [id, , , , text] of rows) await client.send(id, text, crypto.randomUUID()); }, local.filter(([id, , , , text]) => text && !(env.CLAUDE_SIGNED_OUT && id.startsWith('claude')) && !(env.GROK_MISSING && id.startsWith('grok'))));
     await page.addStyleTag({content:fs.readFileSync(path.join(__dirname, 'mock.css'), 'utf8')});
-    if (mock) await page.evaluate('globalThis.proposalMode = ' + JSON.stringify(mock) + ';' + fs.readFileSync(path.join(__dirname, 'mock.js'), 'utf8'));
+    if (mock) await page.evaluate(fs.readFileSync(path.join(__dirname, 'mock.js'), 'utf8'));
     const open = async id => {
       await page.evaluate(id => openThread(knownContext(id), {projectId:knownContext(id).projectId, focus:'conversation'}), id);
       await page.waitForFunction(id => thread?.id === id && !messageBusy && messageState.started, id);
