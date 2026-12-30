@@ -64,7 +64,8 @@ function button(label, action, scope = () => true) {
 const fileKinds = file => ({
   html:/^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || ''),
   image:/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType),
-  audio:/^audio\/[a-z0-9.+-]+$/i.test(file.mediaType || '')
+  audio:/^audio\/[a-z0-9.+-]+$/i.test(file.mediaType || ''),
+  video:/^video\/(mp4|webm|quicktime)\s*(;|$)/i.test(file.mediaType || '')
 });
 let playing = null;
 function stopAudio() {
@@ -79,6 +80,7 @@ function playButton(threadId, fileId, scope) {
     const stopping = playing?.node === node;
     stopAudio();
     if (stopping) return;
+    clip?.video.pause();
     const current = playing = {node};
     try {
       data ??= (await window.desk.media(threadId, fileId, 'audio')).data;
@@ -94,6 +96,59 @@ function playButton(threadId, fileId, scope) {
       throw error;
     }
   }, scope);
+}
+
+const MAX_CLIP = 12 * 1024 * 1024;
+const megabytes = size => (size / 1048576).toFixed(1) + ' MB';
+const changeLayout = update => globalThis.preserveMediaLayout ? globalThis.preserveMediaLayout(update) : update();
+let clip = null, clipRequest = 0;
+function closeClip() {
+  const current = clip;
+  clip = null;
+  if (!current) return;
+  current.video.pause();
+  current.closed?.();
+  current.video.removeAttribute('src');
+  URL.revokeObjectURL(current.url);
+}
+async function openClip(threadId, fileId, {valid = () => true, closed} = {}) {
+  const request = ++clipRequest;
+  closeClip();
+  stopAudio();
+  const {data} = await window.desk.media(threadId, fileId, 'video');
+  if (request !== clipRequest || !valid()) return null;
+  const [, type, encoded] = data.match(/^data:([^;]+);base64,(.*)$/s);
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], {type}));
+  const video = document.createElement('video');
+  video.controls = video.playsInline = true;
+  video.preload = 'auto';
+  try {
+    await new Promise((resolve, reject) => { video.onloadeddata = resolve; video.onerror = () => reject(Error('This clip format cannot be played here.')); video.src = url; video.load(); });
+    if (request !== clipRequest || !valid()) throw Error('Destination changed.');
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    if (request !== clipRequest || !valid()) return null;
+    throw error;
+  }
+  clip = {video, url, closed};
+  return video;
+}
+function clipButton(threadId, file, box, scope) {
+  const label = 'Play clip' + (file.sizeBytes > 0 ? ' · ' + megabytes(file.sizeBytes) : '');
+  const play = button(label, async (node, valid) => {
+    node.textContent = 'Loading clip…';
+    const frame = document.createElement('div');
+    frame.className = 'clip';
+    const video = await openClip(threadId, file.fileId, {valid:() => valid() && box.isConnected, closed:() => changeLayout(() => { frame.remove(); play.hidden = false; })});
+    node.textContent = label;
+    if (!video) return;
+    const focused = document.activeElement === node || document.activeElement === document.body;
+    frame.append(video);
+    changeLayout(() => { box.prepend(frame); play.hidden = true; });
+    if (focused) document.getElementById('conversation').focus({preventScroll:true});
+    video.play().catch(() => {});
+  }, scope);
+  return play;
 }
 
 const automaticImages = new WeakMap();
@@ -200,6 +255,13 @@ async function render(item, threadId, scope = () => true) {
       box.dataset.autoImage = '';
     }
     if (target.audio) box.append(playButton(threadId, file.fileId, scope));
+    if (target.video && file.sizeBytes > MAX_CLIP) {
+      const note = document.createElement('span');
+      note.textContent = megabytes(file.sizeBytes) + ' · over the 12 MB limit, open it in Capy';
+      box.append(note);
+      return box;
+    }
+    if (target.video) box.append(clipButton(threadId, file, box, scope));
     box.append(renderButton('Save file…', async (node, valid) => {
       const result = await window.desk.media(threadId, file.fileId, 'save');
       if (!valid()) return;
@@ -276,4 +338,4 @@ async function render(item, threadId, scope = () => true) {
   for(const table of root.querySelectorAll('table'))scrollable(table,'Table · scroll with arrow keys');
   return window.ConversationBuffer.wrapTool(root, item, threadId);
 }
-window.richText = {render,scrollable};
+window.richText = {render,scrollable,openClip};
