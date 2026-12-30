@@ -132,6 +132,13 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 .reference-unavailable { display:block; color:var(--muted, #a2a7ab); }
 .reference-viewer { max-width:min(960px,90vw); }
 .reference-viewer.page-viewer[open] { width:min(1280px,96vw); max-width:none; height:92vh; max-height:none; display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+.reference-viewer.diagram-viewer[open] { width:min(1600px,96vw); max-width:none; max-height:94vh; }
+.diagram-viewer .diagram { height:72vh; box-sizing:border-box; margin-top:12px; }
+.diagram-viewer .diagram svg { min-height:0; }
+.diagram-zoom { display:flex; flex-wrap:wrap; gap:8px; }
+.diagram-zoom button { margin:0; }
+.diagram svg .edgeLabel rect { opacity:1 !important; }
+#entries .diagram:has(svg) { cursor:zoom-in; }
 .page-viewer > h2, .page-viewer > p { margin:0; }
 .reference-viewer audio { display:block; width:100%; margin-top:12px; }
 .page-viewer > p:empty { display:none; }

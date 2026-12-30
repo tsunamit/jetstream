@@ -59,6 +59,7 @@
     "links-smoke": "node web/links-smoke.cjs",
     "link-sync-smoke": "node web/link-sync-smoke.cjs",
     "html-smoke": "node web/html-smoke.cjs",
+    "diagrams-smoke": "node web/diagrams-smoke.cjs",
     "attachments-smoke": "node web/attachments-smoke.cjs",
     "agent-phase-smoke": "node web/agent-phase-smoke.cjs",
     "working-crew-smoke": "node web/working-crew-smoke.cjs",
