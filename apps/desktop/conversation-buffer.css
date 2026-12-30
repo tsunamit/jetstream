@@ -119,6 +119,16 @@ body[data-layout] :is(#entries,.preview-entries) > article[data-role="user"] + a
   border: 1px solid var(--hl-border,#353e48);
 }
 #conversation > #transcript { grid-row: 3; grid-column: 1; }
+#start-mark:not([hidden]) {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--hl-select);
+  opacity: .4;
+  animation: start-mark .2s .3s backwards;
+}
+#start-mark svg { max-width: 60%; height: auto; }
+@keyframes start-mark { from { opacity: 0; } }
 :is(#entries,.preview-entries) .message-menu {
   padding: 0 1ch;
   border: 0;

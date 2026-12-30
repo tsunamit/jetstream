@@ -100,6 +100,7 @@ const { provider } = desk;
 
 app.whenReady().then(async () => {
   const productName = identity.display(app, Boolean(dev));
+  if (!app.isPackaged && !hiddenTest) app.dock?.setIcon(path.join(__dirname, 'assets/icon.png'));
   connection = new Connection({ directory: app.getPath('userData'),
     storage: hiddenTest || process.platform !== 'darwin' ? { isEncryptionAvailable: () => false } : fileStorage,
     validate: validateKey, environment: environmentKey, flags: process.argv });

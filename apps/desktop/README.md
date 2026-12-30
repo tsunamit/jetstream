@@ -114,6 +114,10 @@ The list is a normal picker: newest first, with the chat in the preview. Unseen 
 
 `npm run notifications-smoke -- /path/to/screenshots` drives this in the web host against a fake live API. The rules are in `notification-state.js`.
 
+## Icon
+
+The master SVGs are in [`docs/icon`](../../docs/icon). The 16, 24, 32 and 64 px versions are separate drawings, because the lines blur when the large one is scaled down. The Mac app uses `assets/icon.icns` when packaged and `assets/icon.png` in the Dock when run from source. The web app uses the icon files in `web/`. The mark in the empty chat pane is inline in `index.html` and takes its color from the theme.
+
 ## macOS standalone preview
 
 On an Apple Silicon Mac with Node 22.12+, run `npm ci && npm run pack`. This creates and ad-hoc signs `dist/Jetstream-darwin-arm64/Jetstream.app`. First launch starts in Mock; later launches restore the selected mode from `connection.json` under Electron userData. Live startup validates its credential before showing connected data. This is a local preview, not notarized or published. `--demo` always overrides to Mock; otherwise `--live` or `CAPY_API_KEY` overrides to Live. At startup, environment takes precedence over a saved key but is never saved automatically. A manually entered key becomes the active session credential. Do not package over a running session’s bundle: package in fresh staging and exchange whole bundles, retaining the old one until that session exits.
