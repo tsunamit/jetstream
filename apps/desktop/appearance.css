@@ -15,7 +15,7 @@
   --hl-warn: #ffc58a;
   --hl-statusline: var(--hl-winbar-nc);
   --hl-winbar-fg: var(--hl-strong);
-  --orbit-code-block: #b9c7ea;
+  --orbit-code-block: #d3e2ff;
   --hl-visual: var(--primary);
   --hl-current-search: var(--primary);
 }
@@ -90,7 +90,8 @@
   #composer.workspace-active { background: var(--orbit-composer); }
   #composer:not(.workspace-active) #send:enabled { color: var(--muted); background: var(--hl-winbar); }
   #workspace-message { background: var(--bg); color: var(--ink); }
-  .markdown pre { background: var(--panel); }
+  .code-block { outline: 1px solid var(--hl-border); outline-offset: -1px; }
+  .markdown pre { background: color-mix(in srgb,#000 55%,var(--hl-normal)); }
   .markdown tbody tr:nth-child(even) { background: var(--hl-winbar-nc); }
   #navigator.workspace-active #threads button:focus,
   #statusline[data-mode]:not([data-mode="visual"]) #mode,
