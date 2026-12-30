@@ -534,6 +534,7 @@ async function loadMessages(older = false, cached = false, pageLimit = 5) {
       if (!progress) { stalled = Boolean(older ? state.before : state.next); break; }
     } while (pages < pageLimit && added < 12);
     if (request !== messageRequest) return;
+    if (typeof liveStream !== 'undefined' && liveStream.landing()) { await liveStream.landed(); if (request !== messageRequest) return; }
     const projected=typeof liveStream!=='undefined'?liveStream.project(state,id):state.items;
     const nodes = await messageNodes(projected, id);
     if (request !== messageRequest) return;

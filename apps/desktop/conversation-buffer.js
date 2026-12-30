@@ -268,6 +268,16 @@
         api.status();
       };
     },
+    stream(node, update) {
+      const following = api.canFollow();
+      update();
+      if (!adapter?.id()) return;
+      adapter.invalidate();
+      api.tail();
+      if (following) return;
+      current().pending.add(identity(node));
+      api.status();
+    },
     status() {
       const output = root.document?.getElementById('new-output');
       if (!output || !adapter?.id()) return;
