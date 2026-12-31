@@ -96,7 +96,8 @@ const liveStream = {
         let node = this.preview(call);
         if (!node) {
           node = document.createElement('article'); node.dataset.preview=call; node.dataset.messageId=item.id; node.dataset.role='assistant';node.dataset.source=item.source;
-          const header=document.createElement('header'); const role=document.createElement('span'),status=document.createElement('span');role.className='message-role';role.textContent=item.source==='tool'?'TOOL':'AI';status.className='send-status';status.textContent=item.source==='tool'?'live summary':'writing';header.append(role,status);
+          const header=document.createElement('header'); const role=document.createElement('span'),status=document.createElement('span');role.className='message-role';role.textContent=item.source==='tool'?'TOOL':'AI';status.className='send-status';if(item.source==='tool'){status.textContent='live summary';header.append(role,status);}
+          else {const menu=document.createElement('span');menu.className='message-menu';menu.textContent='⋯';menu.setAttribute('aria-hidden','true');header.append(role,timeLabel(new Date()),menu);}
           const body=document.createElement('div');body.className='markdown';if(item.source==='tool'){body.classList.add('stream-source');body.append(document.createElement('pre'));}node.append(header,window.ConversationBuffer?.wrapTool(body,item,id) ?? body);entries.append(node);
           if(item.source==='assistant')node.typing=window.richText.live(node,body);
         }

@@ -59,7 +59,7 @@ async function openCodeReference(code) {
 }
 function referenceLabel(node) {
   const target=referenceNodes.get(node);
-  return target ? target.kind+': '+(target.label || target.id || 'reference') : node.matches('.diagram')?'diagram source':'image';
+  return target ? target.kind+': '+(target.label || target.id || 'reference') : node.matches('.diagram')?'diagram':'image';
 }
 function closeReferenceView() {
   const dialog = referenceDialog;
@@ -80,6 +80,35 @@ function bindReference(node, target) {
   };
   node.onkeydown = event => {if(event.key==='Enter'){event.preventDefault();event.stopPropagation();openReference(target).catch(fail);}};
   return node;
+}
+function showDiagram(dialog,source) {
+  const view=source.cloneNode(true),svg=view.querySelector('svg'),{width,height}=svg.viewBox.baseVal;
+  const controls=document.createElement('div');controls.className='diagram-zoom';
+  let scale=1;
+  const resize=next=>{
+    const x=(view.scrollLeft+view.clientWidth/2)/view.scrollWidth,y=(view.scrollTop+view.clientHeight/2)/view.scrollHeight;
+    scale=Math.min(8,Math.max(.1,next));
+    svg.style.width=width*scale+'px';svg.style.height=height*scale+'px';
+    view.scrollLeft=x*view.scrollWidth-view.clientWidth/2;view.scrollTop=y*view.scrollHeight-view.clientHeight/2;
+  };
+  const fit=()=>resize(Math.min(2,(view.clientWidth-36)/width,(view.clientHeight-36)/height));
+  const actions={'+':()=>resize(scale*1.25),'-':()=>resize(scale/1.25),'0':fit};
+  for(const [key,label] of [['-','Zoom out · −'],['0','Fit · 0'],['+','Zoom in · +']]) {
+    const node=document.createElement('button');node.type='button';node.textContent=label;node.onclick=actions[key];controls.append(node);
+  }
+  svg.style.maxWidth='none';
+  view.setAttribute('aria-label','Diagram · + and - zoom, 0 fits, h j k l or arrow keys move');
+  const moves={h:[-1,0],l:[1,0],k:[0,-1],j:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  dialog.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.target.closest('pre'))return;
+    const key=event.key==='='?'+':event.key,move=moves[key];
+    if(!move&&!actions[key])return;
+    event.preventDefault();
+    if(move)view.scrollBy(move[0]*64,move[1]*64);else actions[key]();
+  });
+  dialog.classList.add('diagram-viewer');
+  dialog.append(controls,view);
+  fit();view.focus();
 }
 function showPage(dialog,status,html,label) {
   const frame=document.createElement('iframe');
@@ -130,7 +159,8 @@ async function showReferenceView(target, preview = false) {
   const valid = () => referenceDialog===dialog && request===navigationRequest && thread?.id===target.threadId && !changingConnection;
   if (target.kind === 'diagram') {
     const card=[...$('entries').children].find(node=>node.dataset.messageId===target.messageId);
-    const code=card?.querySelectorAll('.code-block')[target.index]?.querySelector('pre code');
+    const block=card?.querySelectorAll('.code-block')[target.index],code=block?.querySelector('pre code'),diagram=block?.querySelector('.diagram');
+    if(diagram?.querySelector('svg')){showDiagram(dialog,diagram);dialog.append(status);}
     status.textContent=code ? 'Diagram source · read-only' : 'Source is no longer loaded.';
     if(code){const pre=document.createElement('pre');pre.textContent=code.textContent;richText.scrollable(pre,'Diagram source · scroll with arrow keys');dialog.append(pre);}
     return;
@@ -222,7 +252,7 @@ function openCurrentReference() {
   if(node.matches('.image-button')){node.click();return;}
   if(node.matches('.diagram')) {
     const card=node.closest('article');
-    return openReference({kind:'diagram',threadId:thread.id,messageId:card.dataset.messageId,index:[...card.querySelectorAll('.code-block')].indexOf(node.closest('.code-block')),label:'Diagram source'});
+    return openReference({kind:'diagram',threadId:thread.id,messageId:card.dataset.messageId,index:[...card.querySelectorAll('.code-block')].indexOf(node.closest('.code-block')),label:'Diagram'});
   }
 }
 globalThis.referenceNavigation={bind:bindReference,open:openReference,rows:referenceRows,codes:referenceCodeContext,register:(node,target)=>referenceNodes.set(node,target),preview:target=>showReferenceView(target,true)};

@@ -620,6 +620,11 @@ function placeEntries(nodes, previews) {
   }
 }
 
+function timeLabel(at) {
+  const node = document.createElement('time');
+  node.textContent = at ? new Date(at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+  return node;
+}
 function messageCard(item, text) {
   const card = document.createElement('article');
   card.dataset.role = item.source === 'user' ? 'user' : 'assistant';
@@ -627,13 +632,12 @@ function messageCard(item, text) {
   if (item.id) card.dataset.messageId = item.id;
   if(item.clientKey)card.dataset.clientKey=item.clientKey;
   const header = document.createElement('header');
-  const date = document.createElement('time');
+  const date = timeLabel(item.createdAt);
   const label = document.createElement('span');
   label.textContent = ({ user:'YOU', assistant:'AI', agent:'AGENT' })[item.source] ?? String(item.source ?? 'EVENT').toUpperCase();
   label.className = 'message-role';
-  if(item.liveDelivery){const status=document.createElement('span');status.className='send-status';status.textContent='Delivered live · history syncing';header.append(status);}
+  if(item.liveDelivery)date.title='Delivered live · history syncing';
   card.setAttribute('aria-label', label.textContent === 'YOU' ? 'Your message' : label.textContent + ' message');
-  date.textContent = item.createdAt ? new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
   header.append(label, date);
   card.append(header, text);
   return card;

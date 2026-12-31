@@ -57,7 +57,7 @@ if (process.argv[2] === '--host') {
       const sample = now => {
         const live = document.querySelector('[data-preview="' + call + '"] .markdown'), done = document.querySelector('[data-message-id="' + call + '-done"] .markdown');
         const node = done ?? live;
-        if (node) frames.push({text:node.innerText, height:node.getBoundingClientRect().height, gap:transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight, ms:now - last, done:Boolean(done)});
+        if (node) frames.push({text:node.innerText, height:node.getBoundingClientRect().height, wrap:[...node.querySelectorAll('p')].slice(0, 1).flatMap(line => { const range = document.createRange(); range.selectNodeContents(line); return [...range.getClientRects()].map(rect => Math.round(rect.width)); }).join(), gap:transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight, ms:now - last, done:Boolean(done)});
         last = now;
         if (!done) requestAnimationFrame(sample);
       };
@@ -85,6 +85,7 @@ if (process.argv[2] === '--host') {
     assert.ok(live.every(frame => frame.gap < 3), 'the view stays at the latest text');
     assert.ok(frames.at(-1).text.startsWith(live.at(-1).text) && frames.at(-1).text.length - live.at(-1).text.length < 12, 'typing finishes, give or take the last frame, before the saved reply takes over');
     assert.ok(Math.abs(frames.at(-1).height - live.at(-1).height) < 2, 'the saved reply does not move the page');
+    assert.equal(frames.at(-1).wrap, live.at(-1).wrap, 'the saved reply wraps the same way');
 
     push('assistant', {callId:'held', text:'Stable first words, then **more'});
     await page.waitForFunction(() => document.querySelector('[data-preview="held"] strong')?.textContent === 'more');

@@ -1,6 +1,7 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import mermaid from 'mermaid';
+import hljs from 'highlight.js/lib/common';
 import './conversation-buffer.js';
 import { liveText } from './live-text.js';
 
@@ -25,10 +26,35 @@ function scrollable(node, label) {
   });
   return node;
 }
+const diagramColors = ['#3d5a80','#4a6b52','#7a5a3a','#6a4a78','#2f6b70','#7a4450','#5a5f3a','#4d5570'];
+const diagramScale = (name, values) => Object.fromEntries(values.map((value, index) => [name + index, value]));
 mermaid.initialize({ startOnLoad:false, securityLevel:'strict', theme:'base', htmlLabels:false, suppressErrorRendering:true,
-  themeVariables:{darkMode:true, dropShadow:'none', fontFamily:'ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace', fontSize:'14px', primaryColor:'#303638', primaryBorderColor:'#303638', primaryTextColor:'#e7e8e9', secondaryColor:'#29322e', secondaryTextColor:'#e7e8e9', secondaryBorderColor:'#29322e', tertiaryColor:'#24282a', tertiaryTextColor:'#e7e8e9', tertiaryBorderColor:'#24282a', lineColor:'#a2a7ab', textColor:'#e7e8e9', mainBkg:'#303638', nodeBorder:'#303638', actorBkg:'#303638', actorBorder:'#303638', actorTextColor:'#e7e8e9', signalColor:'#a2a7ab', signalTextColor:'#e7e8e9', labelBoxBkgColor:'#24282a', labelBoxBorderColor:'#24282a', labelTextColor:'#e7e8e9', noteBkgColor:'#29322e', noteBorderColor:'#29322e', noteTextColor:'#e7e8e9'},
+  themeVariables:{darkMode:true, dropShadow:'none', fontFamily:'ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace', fontSize:'14px', primaryColor:'#303638', primaryBorderColor:'#303638', primaryTextColor:'#e7e8e9', secondaryColor:'#29322e', secondaryTextColor:'#e7e8e9', secondaryBorderColor:'#29322e', tertiaryColor:'#24282a', tertiaryTextColor:'#e7e8e9', tertiaryBorderColor:'#24282a', lineColor:'#a2a7ab', textColor:'#e7e8e9', mainBkg:'#303638', nodeBorder:'#303638', actorBkg:'#303638', actorBorder:'#303638', actorTextColor:'#e7e8e9', signalColor:'#a2a7ab', signalTextColor:'#e7e8e9', labelBoxBkgColor:'#24282a', labelBoxBorderColor:'#24282a', labelTextColor:'#e7e8e9', noteBkgColor:'#29322e', noteBorderColor:'#29322e', noteTextColor:'#e7e8e9',
+    background:'#1d2023', edgeLabelBackground:'#24282a', compositeBackground:'#1d2023', doneTaskBkgColor:'#4a6b52', doneTaskBorderColor:'#4a6b52', critBkgColor:'#7a4450', critBorderColor:'#c98a96', taskTextColor:'#e7e8e9', taskTextDarkColor:'#e7e8e9', taskTextLightColor:'#e7e8e9', taskTextOutsideColor:'#e7e8e9', specialStateColor:'#a2a7ab',
+    ...diagramScale('git',diagramColors), ...diagramScale('gitBranchLabel',diagramColors.map(() => '#e7e8e9')),
+    ...diagramScale('cScale',[...diagramColors,...diagramColors.slice(0,4)]), ...diagramScale('cScaleLabel',Array(12).fill('#e7e8e9')), ...diagramScale('cScaleInv',Array(12).fill('#a2a7ab')),
+    ...diagramScale('pie',[null,...diagramColors,...diagramColors.slice(0,4)]), pieStrokeColor:'#1d2023', pieOuterStrokeColor:'#1d2023', pieSectionTextColor:'#e7e8e9', pieOpacity:'1',
+    xyChart:{backgroundColor:'transparent', titleColor:'#e7e8e9', xAxisLabelColor:'#e7e8e9', xAxisTitleColor:'#e7e8e9', xAxisTickColor:'#a2a7ab', xAxisLineColor:'#a2a7ab', yAxisLabelColor:'#e7e8e9', yAxisTitleColor:'#e7e8e9', yAxisTickColor:'#a2a7ab', yAxisLineColor:'#a2a7ab', plotColorPalette:'#3d5a80,#e3c482,#8fb59a,#c98a96'}},
   flowchart:{htmlLabels:false}, sequence:{useMaxWidth:true}, maxTextSize:20000,
   secure:['securityLevel','startOnLoad','maxTextSize','suppressErrorRendering','theme','themeVariables','flowchart','htmlLabels'] });
+
+const diagramStyling = /^[ \t]*(?:(?:classDef|style|linkStyle)[ \t]+[\w,.-]+(?:[ \t]*,[ \t]*[\w.-]+)*[ \t]+[a-z-]+[ \t]*:.*)$/gm;
+function diagramSource(source) {
+  let title = '';
+  const body = source.replace(/^\s*---[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*---[ \t]*(?:\r?\n|$)/, (_match, header) => {
+    title = header.match(/^title:[ \t]*(.+)$/m)?.[1].trim().replace(/^(['"])(.*)\1$/, '$2') ?? '';
+    return '';
+  }).replace(diagramStyling, '');
+  if (source.length > 20000 || /%%\{|^\s*---|(^|;)\s*click\s+\S+\s+(href\b|call\b|")|@import|url\(|@\{[^}]*\bimg\s*:/im.test(body)) throw new Error('Unsupported diagram');
+  return title ? '---\ntitle: ' + JSON.stringify(title) + '\n---\n' + body : body;
+}
+
+const maxHighlightedSource = 20000;
+function highlight(code, source, language) {
+  if (source.length > maxHighlightedSource || !hljs.getLanguage(language)) return;
+  code.innerHTML = DOMPurify.sanitize(hljs.highlight(source, {language, ignoreIllegals:true}).value, {ALLOWED_TAGS:['span'], ALLOWED_ATTR:['class'], ALLOW_DATA_ATTR:false});
+  code.classList.add('hljs');
+}
 
 function button(label, action, scope = () => true) {
   const node = document.createElement('button');
@@ -117,6 +143,7 @@ function codeBlock(pre, makeButton) {
   toolbar.className = 'code-toolbar';
   const language = document.createElement('span');
   language.textContent = code.className.replace('language-', '') || 'text';
+  highlight(code, code.textContent, language.textContent);
   toolbar.append(language, makeButton('Copy code', async (node, valid) => {
     await window.desk.copyText(code.textContent);
     if (!valid()) return;
@@ -255,8 +282,7 @@ async function render(item, threadId, scope = () => true) {
       scrollable(diagram,'Diagram · scroll with arrow keys');
       block.append(diagram);
       try {
-        if (source.length > 20000 || /%%\{|^\s*---|\b(click|classDef|linkStyle|style)\s|<|\bhttps?:|\bdata:|@import|url\(/im.test(source)) throw new Error('Unsupported diagram');
-        const {svg} = await mermaid.render('diagram-' + (++diagramId), source);
+        const {svg} = await mermaid.render('diagram-' + (++diagramId), diagramSource(source));
         diagram.innerHTML = DOMPurify.sanitize(svg, {USE_PROFILES:{svg:true, svgFilters:true}, FORBID_TAGS:['foreignObject','a','image','use','script'], FORBID_ATTR:['href','xlink:href','onload','onclick']});
         for (const node of diagram.querySelectorAll('*')) for (const attr of [...node.attributes]) {
           if ([...attr.value.matchAll(/url\(([^)]*)\)/gi)].some(match => !match[1].trim().replace(/^['"]|['"]$/g, '').startsWith('#'))) node.removeAttribute(attr.name);
@@ -268,9 +294,17 @@ async function render(item, threadId, scope = () => true) {
         const details = document.createElement('details');
         const summary = document.createElement('summary'); summary.textContent = 'Diagram source';
         details.append(summary, pre); block.append(details);
-        const open=document.createElement('button');open.type='button';open.textContent='Open diagram source';
-        referenceNavigation.bind(open,{kind:'diagram',threadId,messageId:item.id,index:[...root.querySelectorAll('.code-block')].indexOf(block),label:'Diagram source'});
+        const open=document.createElement('button');open.type='button';open.textContent='Open diagram';
+        const target={kind:'diagram',threadId,messageId:item.id,index:[...root.querySelectorAll('.code-block')].indexOf(block),label:'Diagram'};
+        referenceNavigation.bind(open,target);
         toolbar.append(open);
+        diagram.addEventListener('click',() => {
+          if(diagram.closest('#entries') && getSelection().isCollapsed)open.click();
+        });
+        diagram.addEventListener('keydown',event => {
+          if(event.key!=='Enter' || event.target!==diagram)return;
+          event.preventDefault();open.click();
+        });
       } catch { diagram.textContent = 'Diagram unavailable. Source is shown above.'; }
     }
   }
