@@ -22,7 +22,7 @@ function treeWorkSlot() {
 }
 const treeStatusIcons={
   queued:['Queued (last poll)','M2 4h12M2 8h9M2 12h6',2],
-  waiting:['Waiting','M2.5 2h11m-11 12h11M4 2v2.6L7.4 8 4 11.4V14m8-12v2.6L8.6 8l3.4 3.4V14',1.6],
+  waiting:['Waiting · resumes on its own','M2.5 2h11m-11 12h11M4 2v2.6L7.4 8 4 11.4V14m8-12v2.6L8.6 8l3.4 3.4V14',1.6],
   failed:['Failed','M3 3l10 10M13 3 3 13',2.2],
   input:['Needs input','M8 2v8M8 11.5V14',2.5],
 };
@@ -65,7 +65,7 @@ function workIndicator(button,item,fresh = true,key = 'tree:'+button.dataset.id)
     if(queued)meta.append(treeStatusIcon('queued'));
     if(item.status==='waiting')meta.append(treeStatusIcon('waiting'));
     if(failed)meta.append(treeStatusIcon('failed'));
-    if(attention)meta.append(treeStatusIcon('input'));
+    if(attention){const mark=treeStatusIcon('input');if(item.ask?.text)mark.title+=' · '+item.ask.text;meta.append(mark);}
   }else if(failed)badge('×','Failed');
   else if(attention)badge('!','Needs input');
   else if(queued)badge('◷','Queued (last poll)');
