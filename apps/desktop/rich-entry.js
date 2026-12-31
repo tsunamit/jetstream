@@ -1,6 +1,7 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import mermaid from 'mermaid';
+import hljs from 'highlight.js/lib/common';
 import './conversation-buffer.js';
 
 const escape = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -45,6 +46,13 @@ function diagramSource(source) {
   }).replace(diagramStyling, '');
   if (source.length > 20000 || /%%\{|^\s*---|(^|;)\s*click\s+\S+\s+(href\b|call\b|")|@import|url\(|@\{[^}]*\bimg\s*:/im.test(body)) throw new Error('Unsupported diagram');
   return title ? '---\ntitle: ' + JSON.stringify(title) + '\n---\n' + body : body;
+}
+
+const maxHighlightedSource = 20000;
+function highlight(code, source, language) {
+  if (source.length > maxHighlightedSource || !hljs.getLanguage(language)) return;
+  code.innerHTML = DOMPurify.sanitize(hljs.highlight(source, {language, ignoreIllegals:true}).value, {ALLOWED_TAGS:['span'], ALLOWED_ATTR:['class'], ALLOW_DATA_ATTR:false});
+  code.classList.add('hljs');
 }
 
 function button(label, action, scope = () => true) {
@@ -234,6 +242,7 @@ async function render(item, threadId, scope = () => true) {
     toolbar.className = 'code-toolbar';
     const language = document.createElement('span');
     language.textContent = code.className.replace('language-', '') || 'text';
+    highlight(code, source, language.textContent);
     toolbar.append(language, renderButton('Copy code', async (node, valid) => {
       await window.desk.copyText(source);
       if (!valid()) return;
