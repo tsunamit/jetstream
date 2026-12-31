@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="changelog.css">
   <link rel="stylesheet" href="usage.css">
   <link rel="stylesheet" href="notifications.css">
+  <link rel="stylesheet" href="approvals.css">
   <link rel="stylesheet" href="settings-file.css">
   <script src="preferences.js"></script>
   <script src="appearance.js"></script>
@@ -60,6 +61,7 @@
   <script defer src="layout-view.js"></script>
   <script defer src="navigation-frames.js"></script>
   <script defer src="keyboard.js"></script>
+  <script defer src="approvals.js"></script>
   <script defer src="command-discovery.js"></script>
   <script defer src="tree-actions.js"></script>
   <script defer src="outbox.js"></script>
@@ -111,6 +113,7 @@
         <button id="newer" hidden aria-label="Retry loading messages" aria-describedby="message-health">Retry</button>
       </div>
       <div id="outbox" role="region" aria-label="Messages not in the chat yet" hidden></div>
+      <div id="approval" tabindex="-1" role="region" aria-label="Request from the agent" aria-live="polite" hidden></div>
     </section>
       <div id="attention-host"></div>
       <div id="reply-resize" class="split-handle" role="separator" tabindex="0" aria-label="Reply height" aria-orientation="horizontal" aria-controls="composer" title="Drag to resize reply · Up/Down · Home/End · double-click to reset"></div>

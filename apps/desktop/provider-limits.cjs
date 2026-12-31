@@ -1,5 +1,6 @@
 const {spawn} = require('node:child_process');
-const os = require('node:os'), path = require('node:path');
+const os = require('node:os');
+const {environment} = require('./agent-process.cjs');
 
 const percent = value => Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(100 - value))) : null;
 function parseClaude(text) {
@@ -28,13 +29,6 @@ function parseCodex(result) {
   add(main, null);
   for (const snapshot of Object.values(result?.rateLimitsByLimitId || {})) if (snapshot?.normalModelSlug && snapshot.limitId !== main?.limitId) add(snapshot, snapshot.normalModelSlug);
   return windows;
-}
-function environment() {
-  const env = {...process.env};
-  for (const name of ['CAPY_API_KEY','ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','OPENAI_API_KEY']) delete env[name];
-  const home = os.homedir();
-  env.PATH = [env.PATH, path.join(home, '.local/bin'), path.join(home, '.claude/local'), '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(path.delimiter);
-  return env;
 }
 function run(command, args, receive, timeout) {
   return new Promise((resolve, reject) => {

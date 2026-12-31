@@ -1,5 +1,5 @@
 const newThread = {
-  active:false,busy:false,loading:null,ready:false,projects:[],models:[],captains:[],drafts:[],draft:null,origin:null,count:0,picker:null,
+  active:false,busy:false,loading:null,ready:false,projects:[],models:[],captains:[],agents:[],agentInfo:null,agentsBusy:null,drafts:[],draft:null,origin:null,count:0,picker:null,
   editor:new ComposerEngine.Controller($('create-editor'),(id,text)=>newThread.changed(id,text),{
     inputId:'create-input',lineNumbers:true,
     label:id=>newThread.find(id)?.kind==='captain'?'New Captain. First line is the name, the rest is its first message.':'New thread prompt',
@@ -9,6 +9,21 @@ const newThread = {
   items(){return [...workTree.state.data.threads,...workTree.state.data.captains,...(catalog?.threads||[]),...(catalog?.captains||[]),...(thread?[thread]:[])];},
   captainName(id){return (this.captains.find(c=>c.id===id)||this.items().find(i=>i.id===id))?.name||this.items().find(i=>i.id===id)?.title||'Captain';},
   projectName(id){return this.projects.find(p=>p.id===id)?.name||[...projectPicker.options].find(o=>o.value===id)?.text||'No project';},
+  agent(d=this.draft){return d&&providerInfo?.agents?.find(a=>a.id===d.projectId);},
+  agentState(id){return this.agents.find(a=>a.id===id);},
+  loadAgents(){
+    if(!providerInfo?.agents?.length)return;
+    this.agentsBusy??=client.agents().then(info=>{
+      this.agents=info.items;this.agentInfo=info;
+      for(const d of this.drafts)if(this.agent(d)&&!d.folder)d.folder=info.folders[0]||'';
+    }).catch(error=>{this.agents=[];this.agentInfo={folders:[],home:'',error:error.message};}).finally(()=>{this.agentsBusy=null;this.render();if(this.picker)this.drawPicker();});
+    return this.agentsBusy;
+  },
+  agentProblem(d){
+    const agent=this.agentState(d.projectId);
+    if(!agent)return this.agentInfo?.error||'';
+    return {ready:'',missing:'Not installed. Get it from '+agent.install,outdated:'Needs an update. '+agent.detail,'signed-out':'Not signed in. Run '+agent.login+' in a terminal on the computer running Jetstream.','api-key':'Signed in with a paid API key. Run '+agent.login+' and use your subscription.'}[agent.state]??'Not ready. '+agent.detail;
+  },
   target(){
     const row=document.activeElement.closest('#threads button')?.dataset.id;
     if(row?.startsWith('project:'))return {projectId:row.slice(8),captainId:'',why:'from the tree cursor'};
@@ -22,16 +37,19 @@ const newThread = {
     const allowed=capability(kind==='captain'?'captainCreation':'create');
     if(!allowed.supported){say(allowed.reason||'Creation is unavailable.');return;}
     clearKeySequence();
-    const place=this.target(),captainId=kind==='thread'&&capability('createCaptain').supported?place.captainId:'';
+    const place=this.target();
+    if(kind==='captain'&&providerInfo?.agents?.some(a=>a.id===place.projectId))place.projectId=this.capyProject();
+    const captainId=kind==='thread'&&capability('createCaptain').supported?place.captainId:'';
     let draft=this.drafts.find(d=>d.kind===kind&&d.projectId===place.projectId&&d.captainId===captainId&&!d.fork);
     if(!draft){
-      draft={id:'create-draft-'+(++this.count),kind,projectId:place.projectId,captainId,text:'',why:{project:place.why,captain:captainId?place.why:''},...this.defaults(kind,place.projectId)};
+      draft={id:'create-draft-'+(++this.count),kind,folder:(thread?.projectId===place.projectId&&conversationControls.metadata?.folder)||this.agentInfo?.folders[0]||'',projectId:place.projectId,captainId,text:'',why:{project:place.why,captain:captainId?place.why:''},...this.defaults(kind,place.projectId)};
       this.drafts.push(draft);
     }
     this.show(draft);this.write();
     if(!workTree.enabled)workTree.refresh().catch(fail);
     return this.load();
   },
+  capyProject(){return [...projectPicker.options].map(o=>o.value).find(id=>!providerInfo?.agents?.some(a=>a.id===id))||'';},
   fork({id,label,text}){
     if(changingConnection||this.busy||document.querySelector('dialog[open]'))return;
     const allowed=capability('create');
@@ -39,7 +57,7 @@ const newThread = {
     let draft=this.drafts.find(d=>d.fork?.id===id);
     if(!draft){
       const captainId=capability('createCaptain').supported?thread.isCaptain?thread.id:thread.parentId||'':'',projectId=thread.projectId||project,why='same as the original thread';
-      draft={id:'create-draft-'+(++this.count),kind:'thread',projectId,captainId,text,seed:text,fork:{id,label:label.slice(0,60)},why:{project:why,captain:captainId?why:''},...this.defaults('thread',projectId)};
+      draft={id:'create-draft-'+(++this.count),kind:'thread',folder:conversationControls.metadata?.folder||'',projectId,captainId,text,seed:text,fork:{id,label:label.slice(0,60)},why:{project:why,captain:captainId?why:''},...this.defaults('thread',projectId)};
       this.drafts.push(draft);this.persist(draft);
     }
     this.show(draft);this.write();
@@ -66,7 +84,7 @@ const newThread = {
     this.editor.switchTo(draft.id,draft.text);
     this.render();workTree.render();this.focus();
     say(draft.kind==='captain'?'Line 1 is the name. The rest is its first message. Nothing starts until you create it.':'Nothing starts until you create it.');
-    this.load();
+    this.load();this.loadAgents();
   },
   load(){
     if(!this.loading)this.loading=(async()=>{
@@ -139,7 +157,11 @@ const newThread = {
   modelLabel(model,models=this.models){return model?[models.find(m=>m.id===model.modelId)?.name||model.modelId,model.reasoningMode,...Object.keys(model.modes||{})].filter(Boolean).join(' · '):'Account default';},
   fields(){
     const d=this.draft;if(!d)return [];
+    const agents=d.kind==='thread'&&providerInfo?.agents?.length,agent=this.agent(d);
+    const choice=agents?[{id:'agent',action:'createAgent',value:agent?.name||'Capy',why:agent?'runs on this computer':'runs in Capy'}]:[];
+    if(agent)return [...choice,{id:'folder',action:'createFolder',value:d.folder||'Choose a folder',why:'where the agent works'},{id:'model',action:'createModel',value:this.modelLabel(d.model,this.agentState(agent.id)?.models),why:d.modelWhy}];
     return [
+      ...choice,
       {id:'project',action:'createProject',value:this.projectName(d.projectId),why:d.why.project},
       ...(d.kind==='thread'&&capability('createCaptain').supported?[{id:'captain',action:'createCaptain',value:d.captainId?this.captainName(d.captainId):'None, standalone',why:d.why.captain}]:[]),
       ...(capability('createModel').supported?[{id:'model',action:'createModel',value:this.modelLabel(d.model),why:d.modelWhy}]:[]),
@@ -151,6 +173,13 @@ const newThread = {
   problem(){
     const d=this.draft,first=d.text.split('\n')[0].trim();
     if(d.error)return d.error;
+    if(this.agent(d)){
+      const blocked=this.agentProblem(d),models=this.agentState(d.projectId)?.models,model=d.model&&models?.find(m=>m.id===d.model.modelId);
+      if(blocked)return {field:'agent',message:blocked};
+      if(models&&!d.folder)return {field:'folder',message:'Choose where the agent should work.'};
+      if(models?.length&&d.model&&(!model||d.model.reasoningMode&&!model.reasoningModes.includes(d.model.reasoningMode)))return {field:'model',message:'Not available now. Pick another model.'};
+      return null;
+    }
     if(!this.ready)return null;
     const model=d.model&&this.models.find(m=>m.id===d.model.modelId);
     if(!this.projects.some(p=>p.id===d.projectId))return {field:'project',message:this.projects.length?'Not available. Pick another project.':'No projects are available to this account.'};
@@ -186,7 +215,15 @@ const newThread = {
     this.render();
   },
   choices(id){
-    const d=this.draft;
+    const d=this.draft,agent=this.agent(d);
+    if(id==='agent')return [{label:'Capy',detail:'Runs in Capy, on a cloud machine or your dock.',current:!agent,apply:()=>{if(agent)Object.assign(d,{projectId:this.capyProject(),captainId:'',why:{}},this.defaults('thread',this.capyProject()));}},
+      ...providerInfo.agents.map(a=>({label:a.name,detail:(this.agentProblem({projectId:a.id})||(this.agentState(a.id)?'Signed in'+(this.agentState(a.id).account?' as '+this.agentState(a.id).account:'')+'.':'Checking sign-in…'))+'\nRuns on the computer running Jetstream, with your own subscription.',current:a===agent,
+        apply:()=>{if(a!==agent)Object.assign(d,{projectId:a.id,captainId:'',why:{},folder:d.folder||this.agentInfo?.folders[0]||''},this.defaults('thread',a.id));}}))];
+    if(id==='folder'){
+      const typed=$('create-query').value.trim(),known=[...new Set([d.folder,...(this.agentInfo?.folders||[]),this.agentInfo?.home].filter(Boolean))];
+      return [...(typed&&!known.includes(typed)?[typed]:[]),...known].map(folder=>({label:folder,detail:folder===typed?'Use this path on the computer running Jetstream.':'Used before, or your home folder.',current:folder===d.folder,apply:()=>{d.folder=folder;}}));
+    }
+    if(agent&&id==='model')return this.modelRows(this.agentState(agent.id)?.models||[],d.model,{label:'Account default',detail:agent.name+' picks the model.'},model=>{d.model=model;d.modelWhy='';d.touched=true;});
     if(id==='project')return this.projects.map(p=>({label:p.name,detail:p.id===d.projectId?'Current choice.':d.captainId?'Changing project clears the Captain.':'',current:p.id===d.projectId,apply:()=>{if(p.id===d.projectId)return;Object.assign(d,{projectId:p.id,captainId:'',why:{}});if(!d.touched)Object.assign(d,this.defaults(d.kind,p.id));}}));
     if(id==='captain')return [{label:'None, standalone',detail:'The thread reports to you.',current:!d.captainId,apply:()=>{d.captainId='';d.why.captain='';}},
       ...this.captains.filter(c=>c.projectId===d.projectId).map(c=>({label:c.name,detail:'The new thread joins this crew and uses this Captain’s access rules.',current:c.id===d.captainId,apply:()=>{d.captainId=c.id;d.why.captain='';}}))];
@@ -207,7 +244,7 @@ const newThread = {
     const draft=this.draft,fromOption=$('create-fields').contains(document.activeElement);
     const picker={
       id,title:(this.field(id).label||id)+' for this '+(draft.kind==='captain'?'Captain':'thread'),
-      choices:()=>this.choices(id),status:()=>this,
+      choices:()=>this.choices(id),status:()=>this.agent()||id==='agent'?{ready:true}:this,
       picked:()=>{this.draft.error=null;this.persist(this.draft);this.render();workTree.render();},
       closed:()=>{
         if(!this.active)return;
@@ -217,7 +254,7 @@ const newThread = {
       }
     };
     this.openPicker(picker);
-    if(!this.ready){await this.load();if(this.picker===picker&&this.draft===draft)this.drawPicker(true);}
+    if(!this.ready&&!this.agent()&&id!=='agent'){await this.load();if(this.picker===picker&&this.draft===draft)this.drawPicker(true);}
   },
   openPicker(picker){
     this.picker=Object.assign(picker,{index:0,rows:[]});
@@ -246,7 +283,7 @@ const newThread = {
     if(row)$('create-query').setAttribute('aria-activedescendant','create-option-'+picker.index);else $('create-query').removeAttribute('aria-activedescendant');
     $('create-results').children[picker.index]?.scrollIntoView({block:'nearest'});
     $('create-preview').textContent=row?[row.label,row.detail].filter(Boolean).join('\n\n'):status.loadError||(status.ready?'No match.':'');
-    $('create-picker-hint').textContent=(picker.id==='model'?'Add a word for reasoning or mode, like “high fast” · ':'')+'Enter pick · '+primaryMappingLabel('pickerNext')+' / '+primaryMappingLabel('pickerPrevious')+' move · Esc cancel';
+    $('create-picker-hint').textContent=(picker.id==='folder'?'Type a full path, or one that starts with ~/ · ':'')+(picker.id==='model'?'Add a word for reasoning or mode, like “high fast” · ':'')+'Enter pick · '+primaryMappingLabel('pickerNext')+' / '+primaryMappingLabel('pickerPrevious')+' move · Esc cancel';
   },
   commitPick(){
     const row=this.picker?.rows[this.picker.index];if(!row)return;
@@ -266,10 +303,11 @@ const newThread = {
   },
   body(d){
     const model=d.model?{model:d.model}:{};
+    if(this.agent(d))return {projectId:d.projectId,message:d.text,cwd:d.folder,...model};
     if(d.kind==='captain'){const [name,...brief]=d.text.trim().split('\n');return {projectId:d.projectId,name:name.trim(),...(brief.join('\n').trim()?{brief:brief.join('\n').trim()}:{}),...model};}
     return {projectId:d.projectId,message:d.text,...(d.captainId?{captainId:d.captainId}:{}),...(d.size?{machineSize:d.size}:{}),...model};
   },
-  fieldFor(message){return /^Captain (access|is no longer)/.test(message)?'captain':/^(Selected model|Model is|Unsupported (reasoning|model))/.test(message)?'model':/^Project is/.test(message)?'project':/^Unsupported cloud/.test(message)?'size':null;},
+  fieldFor(message){return /^Folder/.test(message)?'folder':/^(Install|Sign in to|Update) |paid API key/.test(message)?'agent':/^Captain (access|is no longer)/.test(message)?'captain':/^(Selected model|Model is|Unsupported (reasoning|model))/.test(message)?'model':/^Project is/.test(message)?'project':/^Unsupported cloud/.test(message)?'size':null;},
   async submit(follow){
     if(!this.active||this.busy)return;
     const d=this.draft,origin=this.origin,captain=d.kind==='captain';
@@ -278,8 +316,9 @@ const newThread = {
     this.busy=true;d.error=null;this.editor.host.disabled=true;this.render();
     let created;
     try{
-      if(this.loading||!this.ready)await this.load();
-      if(!this.ready)throw Error(this.loadError||'Creation options are unavailable.');
+      if(this.agent(d))await this.loadAgents();
+      else if(this.loading||!this.ready)await this.load();
+      if(!this.ready&&!this.agent(d))throw Error(this.loadError||'Creation options are unavailable.');
       const problem=this.problem();
       if(problem)throw Object.assign(Error(problem.message),{field:problem.field});
       const body=this.body(d),fingerprint=JSON.stringify(body);

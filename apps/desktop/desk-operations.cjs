@@ -2,6 +2,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {capyProvider} = require('./provider-capy.cjs');
 const {ProviderSession, ProviderError, opaque} = require('./provider.cjs');
+const {withAgents} = require('./provider-agents.cjs');
+const {AgentHost} = require('./agent-host.cjs');
 const {demo} = require('./demo.cjs');
 const {download, isHTML, isAudio, Previews} = require('./media.cjs');
 const changelog = require('./changelog.cjs');
@@ -17,7 +19,7 @@ const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','
 const linkSyncEvery = 30 * 60000, linkRetryAfter = 60000;
 const redact = message => message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]');
 
-function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider}) {
+function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider, agents = new AgentHost({directory:path.join(directory, 'agents')})}) {
   const provider = new ProviderSession();
   const previews = new Previews();
   const fixture = demo();
@@ -90,7 +92,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       publish({...batch, context:provider.scope}, page);
     };
     const adapter = createAdapter({key:connection.key, mock:connection.demo, fixture, signal:() => readController.signal, transcriptSignal:() => transcriptController.signal, emit});
-    provider.use(adapter, Workspace.scope(connection.key, connection.demo));
+    provider.use(connection.demo ? adapter : withAgents(adapter, agents, emit), Workspace.scope(connection.key, connection.demo));
     links = new LinkIndex(path.join(directory, 'links-' + provider.scope + '.json'));
     creates.clear(); sends.clear(); attachments.clear();
     return connection.status();
@@ -202,7 +204,9 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       }
       return workspaceRead;
     },
-    models: () => provider.call('models'),
+    models: id => provider.call('models', id),
+    agentList: () => provider.call('agentList'),
+    answerApproval: input => provider.call('answer', input),
     creationOptions: () => provider.call('creationOptions'),
     createThread: input => createOnce('create', 'create', input),
     createCaptain: input => createOnce('createCaptain', 'captainCreation', input),
@@ -255,7 +259,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       if (sends.size >= 1000) throw Error('Send limit for this session reached. ' + restart + ' to continue.');
       const generation = connection.generation;
       const promise = (async () => {
-        if (model) { const catalog = await shared.models(); model = ConversationSettings.selection(model, catalog.items); }
+        if (model) { const catalog = await shared.models(id); model = ConversationSettings.selection(model, catalog.items); }
         if (generation !== connection.generation) throw Error('Connection changed.');
         const receipt = await provider.call('send', id, text.trim(), clientKey, model, editOf);
         if (generation !== connection.generation) throw Error('Connection changed.');
@@ -304,6 +308,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     },
     useConnection(value) { connection = value; },
     useConfig(value) { userConfig = value; },
+    dispose() { provider.stop(); agents.dispose(); },
     quiesce() { abortReads(); shared.cancelMessages(); }
   };
 }

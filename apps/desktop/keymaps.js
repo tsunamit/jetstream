@@ -21,11 +21,14 @@
     connection: ['Connection: Mock or Live, and API key', 'navigation', []],
     yankSystem: ['Yank to system clipboard', 'navigation', ['<leader>y']],
     reloadThread: ['Reload thread', 'navigation', ['<leader>tr']],
+    approval: ['Answer the request from the agent', 'navigation', ['<leader>g']],
     outbox: ['Unsent messages: unsend, edit, retry', 'navigation', ['<leader>u']],
     newThread: ['New thread', 'navigation', ['<leader>tn']],
     newCaptain: ['New Captain', 'navigation', ['<leader>tc']],
     newThreadHere: ['New thread at tree cursor', 'navigator', ['a']],
     newCaptainHere: ['New Captain in this project', 'navigator', ['A']],
+    createAgent: ['New draft: agent', 'createNormal', ['<leader>oa']],
+    createFolder: ['New draft: folder', 'createNormal', ['<leader>of']],
     createProject: ['New draft: project', 'createNormal', ['<leader>op']],
     createCaptain: ['New draft: Captain', 'createNormal', ['<leader>oc']],
     createModel: ['New draft: model', 'createNormal', ['<leader>om']],
@@ -331,7 +334,7 @@
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',notifications:'Recent',notificationOpen:'Recent',notificationClear:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',usage:'View',settingsFile:'View',appSettings:'View',connection:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createAgent:'Draft options',createFolder:'Draft options',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',notifications:'Recent',notificationOpen:'Recent',notificationClear:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',usage:'View',settingsFile:'View',appSettings:'View',connection:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];

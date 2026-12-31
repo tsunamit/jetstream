@@ -4,7 +4,7 @@ class ProviderError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 const opaque = value => typeof value === 'string' && value.length > 0 && value.length <= 256;
-const methods = ['workspace','projects','threads','messages','send','messageAction','models','creationOptions','create','createCaptain','metadata','capacity','usage','readState','receipt','manage','context','linkMatches','attachment'];
+const methods = ['workspace','projects','threads','messages','send','messageAction','models','creationOptions','create','createCaptain','metadata','capacity','usage','readState','receipt','manage','context','linkMatches','attachment','agentList','answer'];
 const required = {send:'send',messageAction:'unsend',models:'models',capacity:'capacity',usage:'capacity',creationOptions:'create',create:'create',createCaptain:'captainCreation',receipt:'read',manage:'manage',readState:'read',context:'links',linkMatches:'links',attachment:'attachments'};
 
 class ProviderSession {
@@ -16,10 +16,11 @@ class ProviderSession {
     this.scope = createHash('sha256').update(JSON.stringify([adapter.id,accountScope])).digest('hex').slice(0,24);
   }
   describe() {
-    return {id:this.adapter.id, name:this.adapter.name, scope:this.scope, generation:this.generation, capabilities:this.adapter.capabilities, links:this.adapter.links ?? null};
+    return {id:this.adapter.id, name:this.adapter.name, scope:this.scope, generation:this.generation, capabilities:this.adapter.capabilities, links:this.adapter.links ?? null, agents:this.adapter.agents ?? []};
   }
   async call(method, ...args) {
     if (!methods.includes(method)) throw new ProviderError('invalid','Unknown provider operation.');
+    if (['agentList','answer'].includes(method) && !this.adapter.agents) throw new ProviderError('unsupported','Agents on this computer need Live mode.');
     const adapter = this.adapter, generation = this.generation, capability = required[method];
     if (capability && !adapter.capabilities[capability]?.supported) throw new ProviderError('unsupported',adapter.capabilities[capability]?.reason || 'This operation is unavailable.');
     if(method==='send' && args[3] && !adapter.capabilities.modelSelection.supported)throw new ProviderError('unsupported',adapter.capabilities.modelSelection.reason);

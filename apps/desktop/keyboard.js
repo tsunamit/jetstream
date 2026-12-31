@@ -21,6 +21,7 @@ const keyHandlers = {
   markRead:()=>readState.explicit('read'),markUnread:()=>readState.explicit('unread'),
   newThread:()=>newThread.open('thread'),newCaptain:()=>newThread.open('captain'),
   newThreadHere:()=>newThread.open('thread'),newCaptainHere:()=>newThread.open('captain'),
+  createAgent:()=>newThread.pick('agent'),createFolder:()=>newThread.pick('folder'),
   createProject:()=>newThread.pick('project'),createCaptain:()=>newThread.pick('captain'),createModel:()=>newThread.pick('model'),createSize:()=>newThread.pick('size'),
   back: () => jumpHistory(-1), forward: () => jumpHistory(1),
   switchPane: () => {const windows=[...($('navigator').hidden?[]:['navigator']),...(newThread.active?['create-buffer']:[...(crewPane.visible()?['crew-pane']:[]),'conversation',...(draft.disabled?[]:['composer'])])];focusWindow(windows[(windows.indexOf(pane)+1)%windows.length]);},
@@ -276,6 +277,7 @@ function actionAvailable(id) {
   if (newThread.active && ['reply','send','windowDown','conversationModel'].includes(id)) return id!=='send' || !newThread.busy;
   if (['reply','send','windowDown'].includes(id) && draft.disabled && !(id==='windowDown' && pane==='crew-pane')) return false;
   if (['markRead','markUnread','pin','outbox','chatMenu'].includes(id) && !thread) return false;
+  if (id === 'approval' && (!approvalBar.items.length || $('conversation').inert)) return false;
   if (id === 'send' && $('send').disabled) return false;
   return true;
 }
