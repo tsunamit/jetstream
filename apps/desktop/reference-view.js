@@ -191,7 +191,7 @@ async function showReferenceView(target, preview = false) {
   if (target.video) {
     status.textContent='Loading clip…';
     try {
-      const video=await richText.openClip(target.threadId,target.fileId,{valid});
+      const video=await window.openClip(target.threadId,target.fileId,{valid});
       if(!video)return;
       dialog.append(video);status.textContent='';video.focus();
       video.play().catch(()=>{});

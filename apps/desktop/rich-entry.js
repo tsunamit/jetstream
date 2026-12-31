@@ -130,6 +130,7 @@ async function openClip(threadId, fileId, {valid = () => true, closed} = {}) {
   clip = {...loaded, closed};
   return video;
 }
+window.openClip = openClip;
 async function loadClip(threadId, fileId, valid) {
   const {data} = await window.desk.media(threadId, fileId, 'video');
   if (!valid()) return null;
@@ -392,4 +393,4 @@ async function render(item, threadId, scope = () => true) {
   for(const table of root.querySelectorAll('table'))scrollable(table,'Table · scroll with arrow keys');
   return window.ConversationBuffer.wrapTool(root, item, threadId);
 }
-window.richText = {render,scrollable,openClip};
+window.richText = {render,scrollable};
