@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jetstream · Design board</title>
+<link rel="icon" href="../apps/desktop/web/icon.svg">
+<link rel="stylesheet" href="board.css">
+<header>
+  <nav><img src="../apps/desktop/web/icon.svg" alt="" width="32" height="32"><strong>Jetstream</strong> <span>/</span> Design board
+    <a href="#library">Scenarios</a><a href="#tokens">Tokens</a>
+  </nav>
+</header>
+<main>
+  <h1>Icons &amp; motion</h1>
+  <p>Only the working cube moves. Compare it with the static marks Jetstream uses in a thread list.</p>
+  <section class="pair" aria-label="Working indicator">
+    <div class="panel">
+      <div class="stage">
+        <div class="line"><b>Working cube</b><small>10× magnification</small></div>
+        <svg width="160" height="160" viewBox="0 0 64 64" aria-label="Working cube" role="img"><path id="frame" fill="currentColor"/></svg>
+        <div class="line"><small>900 ms / turn</small><small>24 fps max</small></div>
+      </div>
+      <div class="controls">
+        <button id="play">Pause</button>
+        <input type="range" id="time" min="0" step="1" aria-label="Cube time in milliseconds">
+        <span id="clock"></span>
+        <select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option></select>
+      </div>
+    </div>
+    <div class="panel sample">
+      <div class="line"><b>Thread list</b><small>Actual size · sample data</small></div>
+      <div id="rows"></div>
+      <div class="line"><span>Badge priority</span><code>× Failed &gt; ! Input &gt; ◷ Queued</code></div>
+    </div>
+  </section>
+  <section id="library">
+    <div class="line"><h2>Scenarios <span id="count"></span></h2><input id="query" type="search" placeholder="Search scenarios or files" aria-label="Search scenarios or files"></div>
+    <div id="filters"></div>
+    <div id="cards"></div>
+    <p id="empty" hidden>No matches. Try another group or search term.</p>
+  </section>
+  <section id="tokens">
+    <h2>Workspace tokens</h2>
+    <p>Default desktop colors from <code>workspace-theme.css</code>. The status badges all use Select, even for failures.</p>
+    <div id="colors"></div>
+    <p class="type">Aa 0123 · UI monospace · 14 px / 21 px</p>
+  </section>
+</main>
+<script src="../apps/desktop/working-cube.js"></script>
+<script src="board.js"></script>
+</html>
