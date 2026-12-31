@@ -1,6 +1,7 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import mermaid from 'mermaid';
+import hljs from 'highlight.js/lib/common';
 import './conversation-buffer.js';
 
 const escape = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -45,6 +46,13 @@ function diagramSource(source) {
   }).replace(diagramStyling, '');
   if (source.length > 20000 || /%%\{|^\s*---|(^|;)\s*click\s+\S+\s+(href\b|call\b|")|@import|url\(|@\{[^}]*\bimg\s*:/im.test(body)) throw new Error('Unsupported diagram');
   return title ? '---\ntitle: ' + JSON.stringify(title) + '\n---\n' + body : body;
+}
+
+const maxHighlightedSource = 20000;
+function highlight(code, source, language) {
+  if (source.length > maxHighlightedSource || !hljs.getLanguage(language)) return;
+  code.innerHTML = DOMPurify.sanitize(hljs.highlight(source, {language, ignoreIllegals:true}).value, {ALLOWED_TAGS:['span'], ALLOWED_ATTR:['class'], ALLOW_DATA_ATTR:false});
+  code.classList.add('hljs');
 }
 
 function button(label, action, scope = () => true) {
@@ -99,7 +107,7 @@ function playButton(threadId, fileId, scope) {
 }
 
 const MAX_CLIP = 12 * 1024 * 1024;
-const megabytes = size => (size / 1048576).toFixed(1) + ' MB';
+const fileSize = size => size < 1048576 ? Math.max(1, Math.round(size / 1024)) + ' KB' : (size / 1048576).toFixed(1) + ' MB';
 const changeLayout = update => globalThis.preserveMediaLayout ? globalThis.preserveMediaLayout(update) : update();
 let clip = null, clipRequest = 0;
 function closeClip() {
@@ -115,36 +123,73 @@ async function openClip(threadId, fileId, {valid = () => true, closed} = {}) {
   const request = ++clipRequest;
   closeClip();
   stopAudio();
+  const loaded = await loadClip(threadId, fileId, () => request === clipRequest && valid());
+  if (!loaded) return null;
+  const {video} = loaded;
+  video.controls = true;
+  clip = {...loaded, closed};
+  return video;
+}
+async function loadClip(threadId, fileId, valid) {
   const {data} = await window.desk.media(threadId, fileId, 'video');
-  if (request !== clipRequest || !valid()) return null;
+  if (!valid()) return null;
   const [, type, encoded] = data.match(/^data:([^;]+);base64,(.*)$/s);
   const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], {type}));
   const video = document.createElement('video');
-  video.controls = video.playsInline = true;
+  video.playsInline = true;
   video.preload = 'auto';
   try {
     await new Promise((resolve, reject) => { video.onloadeddata = resolve; video.onerror = () => reject(Error('This clip format cannot be played here.')); video.src = url; video.load(); });
-    if (request !== clipRequest || !valid()) throw Error('Destination changed.');
   } catch (error) {
     URL.revokeObjectURL(url);
-    if (request !== clipRequest || !valid()) return null;
+    if (!valid()) return null;
     throw error;
   }
-  clip = {video, url, closed};
-  return video;
+  if (valid()) return {video, url};
+  URL.revokeObjectURL(url);
+  return null;
+}
+const MAX_POSTER = 2 * 1024 * 1024, POSTER_BUDGET = 24 * 1024 * 1024;
+let posters = Promise.resolve(), posterThread = null, posterBytes = 0;
+async function loadPoster(threadId, file, box, scope, play) {
+  const owner = scope(), valid = () => owner !== null && scope() === owner && box.isConnected;
+  if (!valid() || box.dataset.attempted) return;
+  box.dataset.attempted = 'true';
+  if (posterThread !== threadId) { posterThread = threadId; posterBytes = 0; }
+  if (posterBytes + file.sizeBytes > POSTER_BUDGET) return;
+  posterBytes += file.sizeBytes;
+  const loaded = await loadClip(threadId, file.fileId, valid);
+  if (!loaded) return;
+  await Promise.race([new Promise(resolve => loaded.video.requestVideoFrameCallback(resolve)), new Promise(resolve => setTimeout(resolve, 250))]);
+  const {video, url} = loaded, scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+  const picture = document.createElement('canvas'), poster = document.createElement('button');
+  picture.width = Math.max(1, Math.round(video.videoWidth * scale));
+  picture.height = Math.max(1, Math.round(video.videoHeight * scale));
+  picture.getContext('2d').drawImage(video, 0, 0, picture.width, picture.height);
+  video.removeAttribute('src');
+  URL.revokeObjectURL(url);
+  poster.type = 'button';
+  poster.className = 'image-button clip-poster';
+  poster.dataset.loaded = 'true';
+  poster.setAttribute('aria-label', 'Play ' + (file.name || 'clip'));
+  poster.onclick = () => play.click();
+  const frame = document.createElement('span');
+  frame.append(picture);
+  poster.append(frame);
+  changeLayout(() => box.prepend(poster));
 }
 function clipButton(threadId, file, box, scope) {
-  const label = 'Play clip' + (file.sizeBytes > 0 ? ' · ' + megabytes(file.sizeBytes) : '');
+  const label = 'Play clip' + (file.sizeBytes > 0 ? ' · ' + fileSize(file.sizeBytes) : '');
   const play = button(label, async (node, valid) => {
     node.textContent = 'Loading clip…';
     const frame = document.createElement('div');
     frame.className = 'clip';
-    const video = await openClip(threadId, file.fileId, {valid:() => valid() && box.isConnected, closed:() => changeLayout(() => { frame.remove(); play.hidden = false; })});
+    const video = await openClip(threadId, file.fileId, {valid:() => valid() && box.isConnected, closed:() => changeLayout(() => { frame.remove(); box.classList.remove('playing'); })});
     node.textContent = label;
     if (!video) return;
     const focused = document.activeElement === node || document.activeElement === document.body;
     frame.append(video);
-    changeLayout(() => { box.prepend(frame); play.hidden = true; });
+    changeLayout(() => { box.prepend(frame); box.classList.add('playing'); });
     if (focused) document.getElementById('conversation').focus({preventScroll:true});
     video.play().catch(() => {});
   }, scope);
@@ -257,11 +302,19 @@ async function render(item, threadId, scope = () => true) {
     if (target.audio) box.append(playButton(threadId, file.fileId, scope));
     if (target.video && file.sizeBytes > MAX_CLIP) {
       const note = document.createElement('span');
-      note.textContent = megabytes(file.sizeBytes) + ' · over the 12 MB limit, open it in Capy';
+      note.textContent = fileSize(file.sizeBytes) + ' · over the 12 MB limit, open it in Capy';
       box.append(note);
       return box;
     }
-    if (target.video) box.append(clipButton(threadId, file, box, scope));
+    if (target.video) {
+      const play = clipButton(threadId, file, box, scope);
+      play.classList.add('clip-play');
+      box.append(play);
+      if (file.sizeBytes > 0 && file.sizeBytes <= MAX_POSTER) {
+        automaticImages.set(box, () => { posters = posters.then(() => loadPoster(threadId, file, box, scope, play)).catch(() => {}); });
+        box.dataset.autoImage = '';
+      }
+    }
     box.append(renderButton('Save file…', async (node, valid) => {
       const result = await window.desk.media(threadId, file.fileId, 'save');
       if (!valid()) return;
@@ -296,6 +349,7 @@ async function render(item, threadId, scope = () => true) {
     toolbar.className = 'code-toolbar';
     const language = document.createElement('span');
     language.textContent = code.className.replace('language-', '') || 'text';
+    highlight(code, source, language.textContent);
     toolbar.append(language, renderButton('Copy code', async (node, valid) => {
       await window.desk.copyText(source);
       if (!valid()) return;

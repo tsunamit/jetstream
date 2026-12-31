@@ -71,8 +71,14 @@ if (process.env.ATTACHMENTS_STUB) {
     await page.locator('.reference-viewer').waitFor({state:'detached'});
     await page.waitForFunction(() => played.at(-1).paused);
     const clip = name => card(name).locator('.clip video'), playClip = name => card(name).getByRole('button', {name:/^Play clip/});
-    assert.match(await playClip('typing.webm').innerText(), /^Play clip · 0\.0 MB$/);
-    await playClip('typing.webm').click();
+    assert.match(await playClip('typing.webm').innerText(), /^Play clip · 4 KB$/);
+    await card('typing.webm').scrollIntoViewIfNeeded();
+    const poster = card('typing.webm').locator('.clip-poster');
+    await poster.waitFor();
+    assert.ok(await poster.locator('canvas').evaluate(node => new Set(node.getContext('2d').getImageData(0, 0, node.width, node.height).data).size > 4), 'the first frame is drawn');
+    assert.equal(await page.locator('#entries video').count(), 0, 'nothing plays by itself');
+    if (shots) await page.screenshot({path:path.join(shots, shell + '-poster.png')});
+    await poster.click();
     await page.waitForFunction(() => { const video = document.querySelector('.clip video'); return video && video.videoWidth === 96 && video.currentTime > 0; });
     assert.equal(await playClip('typing.webm').isHidden(), true);
     await card('typing.webm').scrollIntoViewIfNeeded();
@@ -80,7 +86,7 @@ if (process.env.ATTACHMENTS_STUB) {
     await playClip('second.webm').click();
     await clip('second.webm').waitFor();
     assert.equal(await clip('typing.webm').count(), 0, 'only one clip stays loaded');
-    await playClip('typing.webm').waitFor();
+    await playClip('typing.webm').waitFor(); await poster.waitFor();
     await playClip('broken.mp4').click();
     await button('broken.mp4', 'Unavailable · retry').waitFor();
     await card('huge.mp4').getByText('40.0 MB · over the 12 MB limit, open it in Capy').waitFor();
