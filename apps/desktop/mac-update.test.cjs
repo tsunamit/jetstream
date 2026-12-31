@@ -13,7 +13,8 @@ async function fixture(t) {
   const target = path.join(home, 'Jetstream.app');
   await fs.mkdir(target);
   const original = await fs.stat(target);
-  return {home, target, original, running:'a'.repeat(40), lookup:async () => 'b'.repeat(40),
+  return {home, target, original, running:'a'.repeat(40), lookup:async () => ({hash:'b'.repeat(40)}),
+    approve:async () => true,
     progress() {}, ready() {}, restart() { assert.fail('Unexpected restart'); },
     async prepare(stage) {
       await fs.mkdir(path.join(stage, 'Jetstream.app'));
@@ -42,8 +43,9 @@ test('only explicit confirmation allows a restart with session drafts', async ()
 test('matching main skips restart guards, staging and build; lookup errors never trigger a build', async t => {
   const options = await fixture(t);
   const unexpected = () => assert.fail('Unexpected update work');
-  const guarded = {...options, ready:unexpected, progress:unexpected, prepare:unexpected};
-  assert.equal(await install({...guarded, lookup:async () => options.running}), 'current');
+  const guarded = {...options, approve:unexpected, ready:unexpected, progress:unexpected, prepare:unexpected};
+  const latest = {hash:options.running, date:'2026-12-26T23:00:00Z'};
+  assert.deepEqual(await install({...guarded, lookup:async () => latest}), {phase:'current', latest});
   await assert.rejects(install({...guarded, lookup:async () => { throw Error('offline'); }}), /offline/);
   assert.deepEqual(await fs.readdir(options.home), ['Jetstream.app']);
   assert.equal((await fs.stat(options.target)).ino, options.original.ino);
@@ -54,8 +56,20 @@ test('a replacement during lookup is not reported as current', async t => {
   await assert.rejects(install({...options, async lookup() {
     await fs.rename(options.target, options.target + '.old');
     await fs.mkdir(options.target);
-    return options.running;
+    return {hash:options.running};
   }}), /installed app changed/);
+});
+
+test('declining an available commit never stages or builds it', async t => {
+  const options = await fixture(t);
+  const latest = {hash:'b'.repeat(40), date:'2026-12-26T23:00:00Z'};
+  const unexpected = () => assert.fail('Unexpected update work');
+  const result = await install({...options, lookup:async () => latest, approve:head => {
+    assert.deepEqual(head, latest);
+    return false;
+  }, ready:unexpected, prepare:unexpected});
+  assert.equal(result.phase, 'idle');
+  assert.deepEqual(await fs.readdir(options.home), ['Jetstream.app']);
 });
 
 test('update keeps the old bundle and restarts only after replacement', async t => {

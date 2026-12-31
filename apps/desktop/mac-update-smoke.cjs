@@ -12,9 +12,21 @@ const path = require('node:path');
     await page.waitForFunction(() => document.querySelectorAll('#threads button').length >= 4);
     assert.equal(await page.evaluate(() => updateBlocker()), '');
     await app.evaluate(({BrowserWindow, ipcMain}) => {
-      ipcMain.once('alpha:update', (event, action) => {
-        if (action === 'build') event.sender.send('alpha:status', {phase:'busy', steps:['Fetching main…']});
-      });
+      global.updateActions = [];
+      const phases = ['current','failed','available','available'];
+      const latest = {hash:'123abcd', date:'2026-12-26T23:00:00Z'};
+      function respond(event, action) {
+        global.updateActions.push(action);
+        if (action === 'check') {
+          const phase = phases.shift();
+          event.sender.send('alpha:status', {phase, latest, steps:[], error:phase === 'failed' ? 'Offline' : ''});
+        }
+        if (action === 'continue') {
+          ipcMain.off('alpha:update', respond);
+          event.sender.send('alpha:status', {phase:'busy', steps:['Fetching main…']});
+        }
+      }
+      ipcMain.on('alpha:update', respond);
       BrowserWindow.getAllWindows()[0].webContents.send('alpha:status', {phase:'idle', steps:[]});
     });
     const button = page.locator('#alpha-update');
@@ -22,7 +34,25 @@ const path = require('node:path');
     await button.waitFor({state:'visible', timeout:5000});
     if (process.argv[2]) await page.screenshot({path:process.argv[2]});
     await button.click({timeout:5000});
+    const dialog = page.locator('#mac-update');
+    await dialog.getByText(/On latest main/).waitFor();
+    assert.match(await dialog.innerText(), /Committed .*2026/);
+    assert.equal(await page.locator('#update-action').isVisible(), false);
+    await page.keyboard.press('q');
+    await page.keyboard.press('Meta+Shift+u');
+    await dialog.getByText('Offline').waitFor();
+    await page.keyboard.press('r');
+    await dialog.getByText(/Update available/).waitFor();
+    assert.match(await dialog.innerText(), /Committed .*2026/);
+    if (process.argv[3]) await dialog.screenshot({path:process.argv[3]});
+    await page.keyboard.press('Escape');
+    assert.equal(await dialog.isVisible(), false);
+    await page.keyboard.press('Meta+Shift+u');
+    await dialog.getByText(/Continue/).waitFor();
+    await page.keyboard.press('c');
     await page.waitForSelector('#mac-update[open] [data-status=current]', {timeout:5000});
+    assert.deepEqual(await app.evaluate(() => global.updateActions),
+      ['check','check','check','cancel','check','continue']);
     assert.equal(await button.textContent(), 'Update progress');
     assert.match(await page.locator('#mac-update').innerText(), /Fetching main/);
     assert.match(await page.locator('#window-titlebar').innerText(), /Fetching main/);

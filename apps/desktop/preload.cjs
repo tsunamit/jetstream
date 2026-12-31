@@ -27,15 +27,28 @@ function updateView() {
   const show = () => {
     if (document.querySelector('dialog[open]')) return;
     view.showModal();
-    if (phase === 'idle' || phase === 'current') ipcRenderer.send('alpha:update', 'build');
+    if (['idle','current','failed'].includes(phase)) {
+      phase = 'checking';
+      action.hidden = true;
+      ipcRenderer.send('alpha:update', 'check');
+    }
     if (phase === 'ready') ipcRenderer.send('alpha:update', 'refresh');
   };
   button.onclick = event => { if (event.isTrusted) show(); };
-  hide.onclick = () => view.close();
+  const close = () => {
+    if (phase === 'available' || phase === 'checking') {
+      phase = 'idle';
+      action.hidden = true;
+      ipcRenderer.send('alpha:update', 'cancel');
+    }
+    view.close();
+  };
+  hide.onclick = close;
+  view.oncancel = event => { event.preventDefault(); close(); };
   const run = () => {
     if (action.hidden || action.disabled) return;
     action.disabled = true;
-    ipcRenderer.send('alpha:update', phase === 'ready' ? 'restart' : 'build');
+    ipcRenderer.send('alpha:update', phase === 'ready' ? 'restart' : phase === 'available' ? 'continue' : 'check');
   };
   action.onclick = event => { if (event.isTrusted) run(); };
   const requestForce = () => {
@@ -48,8 +61,8 @@ function updateView() {
     if (!event.isTrusted || event.repeat) return;
     if (event.metaKey && event.shiftKey && event.code === 'KeyU') show();
     else if (!view.open || event.ctrlKey || event.metaKey || event.altKey) return;
-    else if (event.key === 'q' || event.key === 'Escape') view.close();
-    else if (event.key === 'r') run();
+    else if (event.key === 'q' || event.key === 'Escape') close();
+    else if (event.key === (phase === 'available' ? 'c' : 'r')) run();
     else if (event.key === 'f' && !force.hidden) requestForce();
     else return;
     event.preventDefault();
@@ -59,8 +72,8 @@ function updateView() {
     phase = state.phase;
     const ready = phase === 'ready', failed = phase === 'failed';
     const latest = phase === 'current';
-    const checking = phase === 'busy' && !state.steps.length;
-    const status = latest ? 'On latest main' : checking ? 'Checking main…' : '';
+    const checking = phase === 'checking', available = phase === 'available';
+    const status = latest ? 'On latest main' : available ? 'Update available' : checking ? 'Checking main…' : '';
     const label = status || (ready ? 'Ready to restart · ⌘⇧U' : failed ? 'Update failed' : state.steps.at(-1));
     title.textContent = label ? 'Jetstream · ' + label : 'Jetstream';
     button.textContent = ready ? 'Restart available' : failed ? 'Update failed' : phase === 'busy' ? 'Update progress' : 'Update from main';
@@ -83,13 +96,23 @@ function updateView() {
     other.textContent = other.hidden ? '' : `${state.other} in other accounts or modes. Switch back to the original Live account or Mock mode to review.`;
     const warning = count ? `${count} draft${count === 1 ? '' : 's'} or outbox ${count === 1 ? 'item' : 'items'} at risk.` +
       (count > state.other ? ' Open a row to review, then return with ⌘⇧U.' : '') : '';
-    message.textContent = state.error || status || warning || (ready ? 'Update ready. Restart Jetstream to apply it.' :
+    let summary = status;
+    if (latest || available) {
+      const date = new Date(state.latest.date);
+      const minutes = Math.floor((Date.now() - date) / 60000);
+      const age = minutes < 1 ? 'just now' : minutes < 60 ? `${minutes}m ago` :
+        minutes < 1440 ? `${Math.floor(minutes / 60)}h ago` : `${Math.floor(minutes / 1440)}d ago`;
+      summary += ` · ${state.latest.hash.slice(0,7)}\nCommitted ${age} · ` +
+        date.toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'});
+      if (available) summary += '\n\nDownload and build this update?';
+    }
+    message.textContent = state.error || summary || warning || (ready ? 'Update ready. Restart Jetstream to apply it.' :
       state.steps[4] || 'Hide and keep working. Reopen with ⌘⇧U.');
     message.classList.toggle('error', Boolean(state.error));
-    action.hidden = !ready && !failed;
+    action.hidden = !ready && !failed && !available;
     action.disabled = false;
-    action.textContent = ready ? 'r  Restart' : 'r  Retry';
-    hide.textContent = ready ? 'q  Later' : failed || latest ? 'q  Close' : 'q  Hide';
+    action.textContent = ready ? 'r  Restart' : available ? 'c  Continue' : 'r  Retry';
+    hide.textContent = ready ? 'q  Later' : failed || latest ? 'q  Close' : checking || available ? 'q  Cancel' : 'q  Hide';
   };
 }
 if (typeof process !== 'undefined' && process.platform === 'darwin') {
