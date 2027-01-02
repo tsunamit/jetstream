@@ -45,7 +45,7 @@ A change in the Settings or Keymaps page uncomments the matching line and leaves
 
 | Section | Settings |
 | --- | --- |
-| `appearance` | `theme`, `font`, `letterSpacing`, `lineHeight`, `chatLayout`, `limitReaderWidth`, `readerWidth`, `workingSpinner` |
+| `appearance` | `theme`, `font`, `letterSpacing`, `lineHeight`, `chatLayout`, `dimHistory`, `limitReaderWidth`, `readerWidth`, `workingSpinner` |
 | `notifications` | `banners`, `crewBanners` |
 | `sounds` | `volume`, and a sound or `none` for each action |
 | `showToolActivity` | Show tool activity in the chat |

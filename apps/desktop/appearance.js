@@ -7,7 +7,7 @@
   const readerLimitKey = 'jetstream.limitReaderWidth';
   const readerWidthKey = 'jetstream.readerWidth';
   const spinnerKey = 'jetstream.workingSpinner';
-  const keys = {theme:key, font:fontKey, chatLayout:chatLayoutKey, lineHeight:lineHeightKey, letterSpacing:letterSpacingKey, limitReaderWidth:readerLimitKey, readerWidth:readerWidthKey, workingSpinner:spinnerKey};
+  const keys = {theme:key, font:fontKey, chatLayout:chatLayoutKey, dimHistory:'jetstream.dimHistory', lineHeight:lineHeightKey, letterSpacing:letterSpacingKey, limitReaderWidth:readerLimitKey, readerWidth:readerWidthKey, workingSpinner:spinnerKey};
   function store(setting, value) {
     try { if (value === undefined) localStorage.removeItem(keys[setting]); else localStorage.setItem(keys[setting], value); } catch {}
   }
@@ -104,7 +104,8 @@
         let text = null;
         try { text = localStorage.getItem(name); } catch {}
         if (text === null) continue;
-        values[setting] = setting === 'limitReaderWidth' ? text !== 'false' : Preferences.appearance[setting].min ? Number(text) : text;
+        const field = Preferences.appearance[setting];
+        values[setting] = typeof field.fallback === 'boolean' ? text === 'true' : field.min ? Number(text) : text;
       }
       return Preferences.valid(values);
     },
@@ -178,6 +179,17 @@
     lineHeight.oninput = () => applyLineHeight(lineHeight.value);
     lineHeight.onchange = () => save('lineHeight', lineHeight.value);
     try { applyLineHeight(localStorage.getItem(lineHeightKey)); } catch { applyLineHeight(null); }
+    const dimHistory = document.getElementById('dim-history');
+    function applyDimHistory(value) {
+      dimHistory.checked = value === 'true';
+      root.toggleAttribute('data-dim-history', dimHistory.checked);
+    }
+    appliers.dimHistory = applyDimHistory;
+    try { applyDimHistory(localStorage.getItem(keys.dimHistory)); } catch { applyDimHistory(null); }
+    dimHistory.onchange = () => {
+      applyDimHistory(String(dimHistory.checked));
+      save('dimHistory', dimHistory.checked);
+    };
     const limitReader = document.getElementById('limit-reader');
     limitReader.onchange = () => {
       applyReaderLimit(String(limitReader.checked));
