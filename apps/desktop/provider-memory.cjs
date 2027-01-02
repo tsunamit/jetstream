@@ -14,11 +14,12 @@ function memoryProvider({emit}) {
   const publish=events=>{queued.push(...events);flush();};
   return {
     id:'memory',name:'In-memory test provider',
-    capabilities:{send:yes,stream:yes,read:yes,manage:no('This provider cannot change conversations.'),models:yes,create:no('This provider cannot create conversations.'),activityHistory:no('This provider does not expose historical activity.'),unsend:no('This provider has no message queue.'),edit:no('This provider cannot edit sent messages.'),hierarchy:no('This provider has no captain or crew hierarchy.'),attachments:no('This provider has no attachments.'),links:no('This provider has no thread links.'),subthreads:no('This provider has no subthreads.'),runtime:no('This provider does not report an execution host.'),capacity:no('This provider does not report usage.'),modelState:{supported:false,reason:'Actual model is not reported.'},modelSelection:{supported:true,semantics:'next-message'},delivery:'local'},
+    capabilities:{send:yes,stream:yes,read:yes,manage:no('This provider cannot change conversations.'),models:yes,create:no('This provider cannot create conversations.'),activityHistory:no('This provider does not expose historical activity.'),unsend:no('This provider has no message queue.'),edit:no('This provider cannot edit sent messages.'),hierarchy:no('This provider has no captain or crew hierarchy.'),attachments:no('This provider has no attachments.'),links:no('This provider has no thread links.'),subthreads:no('This provider has no subthreads.'),repositories:yes,pullLinks:no('This provider does not link pull requests to conversations.'),runtime:no('This provider does not report an execution host.'),capacity:no('This provider does not report usage.'),modelState:{supported:false,reason:'Actual model is not reported.'},modelSelection:{supported:true,semantics:'next-message'},delivery:'local'},
     workspace:()=>({projects,threads,captains:[],activity:[]}),projects:()=>({items:projects}),
     threads:project=>({items:threads.filter(t=>t.projectId===project),cursor:null}),
     messages:id=>({items:[...(content.get(id)||[])],cursor:null,beforeCursor:null}),
     models:()=>({items:[{id:'memory/model',name:'Memory model',billing:'offline',reasoningModes:[],fast:false,pro:false,ultrafast:false}],default:{modelId:'memory/model'}}),
+    repositories:id=>{if(!threads.some(t=>t.id===id))throw Error('Conversation unavailable.');return {items:[{host:'code.example',repo:'team/tools/notes'}]};},
     metadata:id=>({id,lastModelId:null}),
     readState:id=>({id,hasUnreads:threads.find(t=>t.id===id)?.hasUnreads===true}),
     receipt:(id,action,eventId)=>{

@@ -1,0 +1,216 @@
+diff --git a/apps/desktop/chat-geometry.js b/apps/desktop/chat-geometry.js
+index 758295c..2fba53d 100644
+--- a/apps/desktop/chat-geometry.js
++++ b/apps/desktop/chat-geometry.js
+@@ -27,12 +27,31 @@
+     return {from:boundary(length,edge.outside,-1,p=>sameRow(target,rect(p))).inside,
+       to:boundary(length,edge.outside,1,p=>sameRow(target,rect(p))).inside,rect:target};
+   }
++  function reveal(rect,bounds,direction=1) {
++    const height=rect.bottom-rect.top,view=bounds.bottom-bounds.top;
++    if(!(height>0)||rect.top>=bounds.top&&rect.bottom<=bounds.bottom)return 0;
++    if(height<=view)return rect.top-bounds.top-Math.min(view/3,view-height);
++    if(Math.min(rect.bottom,bounds.bottom)-Math.max(rect.top,bounds.top)>=view/2)return 0;
++    return direction>0?rect.top-bounds.top:rect.bottom-bounds.bottom;
++  }
++  function pan(rect,bounds,direction) {
++    const view=bounds.bottom-bounds.top;
++    if(rect.bottom-rect.top<=view||rect.bottom<=bounds.top||rect.top>=bounds.bottom)return 0;
++    const hidden=direction>0?rect.bottom-bounds.bottom:bounds.top-rect.top;
++    return hidden>1?direction*Math.min(hidden,view/2):0;
++  }
+   class Controller {
+     constructor(host) {this.host=host;this.segments=new WeakMap();this.reset();}
+     reset() {this.x=null;this.position=null;}
++    pan(projection,position,direction) {
++      const piece=projection.pieces.find(p=>p.start<=position&&p.end>position);
++      const distance=piece?.object?pan(piece.node.getBoundingClientRect(),this.host.getBoundingClientRect(),direction):0;
++      this.host.scrollTop+=distance;
++      return distance!==0;
++    }
+     move(projection,position,direction) {
+       const {pieces}=projection;
+-      if(!pieces.length)return position;
++      if(!pieces.length||!this.host.clientHeight)return position;
+       const length=pieces.at(-1).end;
+       const pieceAt=p=>{
+         let low=0,high=pieces.length-1;
+@@ -40,8 +59,7 @@
+         return pieces[low];
+       };
+       const cache=new Map();
+-      const rectAt=p=>{
+-        p=Math.max(0,Math.min(length-1,p));
++      const measure=p=>{
+         if(cache.has(p))return cache.get(p);
+         const piece=pieceAt(p);
+         let offset=Math.max(0,p-piece.start),rect;
+@@ -57,23 +75,33 @@
+         const value={top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right,position:piece.start+offset};
+         cache.set(p,value);return value;
+       };
++      const rendered=rect=>rect.bottom>rect.top;
++      const rectAt=p=>{
++        p=Math.max(0,Math.min(length-1,p));
++        const rect=measure(p);
++        if(rendered(rect))return rect;
++        for(let next=p+1;next<length;next++)if(rendered(measure(next)))return measure(next);
++        for(let previous=p-1;previous>=0;previous--)if(rendered(measure(previous)))return measure(previous);
++        return rect;
++      };
+       const current=rectAt(position);
+       if(this.position!==position||this.x===null)this.x=(current.left+current.right)/2;
+       const row=adjacent(length,position,direction,rectAt);
+       if(!row)return position;
+       let target=row.rect;
+       const bounds=this.host.getBoundingClientRect();
+-      if(target.top<bounds.top||target.bottom>bounds.bottom) {
+-        this.host.scrollTop+=target.top-bounds.top-bounds.height/3;
++      const distance=reveal(target,bounds,direction);
++      if(distance) {
++        this.host.scrollTop+=distance;
+         cache.clear();target=rectAt(row.from);
+       }
+-      let best=rectAt(row.from),distance=Math.abs((best.left+best.right)/2-this.x);
++      let best=rectAt(row.from),nearest=Math.abs((best.left+best.right)/2-this.x);
+       const choose=p=>{
+         if(p<row.from||p>row.to)return;
+         const rect=rectAt(p);
+         if(!sameRow(rect,target))return;
+         const next=Math.abs((rect.left+rect.right)/2-this.x);
+-        if(next<distance){best=rect;distance=next;}
++        if(next<nearest){best=rect;nearest=next;}
+       };
+       let low=row.from,high=row.to;
+       while(low<high){const mid=(low+high)>>1;const rect=rectAt(mid);choose(mid);if((rect.left+rect.right)/2<this.x)low=mid+1;else high=mid;}
+@@ -95,6 +123,6 @@
+       return best.position;
+     }
+   }
+-  const api={adjacent,Controller};
++  const api={adjacent,reveal,pan,Controller};
+   if(typeof module!=='undefined')module.exports=api;else root.ChatGeometry=api;
+ })(globalThis);
+diff --git a/apps/desktop/chat-geometry.test.cjs b/apps/desktop/chat-geometry.test.cjs
+index 54520cd..c14c77c 100644
+--- a/apps/desktop/chat-geometry.test.cjs
++++ b/apps/desktop/chat-geometry.test.cjs
+@@ -1,6 +1,6 @@
+ const {test}=require('node:test');
+ const assert=require('node:assert/strict');
+-const {adjacent}=require('./chat-geometry.js');
++const {adjacent,reveal,pan}=require('./chat-geometry.js');
+ test('visual rows search neighboring geometry, not logical paragraphs, with logarithmic probes',()=>{
+  let probes=0;
+  const rect=p=>{probes++;return {top:Math.floor(p/40)*20,bottom:Math.floor(p/40)*20+18,left:p%40*8,right:p%40*8+8};};
+@@ -13,3 +13,22 @@ test('visual rows search neighboring geometry, not logical paragraphs, with loga
+  assert.equal(adjacent(80,0,-1,rect),null);
+  assert.equal(adjacent(0,0,1,rect),null);
+ });
++test('revealing a row keeps it whole and leaves a readable tall object in place',()=>{
++ const view={top:100,bottom:400};
++ assert.equal(reveal({top:120,bottom:140},view),0);
++ assert.equal(reveal({top:500,bottom:520},view),300);
++ assert.equal(reveal({top:350,bottom:600},view),200,'An object that fits is shown whole');
++ assert.equal(reveal({top:380,bottom:1000},view,1),280);
++ assert.equal(reveal({top:-600,bottom:120},view,-1),-280);
++ assert.equal(reveal({top:200,bottom:1000},view,1),0);
++ assert.equal(reveal({top:0,bottom:0},view),0,'Text without a box never scrolls');
++});
++test('a tall object scrolls by half a view until its edge shows',()=>{
++ const view={top:100,bottom:400};
++ assert.equal(pan({top:100,bottom:800},view,1),150);
++ assert.equal(pan({top:-200,bottom:500},view,1),100);
++ assert.equal(pan({top:-300,bottom:400},view,1),0);
++ assert.equal(pan({top:-300,bottom:400},view,-1),-150);
++ assert.equal(pan({top:350,bottom:600},view,1),0);
++ assert.equal(pan({top:500,bottom:1200},view,1),0);
++});
+diff --git a/apps/desktop/images-smoke.cjs b/apps/desktop/images-smoke.cjs
+index 6e02b72..8f5311f 100644
+--- a/apps/desktop/images-smoke.cjs
++++ b/apps/desktop/images-smoke.cjs
+@@ -49,7 +49,29 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
+     assert.equal(await page.locator('#entries img').count(),0,'Stale results cannot paint a destination that was left');
+     await page.evaluate(()=>{liveStream.record.live.clear();liveStream.needsCommit=true;liveStream.record.accept({event:'boundary',data:{messageId:'image-answer'}});liveStream.record.accept({event:'transcript',data:{id:'stream-image',source:'assistant',text:'![Stream preview](demo:release-preview)',attachments:[{file:{fileId:'demo-image',sourcePath:'demo:release-preview',name:'release-preview.png',mediaType:'image/png'}}]}});liveStream.schedule();});
+     await page.locator('[data-message-id="stream-image"] .image-button[data-loaded]').waitFor();
+-    console.log('PASS automatic actual attachment previews, exact inline refs, no duplicate attachment card, semantic Enter/Esc overlay, Visual/scroll/history preservation, stale navigation discard and streaming image commit');
++    await show('Two images: ![First](capy-file:demo-image) ![Second](demo:release-preview)\n\n1. Outer item\n   - Nested item\n\n2. Next item\n\n```mermaid\ngraph TD\nA-->B\nB-->C\nC-->D\nD-->E\nE-->F\nF-->G\nG-->H\nH-->I\n```\n\nAfter the diagram.\n\n'+Array.from({length:12},(_,i)=>'Closing line '+i).join('\n\n'));
++    await page.setViewportSize({width:1140,height:640});
++    await page.waitForFunction(()=>document.querySelectorAll('[data-message-id="image-answer"] .image-button[data-loaded]').length===2&&document.querySelector('[data-message-id="image-answer"] .diagram svg'));
++    await page.locator('#conversation').focus();
++    await page.evaluate(()=>{chatPosition=0;chatAnchor=null;transcript.scrollTop=0;paintChat();});
++    const stop=()=>page.evaluate(()=>{
++      const projection=chatText(),piece=projection.pieces.find(p=>p.start<=chatPosition&&p.end>chatPosition),view=transcript.getBoundingClientRect();
++      const rect=(piece.object?piece.node:chatRanges(projection,chatPosition,chatPosition+1)[0]).getBoundingClientRect();
++      return {position:chatPosition,diagram:Boolean(piece.object&&piece.node.matches('.diagram')),top:rect.top-view.top+transcript.scrollTop,height:rect.height,from:transcript.scrollTop,view:view.height};
++    });
++    const walk=async key=>{const stops=[await stop()];for(let i=0;i<80;i++){await page.keyboard.press(key);const next=await stop(),last=stops.at(-1);if(next.position===last.position&&next.from===last.from)break;stops.push(next);}return stops;};
++    for(const [key,sign] of [['j',1],['k',-1]]) {
++      const stops=await walk(key);
++      assert.ok(stops.every(s=>s.height>0),key+' only stops on visible content');
++      stops.slice(1).forEach((s,i)=>assert.ok((s.top-stops[i].top)*sign>-1&&(s.from-stops[i].from)*sign>-1,key+' never moves backwards '+JSON.stringify([stops[i],s])));
++      const diagram=stops.filter(s=>s.diagram);
++      assert.ok(diagram[0].height>diagram[0].view,'The diagram is taller than the conversation');
++      let seen=sign>0?diagram[0].top:diagram[0].top+diagram[0].height;
++      for(const s of diagram){const start=s.from,end=s.from+s.view;assert.ok(start<=seen+1&&end>=seen-1,key+' leaves no gap in a tall diagram');seen=sign>0?end:start;}
++      assert.ok(sign>0?seen>=diagram[0].top+diagram[0].height-2:seen<=diagram[0].top+2,key+' shows the whole diagram');
++    }
++    assert.equal((await stop()).position,0,'k returns to the first line');
++    console.log('PASS j/k past images, blank nodes and tall diagrams, automatic actual attachment previews, exact inline refs, no duplicate attachment card, semantic Enter/Esc overlay, Visual/scroll/history preservation, stale navigation discard and streaming image commit');
+     async function capture(name){if(!process.argv[2])return;await fs.mkdir(process.argv[2],{recursive:true});const png=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString('base64'));await fs.writeFile(path.join(process.argv[2],name),Buffer.from(png,'base64'));}
+   }finally{await app?.close();await fs.rm(profile,{recursive:true,force:true});}
+ })().catch(error=>{console.error(error);process.exitCode=1;});
+diff --git a/apps/desktop/panes.js b/apps/desktop/panes.js
+index 65ef3c3..244da25 100644
+--- a/apps/desktop/panes.js
++++ b/apps/desktop/panes.js
+@@ -174,7 +174,7 @@ function paintChat(scroll = true) {
+       else if(rect.right>bounds.right)host.scrollLeft+=Math.min(rect.right-bounds.right,rect.left-bounds.left);
+     }
+     const rect = (range ?? piece.node).getBoundingClientRect(), bounds = transcript.getBoundingClientRect();
+-    if (rect.top < bounds.top || rect.bottom > bounds.bottom) transcript.scrollTop += rect.top - bounds.top - bounds.height / 3;
++    transcript.scrollTop += ChatGeometry.reveal(rect,bounds);
+   }
+ }
+ function chatSelected() {
+@@ -183,11 +183,14 @@ function chatSelected() {
+ }
+ function chatMove(motion,count=1) {
+   const origin = chatPosition;
++  let panned = false;
+   window.ConversationBuffer?.pause();
+   const projection = chatText(), {text} = projection;
+   if(['Down','Up'].includes(motion)) {
+     for(let index=0;index<count;index++){
+-      const next=chatGeometry.move(projection,chatPosition,motion==='Down'?1:-1);
++      const direction=motion==='Down'?1:-1;
++      if(chatGeometry.pan(projection,chatPosition,direction)){panned=true;continue;}
++      const next=chatGeometry.move(projection,chatPosition,direction);
+       if(next===chatPosition)break;
+       chatPosition=next;
+     }
+@@ -197,7 +200,7 @@ function chatMove(motion,count=1) {
+   if (motion === 'End' && chatPosition > Motions.move(text,chatPosition,'Start')) chatPosition = Motions.move(text,chatPosition,'Left');
+   chatPosition = chatOffset(projection,chatPosition,['Left','BackWord','Up','Start','First'].includes(motion));
+   paintChat(); keyboardMode();
+-  if (chatAnchor === null && (motion === 'Last' || motion === 'Down' && chatPosition === origin)) window.ConversationBuffer?.follow();
++  if (chatAnchor === null && (motion === 'Last' || motion === 'Down' && chatPosition === origin && !panned)) window.ConversationBuffer?.follow();
+ }
+ function chatVisual(line = false) {
+   if (chatAnchor !== null && chatLineVisual === line) cancelChatVisual();
+@@ -441,6 +444,7 @@ function chatHalfPage(direction, fraction = 0.5) {
+   if(y>=last&&direction>0)chatPosition=chatOffset(projection,Motions.move(projection.text,projection.pieces.at(-1).end,'Left'),true);
+   transcript.scrollTop+=distance;paintChat(false);
+   const next=projection.pieces.find(p=>p.start<=chatPosition&&p.end>chatPosition),r=rectAt(next).getBoundingClientRect();
++  if(!r.height)return keyboardMode();
+   if(r.top<bounds.top)transcript.scrollTop+=r.top-bounds.top;
+   else if(r.bottom>bounds.bottom)transcript.scrollTop+=Math.min(r.bottom-bounds.bottom,r.top-bounds.top);
+   keyboardMode();
+diff --git a/changelog/2026-12-28-scroll-past-images.md b/changelog/2026-12-28-scroll-past-images.md
+new file mode 100644
+index 0000000..54b9dbc
+--- /dev/null
++++ b/changelog/2026-12-28-scroll-past-images.md
+@@ -0,0 +1 @@
++Move past images, files and tall diagrams with j and k without jumping to the top or skipping content.

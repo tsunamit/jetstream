@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="chat-layout.css">
   <link rel="stylesheet" href="changelog.css">
   <link rel="stylesheet" href="usage.css">
+  <link rel="stylesheet" href="pull-requests.css">
   <link rel="stylesheet" href="notifications.css">
   <link rel="stylesheet" href="settings-file.css">
   <script src="preferences.js"></script>
@@ -67,6 +68,8 @@
   <script defer src="local-find-view.js"></script>
   <script defer src="activity-view.js"></script>
   <script defer src="changelog-view.js"></script>
+  <script defer src="diff-model.js"></script>
+  <script defer src="pull-requests.js"></script>
   <script defer src="usage-state.js"></script>
   <script defer src="usage-view.js"></script>
   <script defer src="crew-pane.js"></script>
@@ -80,7 +83,7 @@
   <div id="window-titlebar" aria-hidden="true">Jetstream</div>
   <main>
     <aside id="navigator" tabindex="0" aria-label="Navigator">
-      <div class="workspace-winbar" id="tree-winbar"><details id="workspace-actions"><summary title="Workspace menu" aria-label="Workspace menu">☰</summary><div class="actions"><button id="new-thread-menu-button" type="button">New thread</button><button id="new-captain-menu-button" type="button">New Captain</button><button id="open-notifications" type="button">Notifications</button><button id="open-usage" type="button">Usage</button><button id="open-settings" type="button" aria-haspopup="dialog">Settings</button><button id="connect" type="button" aria-haspopup="dialog">Connection</button><button id="help" type="button">Shortcuts</button><button id="hide-sidebar" type="button">Hide sidebar</button></div></details><select id="projects" aria-label="Project" disabled></select><button id="find" type="button">Find</button><button id="toggle-tree-options" type="button" title="Tree options, filters and marks" aria-label="Tree options, filters and marks" aria-expanded="false" aria-controls="tree-controls pins activity-links work-tree-button">⋯</button></div>
+      <div class="workspace-winbar" id="tree-winbar"><details id="workspace-actions"><summary title="Workspace menu" aria-label="Workspace menu">☰</summary><div class="actions"><button id="new-thread-menu-button" type="button">New thread</button><button id="new-captain-menu-button" type="button">New Captain</button><button id="open-notifications" type="button">Notifications</button><button id="open-pulls" type="button">Pull requests</button><button id="open-usage" type="button">Usage</button><button id="open-settings" type="button" aria-haspopup="dialog">Settings</button><button id="connect" type="button" aria-haspopup="dialog">Connection</button><button id="help" type="button">Shortcuts</button><button id="hide-sidebar" type="button">Hide sidebar</button></div></details><select id="projects" aria-label="Project" disabled></select><button id="find" type="button">Find</button><button id="toggle-tree-options" type="button" title="Tree options, filters and marks" aria-label="Tree options, filters and marks" aria-expanded="false" aria-controls="tree-controls pins activity-links work-tree-button">⋯</button></div>
       <div class="tree-toolbar"><button id="new-thread-button">New thread</button><button id="work-tree-button">Work tree</button></div>
       <div id="filter-state"><span id="filter-summary"></span><button id="clear-filters" type="button" hidden>Clear filters</button></div>
       <div id="tree-controls" hidden></div>
@@ -299,6 +302,16 @@
     <header><h2 id="usage-title">Usage</h2><span id="usage-status" role="status"></span><button id="refresh-usage" type="button">Refresh</button><button id="close-usage" type="button">Close</button></header>
     <div id="usage-board" tabindex="0" role="region" aria-label="Usage gauges"></div>
     <footer>Limits and credits show what is left; RAM and disk show what is used. <span id="usage-keys"></span> · Esc close</footer>
+  </dialog>
+  <dialog id="pulls" aria-labelledby="pulls-title">
+    <header><h2 id="pulls-title">Pull requests</h2><span id="pulls-status" role="status"></span><span id="pulls-views" role="group" aria-label="Diff view" hidden></span><button id="close-pulls" type="button">Close</button></header>
+    <div id="pulls-list" tabindex="0" role="listbox" aria-label="Open pull requests"></div>
+    <div id="pulls-diff" hidden>
+      <div id="pulls-files-pane"><div class="pulls-bar" id="pulls-files-bar"></div><div id="pulls-files" tabindex="0" role="listbox" aria-label="Changed files"></div></div>
+      <div id="pulls-board-pane"><div class="pulls-bar" id="pulls-board-bar"></div><div id="pulls-board" class="pulls-code" tabindex="0" role="listbox" aria-label="Diff"></div></div>
+    </div>
+    <div id="pulls-help" role="region" aria-label="Keys" hidden></div>
+    <footer><span id="pulls-mode"></span><form id="pulls-search" hidden><label>/<input id="pulls-query" type="search" maxlength="200" autocomplete="off" spellcheck="false" aria-label="Find in this view"></label></form><span id="pulls-message" role="status"></span><span id="pulls-keys"></span><span id="pulls-position"></span></footer>
   </dialog>
   <dialog id="changelog" aria-labelledby="changelog-title">
     <header><h2 id="changelog-title">Changelog · local commit time</h2><span id="changelog-status" role="status"></span><button id="close-changelog" type="button">Close</button></header>

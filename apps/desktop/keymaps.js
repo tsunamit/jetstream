@@ -15,6 +15,7 @@
     chatLayout: ['Chat layout: next', 'navigation', ['<leader>vl']],
     readerWidth: ['Limit reader width: on / off', 'navigation', ['<leader>vw']],
     changelog: ['Changelog', 'navigation', ['<leader>vc']],
+    pulls: ['Pull requests: open list', 'navigation', ['<leader>vp']],
     usage: ['Usage: subscriptions, cloud and devices', 'navigation', ['<leader>vu']],
     settingsFile: ['Settings file: edit with Vim keys', 'navigation', ['<leader>vf']],
     appSettings: ['Settings: theme, font, spacing, chat layout and sounds', 'navigation', ['<leader>vs']],
@@ -210,9 +211,58 @@
     changelogUp:['Changelog: previous change','changelog',['k','<Up>']],
     changelogFirst:['Changelog: first change','changelog',['g','<Home>']],
     changelogLast:['Changelog: last change','changelog',['G','<End>']],
-    changelogOpen:['Changelog: open commit','changelog',['<Enter>']]
+    changelogOpen:['Changelog: open commit','changelog',['<Enter>']],
+    pullListDown:['Pull requests: next','pullList',['j','<Down>','<C-n>']],
+    pullListUp:['Pull requests: previous','pullList',['k','<Up>','<C-p>']],
+    pullListFirst:['Pull requests: first','pullList',['gg','<Home>']],
+    pullListLast:['Pull requests: last','pullList',['G','<End>']],
+    pullListHalfDown:['Pull requests: half page down','pullList',['<C-d>']],
+    pullListHalfUp:['Pull requests: half page up','pullList',['<C-u>']],
+    pullListOpen:['Pull requests: open diff','pullList',['<Enter>','l']],
+    pullListCaptain:['Pull requests: switch between this thread and its Captain','pullList',['c']],
+    pullListAll:['Pull requests: switch between linked and all open','pullList',['a']],
+    pullListFind:['Pull requests: find','pullList',['/']],
+    pullListNextMatch:['Pull requests: next match','pullList',['n']],
+    pullListPreviousMatch:['Pull requests: previous match','pullList',['N']],
+    pullListRefresh:['Pull requests: refresh','pullList',['r']],
+    pullListHelp:['Pull requests: show or hide keys','pullList',['?']],
+    pullListClose:['Pull requests: close','pullList',['q']],
+    diffDown:['Diff: down','pullDiff',['j','<Down>','<C-n>']],
+    diffUp:['Diff: up','pullDiff',['k','<Up>','<C-p>']],
+    diffFirst:['Diff: first line','pullDiff',['gg','<Home>']],
+    diffLast:['Diff: last line','pullDiff',['G','<End>']],
+    diffHalfDown:['Diff: half page down','pullDiff',['<C-d>']],
+    diffHalfUp:['Diff: half page up','pullDiff',['<C-u>']],
+    diffPageDown:['Diff: page down','pullDiff',['<C-f>','<PageDown>']],
+    diffPageUp:['Diff: page up','pullDiff',['<C-b>','<PageUp>']],
+    diffNextChange:['Diff: next hunk','pullDiff',[']c']],
+    diffPreviousChange:['Diff: previous hunk','pullDiff',['[c']],
+    diffNextFile:['Diff: next file','pullDiff',[']f']],
+    diffPreviousFile:['Diff: previous file','pullDiff',['[f']],
+    diffOpen:['Diff: open file, or open and close a fold','pullDiff',['<Enter>']],
+    diffFold:['Diff: toggle fold','pullDiff',['za']],
+    diffFoldOpen:['Diff: open fold','pullDiff',['zo']],
+    diffFoldClose:['Diff: close fold','pullDiff',['zc']],
+    diffFoldOpenAll:['Diff: open all folds','pullDiff',['zR']],
+    diffFoldCloseAll:['Diff: close all folds','pullDiff',['zM']],
+    diffNextView:['Diff: next view, same place','pullDiff',['v']],
+    diffPanes:['Diff: two panes view','pullDiff',['g1']],
+    diffScroll:['Diff: one scroll view','pullDiff',['g2']],
+    diffSplit:['Diff: side by side view','pullDiff',['g3']],
+    diffFind:['Diff: find','pullDiff',['/']],
+    diffNextMatch:['Diff: next match','pullDiff',['n']],
+    diffPreviousMatch:['Diff: previous match','pullDiff',['N']],
+    diffLines:['Diff: select lines','pullDiff',['V']],
+    diffRight:['Diff: scroll right','pullDiff',['zl','<Right>']],
+    diffLeft:['Diff: scroll left','pullDiff',['zh','<Left>']],
+    diffStart:['Diff: scroll to line start','pullDiff',['0']],
+    diffCenter:['Diff: cursor line to middle','pullDiff',['zz']],
+    diffTop:['Diff: cursor line to top','pullDiff',['zt']],
+    diffBottom:['Diff: cursor line to bottom','pullDiff',['zb']],
+    diffHelp:['Diff: show or hide keys','pullDiff',['?']],
+    diffClose:['Diff: back to pull requests','pullDiff',['q']]
   });
-  const views = ['createFields','taskBoard','attentionList','usage','changelog'];
+  const views = ['createFields','taskBoard','attentionList','usage','changelog','pullList','pullDiff'];
   actions.chatFirst[0]='Chat: first loaded character';actions.chatLast[0]='Chat: last loaded character';
   const named = {Space:' ', Esc:'Escape', Enter:'Enter', Left:'ArrowLeft', Right:'ArrowRight', Up:'ArrowUp', Down:'ArrowDown', Backspace:'Backspace', Delete:'Delete', Home:'Home', End:'End', PageUp:'PageUp', PageDown:'PageDown'};
   const defaults = mac => ({version:3, leader:'<Space>', timeout:900, mappings:{...(mac ? {send:['<C-Enter>', '<M-Enter>']} : {})}});
@@ -238,7 +288,7 @@
   }
   function activeScopes(scope) {
     if(scope==='localMatch')return ['localMatch','localWindow'];
-    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','crew','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','crew','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse','pickerPreview',...views].includes(scope) ? ['global'] : [])];
+    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','crew','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','crew','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention','pullDiff'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse','pickerPreview',...views].includes(scope) ? ['global'] : [])];
   }
   const overlapping = new Set();
   for (const scope of ['navigator','chat','crew','composerNormal','createNormal','composer','picker','pickerBrowse','pickerPreview','text','localMatch',...views]) {
@@ -332,7 +382,7 @@
     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
   }
   function continuationGroups(bindings, sequence) {
-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',notifications:'Recent',notificationOpen:'Recent',notificationClear:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',usage:'View',settingsFile:'View',appSettings:'View',connection:'View'};
+    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',notifications:'Recent',notificationOpen:'Recent',notificationClear:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',pulls:'View',usage:'View',settingsFile:'View',appSettings:'View',connection:'View'};
     const groups=new Map();
     for(const binding of continuations(bindings,sequence)){
       const key=binding.keys[sequence.length];

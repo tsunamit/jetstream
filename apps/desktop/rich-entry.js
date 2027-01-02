@@ -56,6 +56,18 @@ function highlight(code, source, language) {
   code.classList.add('hljs');
 }
 
+function highlightLines(lines, language) {
+  const source = lines.join('\n');
+  if (source.length > maxHighlightedSource * 3 || !hljs.getLanguage(language)) return null;
+  const html = DOMPurify.sanitize(hljs.highlight(source, {language, ignoreIllegals:true}).value, {ALLOWED_TAGS:['span'], ALLOWED_ATTR:['class'], ALLOW_DATA_ATTR:false});
+  const open = [];
+  return html.split('\n').map(line => {
+    const start = open.join('');
+    for (const [tag] of line.matchAll(/<\/?span[^>]*>/g)) tag[1] === '/' ? open.pop() : open.push(tag);
+    return start + line + '</span>'.repeat(open.length);
+  });
+}
+
 function button(label, action, scope = () => true) {
   const node = document.createElement('button');
   node.type = 'button';
@@ -433,4 +445,4 @@ async function render(item, threadId, scope = () => true) {
   for(const table of root.querySelectorAll('table'))scrollable(table,'Table · scroll with arrow keys');
   return window.ConversationBuffer.wrapTool(root, item, threadId);
 }
-window.richText = {render,scrollable,live,markdownFragment:text=>liveFragment(text,documentRenderer)};
+window.richText = {render,highlightLines,scrollable,live,markdownFragment:text=>liveFragment(text,documentRenderer)};

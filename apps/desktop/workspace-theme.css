@@ -169,7 +169,7 @@ article header { margin-bottom: 0; color: var(--hl-comment); }
 .markdown .code-block,.markdown .attachment { margin-block: 7px; }
 .markdown pre { padding: 7px 14px; background: #1c2229; }
 .markdown blockquote { border-left: 1px solid var(--hl-nontext); padding: 7px 14px; background: transparent; }
-.markdown .hljs {
+:is(.markdown .hljs, .pulls-code) {
   .hljs-comment, .hljs-quote, .hljs-meta { color: var(--hl-comment); }
   .hljs-keyword, .hljs-selector-tag, .hljs-section, .hljs-variable.language_ { color: var(--hl-info); }
   .hljs-string, .hljs-regexp, .hljs-addition { color: var(--hl-success,var(--hl-select)); }

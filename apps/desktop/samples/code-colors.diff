@@ -1,0 +1,231 @@
+diff --git a/apps/desktop/README.md b/apps/desktop/README.md
+index 808357c..c363d73 100644
+--- a/apps/desktop/README.md
++++ b/apps/desktop/README.md
+@@ -325,7 +325,7 @@ Preview downloads coalesce by account-generation/thread/file metadata. Main perm
+ 
+ **Save file…** uses a native destination picker, without executing or automatically opening files. Allowed extensions are txt, md, csv, json, pdf, png, jpg/jpeg, gif, webp and zip. Downloads are limited to 12 MiB. The authenticated fixed-origin Capy download endpoint returns a presigned URL; only main fetches that URL, without the API key. HTTPS, public pinned DNS and no redirects are enforced on that second request. Keys and presigned URLs never reach the renderer. Unsupported or unavailable media shows a retry/fallback rather than blocking the transcript.
+ 
+-This is not full Capy rich-embed parity: no Drive browser/version links, issue/PR/thread chips, interactive embeds, HTML, SVG previews, video/audio players, PDF viewers, math, syntax highlighting, or arbitrary local files. Mermaid configuration directives, custom CSS, remote images and clickable nodes are intentionally unsupported. HTTPS links open only from an explicit click, not transcript navigation or diagram actions.
++This is not full Capy rich-embed parity: no Drive browser/version links, issue/PR/thread chips, interactive embeds, HTML, SVG previews, video/audio players, PDF viewers, math, or arbitrary local files. Code blocks get syntax colors when the fence names one of highlight.js's common languages and the block is at most 20,000 characters; other blocks stay plain. Mermaid configuration directives, custom CSS, remote images and clickable nodes are intentionally unsupported. HTTPS links open only from an explicit click, not transcript navigation or diagram actions.
+ 
+ Renderer dependencies are pinned and bundled locally. Run `npm run build` after changing `rich-entry.js` or renderer dependencies; `npm run pack` rebuilds automatically. `npm run rich-smoke -- /path/to/screenshots` verifies rendering, code copy, image enlargement, save, hostile fixtures and 640×600 layout. Run routine Electron suites through the verified hidden Mac harness, never on the visible desktop.
+ 
+diff --git a/apps/desktop/appearance.css b/apps/desktop/appearance.css
+index 6463f6d..9c1415e 100644
+--- a/apps/desktop/appearance.css
++++ b/apps/desktop/appearance.css
+@@ -15,7 +15,7 @@
+   --hl-warn: #ffc58a;
+   --hl-statusline: var(--hl-winbar-nc);
+   --hl-winbar-fg: var(--hl-strong);
+-  --orbit-code-block: #b9c7ea;
++  --orbit-code-block: #d3e2ff;
+   --hl-visual: var(--primary);
+   --hl-current-search: var(--primary);
+ }
+@@ -90,7 +90,8 @@
+   #composer.workspace-active { background: var(--orbit-composer); }
+   #composer:not(.workspace-active) #send:enabled { color: var(--muted); background: var(--hl-winbar); }
+   #workspace-message { background: var(--bg); color: var(--ink); }
+-  .markdown pre { background: var(--panel); }
++  .code-block { outline: 1px solid var(--hl-border); outline-offset: -1px; }
++  .markdown pre { background: color-mix(in srgb,#000 55%,var(--hl-normal)); }
+   .markdown tbody tr:nth-child(even) { background: var(--hl-winbar-nc); }
+   #navigator.workspace-active #threads button:focus,
+   #statusline[data-mode]:not([data-mode="visual"]) #mode,
+diff --git a/apps/desktop/package-lock.json b/apps/desktop/package-lock.json
+index c1e2fa5..49c64df 100644
+--- a/apps/desktop/package-lock.json
++++ b/apps/desktop/package-lock.json
+@@ -14,6 +14,7 @@
+         "@codemirror/view": "6.43.15",
+         "@replit/codemirror-vim": "6.4.0",
+         "dompurify": "3.4.18",
++        "highlight.js": "11.13.0",
+         "ipaddr.js": "2.2.0",
+         "jsonc-parser": "3.3.1",
+         "marked": "18.2.1",
+@@ -1984,6 +1985,15 @@
+       "integrity": "sha512-3GKBOn+m2LX9iq+JC1064cSFprJY4jL1jCXTcpnfER5HYE2l/4EfWSGzkPa/ZDBmYI0ZOEj5VHV/eKnPGkHuOg==",
+       "license": "MIT"
+     },
++    "node_modules/highlight.js": {
++      "version": "11.13.0",
++      "resolved": "https://registry.npmjs.org/highlight.js/-/highlight.js-11.13.0.tgz",
++      "integrity": "sha512-eyn4tCkC3kKevzvqd8cCxa2q32BRvWj9unB3+4X+2O1JYYuet+bOcKi5eSmnj/T4efffovvinVoYZa0qO/PgQw==",
++      "license": "BSD-3-Clause",
++      "engines": {
++        "node": ">=20.0.0"
++      }
++    },
+     "node_modules/iconv-lite": {
+       "version": "0.6.3",
+       "resolved": "https://registry.npmjs.org/iconv-lite/-/iconv-lite-0.6.3.tgz",
+diff --git a/apps/desktop/package.json b/apps/desktop/package.json
+index c5aafef..63e5398 100644
+--- a/apps/desktop/package.json
++++ b/apps/desktop/package.json
+@@ -60,6 +60,7 @@
+     "link-sync-smoke": "node web/link-sync-smoke.cjs",
+     "html-smoke": "node web/html-smoke.cjs",
+     "diagrams-smoke": "node web/diagrams-smoke.cjs",
++    "code-smoke": "node web/code-smoke.cjs",
+     "attachments-smoke": "node web/attachments-smoke.cjs",
+     "agent-phase-smoke": "node web/agent-phase-smoke.cjs",
+     "working-crew-smoke": "node web/working-crew-smoke.cjs",
+@@ -94,6 +95,7 @@
+     "@codemirror/view": "6.43.15",
+     "@replit/codemirror-vim": "6.4.0",
+     "dompurify": "3.4.18",
++    "highlight.js": "11.13.0",
+     "ipaddr.js": "2.2.0",
+     "jsonc-parser": "3.3.1",
+     "marked": "18.2.1",
+diff --git a/apps/desktop/rich-entry.js b/apps/desktop/rich-entry.js
+index 30ce312..8d1a794 100644
+--- a/apps/desktop/rich-entry.js
++++ b/apps/desktop/rich-entry.js
+@@ -1,6 +1,7 @@
+ import { marked } from 'marked';
+ import DOMPurify from 'dompurify';
+ import mermaid from 'mermaid';
++import hljs from 'highlight.js/lib/common';
+ import './conversation-buffer.js';
+ 
+ const escape = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+@@ -47,6 +48,13 @@ function diagramSource(source) {
+   return title ? '---\ntitle: ' + JSON.stringify(title) + '\n---\n' + body : body;
+ }
+ 
++const maxHighlightedSource = 20000;
++function highlight(code, source, language) {
++  if (source.length > maxHighlightedSource || !hljs.getLanguage(language)) return;
++  code.innerHTML = DOMPurify.sanitize(hljs.highlight(source, {language, ignoreIllegals:true}).value, {ALLOWED_TAGS:['span'], ALLOWED_ATTR:['class'], ALLOW_DATA_ATTR:false});
++  code.classList.add('hljs');
++}
++
+ function button(label, action, scope = () => true) {
+   const node = document.createElement('button');
+   node.type = 'button';
+@@ -234,6 +242,7 @@ async function render(item, threadId, scope = () => true) {
+     toolbar.className = 'code-toolbar';
+     const language = document.createElement('span');
+     language.textContent = code.className.replace('language-', '') || 'text';
++    highlight(code, source, language.textContent);
+     toolbar.append(language, renderButton('Copy code', async (node, valid) => {
+       await window.desk.copyText(source);
+       if (!valid()) return;
+diff --git a/apps/desktop/web/code-smoke.cjs b/apps/desktop/web/code-smoke.cjs
+new file mode 100644
+index 0000000..36b63ec
+--- /dev/null
++++ b/apps/desktop/web/code-smoke.cjs
+@@ -0,0 +1,71 @@
++'use strict';
++const assert = require('node:assert/strict');
++const {spawn} = require('node:child_process');
++const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
++const {chromium} = require('playwright-core');
++const fixture = require('./chat-fixture.cjs');
++
++const shots = process.argv[2];
++const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(file => fs.existsSync(file));
++const port = 6700 + Math.floor(Math.random() * 400), base = 'http://127.0.0.1:' + port + '/';
++const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-code-'));
++const samples = {
++  ts:['ts', '// Claim the event before charging\nconst claimed = await events.claim(event.id);\nif (!claimed) return ok({ status: 200 });\n\nawait charge(event.order, { source: "webhook", retries: 3 });'],
++  diff:['diff', '@@ -1,2 +1,2 @@\n-await charge(order);\n+await charge(order, { idempotencyKey: id });\n return ok();'],
++  sh:['sh', '# Run the tests\nfor name in api web; do\n  echo "testing $name"\ndone'],
++  json:['json', '{ "theme": "orbit", "volume": 0.5, "sound": true }'],
++  hostile:['html', '<img src=x onerror="window.pwned=1"><script>window.pwned=1</script>'],
++  unknown:['nonsense', 'const plain = "text";'],
++  bare:['', 'const plain = "text";'],
++  huge:['js', 'const value = 1;\n'.repeat(1300).trimEnd()]
++};
++
++(async () => {
++  assert(executablePath, 'Set CHROMIUM_PATH to a Chromium binary.');
++  const host = spawn(process.execPath, [path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + data, '--demo'], {stdio:['ignore', 'ignore', 'inherit'], env:{...process.env, CAPY_API_KEY:'', JETSTREAM_WEB_TOKEN:''}});
++  const browser = await chromium.launch({executablePath, args:['--no-sandbox']});
++  try {
++    for (let i = 0; i < 100; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} await new Promise(resolve => setTimeout(resolve, 100)); }
++    const page = await browser.newPage({viewport:{width:1180, height:1000}}), errors = [];
++    page.setDefaultTimeout(8000);
++    page.on('pageerror', error => errors.push(error.message));
++    const items = Object.entries(samples).map(([id, [language, source]], index) => ({id, source:'assistant', callId:id, text:'Regular text with `inline code` before the block.\n\n```' + language + '\n' + source + '\n```', createdAt:new Date(Date.UTC(2026, 11, 8, 3, index)).toISOString()}));
++    await fixture.install(page, items);
++    await page.goto(base);
++    await page.waitForFunction(count => keyReady && !messageBusy && $('entries').children.length === count, items.length);
++    const code = id => page.locator('[data-message-id="' + id + '"] pre code');
++    for (const [id, [, source]] of Object.entries(samples)) {
++      assert.equal((await code(id).textContent()).trimEnd(), source, id + ' keeps its source');
++      assert.ok(await page.evaluate(source => chatText().text.includes(source), source), id + ' stays one block for the chat cursor');
++    }
++    for (const id of ['ts', 'diff', 'sh', 'json', 'hostile']) assert.ok(await code(id).locator('span').count() > 1, id + ' is highlighted');
++    for (const id of ['unknown', 'bare', 'huge']) assert.equal(await code(id).locator('span').count(), 0, id + ' stays plain');
++    assert.equal(await page.locator('pre code :not(span)').count(), 0);
++    assert.equal(await page.evaluate(() => window.pwned), undefined);
++    for (const theme of ['deep-orbit', 'orbit', 'light-orbit', 'oled', 'tokyo-night', 'classic']) {
++      const result = await page.evaluate(theme => {
++        document.documentElement.dataset.theme = theme;
++        const canvas = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
++        const light = color => {
++          canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1);
++          const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
++          return .2126 * r + .7152 * g + .0722 * b;
++        };
++        const block = document.querySelector('[data-message-id="ts"] pre'), back = light(getComputedStyle(block).backgroundColor);
++        const colors = [...new Set([...document.querySelectorAll('pre code, pre code span')].map(node => getComputedStyle(node).color))];
++        const tokens = new Set([...block.querySelectorAll('code, code span')].map(node => getComputedStyle(node).color));
++        return {tokens:tokens.size, contrast:Math.min(...colors.map(color => { const front = light(color); return (Math.max(front, back) + .05) / (Math.min(front, back) + .05); }))};
++      }, theme);
++      assert.ok(result.tokens >= 4, theme + ' colors the tokens: ' + result.tokens);
++      assert.ok(result.contrast >= 4.5, theme + ' keeps code readable: ' + result.contrast);
++      console.log(theme, JSON.stringify(result));
++      if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.evaluate(() => { transcript.scrollTop = 0; }); await page.waitForTimeout(100); await page.screenshot({path:path.join(shots, theme + '.png')}); }
++    }
++    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
++    await page.locator('[data-message-id="ts"]').getByRole('button', {name:'Copy code', exact:true}).click();
++    await page.locator('[data-message-id="ts"]').getByRole('button', {name:'Copied', exact:true}).waitFor();
++    assert.equal((await page.evaluate(() => navigator.clipboard.readText())).trimEnd(), samples.ts[1]);
++    assert.deepEqual(errors, []);
++    console.log('Code smoke passed.');
++  } finally { await browser.close(); host.kill(); fs.rmSync(data, {recursive:true, force:true}); }
++})().catch(error => { console.error(error); process.exitCode = 1; });
+diff --git a/apps/desktop/workspace-theme.css b/apps/desktop/workspace-theme.css
+index 729d617..95f42d2 100644
+--- a/apps/desktop/workspace-theme.css
++++ b/apps/desktop/workspace-theme.css
+@@ -73,6 +73,7 @@
+   #status-connection, .markdown pre, .markdown tbody tr:nth-child(even), #workspace-message { background: var(--panel); }
+   .markdown th, .code-toolbar, .markdown code, article[data-role="user"] { background: var(--hl-winbar-nc); }
+   .markdown pre code { background: none; color: var(--hl-success); }
++  .markdown pre code.hljs { color: var(--ink); }
+   .markdown th, .markdown code, #thread-code { color: var(--hl-code); }
+   .markdown blockquote { border-color: var(--hl-warn); color: var(--ink); }
+   .markdown strong, .markdown li::marker, #status-connection { color: var(--hl-success); }
+@@ -168,6 +169,16 @@ article header { margin-bottom: 0; color: var(--hl-comment); }
+ .markdown .code-block,.markdown .attachment { margin-block: 7px; }
+ .markdown pre { padding: 7px 14px; background: #1c2229; }
+ .markdown blockquote { border-left: 1px solid var(--hl-nontext); padding: 7px 14px; background: transparent; }
++.markdown .hljs {
++  .hljs-comment, .hljs-quote, .hljs-meta { color: var(--hl-comment); }
++  .hljs-keyword, .hljs-selector-tag, .hljs-section, .hljs-variable.language_ { color: var(--hl-info); }
++  .hljs-string, .hljs-regexp, .hljs-addition { color: var(--hl-success,var(--hl-select)); }
++  .hljs-number, .hljs-literal, .hljs-symbol, .hljs-variable.constant_ { color: var(--hl-warn); }
++  .hljs-title, .hljs-name, .hljs-type, .hljs-built_in { color: var(--hl-code,var(--hl-select)); }
++  .hljs-attr, .hljs-attribute, .hljs-selector-class, .hljs-selector-id { color: var(--hl-marker,var(--hl-info)); }
++  .hljs-deletion { color: var(--hl-error); }
++  .hljs-subst { color: inherit; }
++}
+ .code-toolbar { min-height: var(--bar-height); padding: 2px 14px; }
+ .code-toolbar button { padding-block: 0; }
+ #statusline { min-height: var(--bar-height); max-height: 25vh; height: auto; background: var(--hl-statusline); color: var(--hl-fg); }
+diff --git a/changelog/2026-12-30-syntax-highlighting.md b/changelog/2026-12-30-syntax-highlighting.md
+new file mode 100644
+index 0000000..77e56ba
+--- /dev/null
++++ b/changelog/2026-12-30-syntax-highlighting.md
+@@ -0,0 +1 @@
++Code blocks now have syntax highlighting, and stand out from regular text in the Orbit themes.

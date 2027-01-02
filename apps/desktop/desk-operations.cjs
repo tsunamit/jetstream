@@ -7,6 +7,10 @@ const {isMarkdown} = require('./reference-targets.js');
 const {MAX_BYTES, download, videoType, isHTML, isAudio, isVideo, Previews} = require('./media.cjs');
 const changelog = require('./changelog.cjs');
 const {LinkIndex} = require('./link-index.cjs');
+const {CodeHosts, problems} = require('./code-host.cjs');
+const {githubHost} = require('./code-host-github.cjs');
+const {sampleHost} = require('./demo-pulls.cjs');
+const {Pulls} = require('./pulls.cjs');
 const WorkTree = require('./sidebar-state.js');
 const TaskBoard = require('./task-board.js');
 const Workspace = require('./workspace.cjs');
@@ -14,16 +18,17 @@ const ConversationSettings = require('./conversation-settings.js');
 
 const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
 const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','notifyPermission','notify','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig'];
-const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','not-found','rate-limited'];
+const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','not-found','rate-limited',...Object.keys(problems)];
 const linkSyncEvery = 30 * 60000, linkRetryAfter = 60000;
 const redact = message => message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]');
 
-function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider}) {
+function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider, codeHosts = [githubHost(), sampleHost()]}) {
   const provider = new ProviderSession();
   const previews = new Previews();
   const fixture = demo();
   const attachments = new Map(), creates = new Map(), sends = new Map(), sessionDrafts = new Map();
-  let connection, userConfig, workspaceRead, links;
+  const hosts = new CodeHosts(codeHosts);
+  let connection, userConfig, workspaceRead, links, pulls;
   let readController = new AbortController(), transcriptController = new AbortController();
   let configWrite = Promise.resolve();
 
@@ -93,6 +98,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     const adapter = createAdapter({key:connection.key, mock:connection.demo, fixture, signal:() => readController.signal, transcriptSignal:() => transcriptController.signal, emit});
     provider.use(adapter, Workspace.scope(connection.key, connection.demo));
     links = new LinkIndex(path.join(directory, 'links-' + provider.scope + '.json'));
+    pulls = new Pulls({provider:(...args) => provider.call(...args), hosts});
     creates.clear(); sends.clear(); attachments.clear();
     return connection.status();
   }
@@ -140,6 +146,15 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     providerLimits: service => require('./provider-limits.cjs').limits(service),
     referenceContext: (kind, id) => provider.call('context', kind, id),
     resolveLink,
+    pullRequests: (id, options = {}) => {
+      if (!opaque(id)) throw Error('Invalid conversation ID.');
+      if (!options || Object.entries(options).some(([key, value]) => !['all','refresh'].includes(key) || typeof value !== 'boolean')) throw Error('Invalid pull request options.');
+      return pulls.list(id, options);
+    },
+    pullRequestDiff: id => {
+      if (!opaque(id)) throw Error('Invalid pull request ID.');
+      return pulls.diff(id);
+    },
     threadReadState: async id => {
       if (!opaque(id)) throw Error('Invalid conversation ID.');
       const result = await provider.call('readState', id);
