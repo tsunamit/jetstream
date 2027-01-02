@@ -114,6 +114,7 @@ const outgoing = {
       if(!receipt||typeof receipt.id!=='string'||!receipt.id.length||receipt.id.length>256||typeof receipt.deduped!=='boolean')throw Error('Invalid send receipt. Delivery is uncertain; retry uses the same message ID.');
       noteSent(entry.threadId,entry.createdAt);
       entry.receiptId=receipt.id;entry.delivery=receipt.delivery;
+      if(this.has(entry))this.settle(entry.threadId);
       if(this.has(entry))entry.state='accepted';
       workActivity.accepted(entry.threadId);
       conversationControls.sent(entry);
@@ -157,7 +158,10 @@ const outgoing = {
     const result=await this.act(entry,'send-now','promoting');
     if(!result){if(entry.state==='left')say('The agent already picked it up.',4000);return;}
     if(!this.has(entry))return;
-    entry.receiptId=result.id||entry.receiptId;entry.state='left';this.paint(entry);this.refresh(entry.threadId);
+    entry.receiptId=result.id||entry.receiptId;
+    this.settle(entry.threadId);
+    if(this.has(entry)){entry.state='left';this.paint(entry);}
+    this.refresh(entry.threadId);
     say('Sent now. The current step was interrupted.',4000);
   }
 };
