@@ -137,22 +137,31 @@ function showPage(dialog,status,html,label) {
 }
 function showMarkdown({dialog, heading, close, status, save, target, valid, text}) {
   const toolbar=document.createElement('div'), toggle=document.createElement('button');
-  const preview=document.createElement('div'), editor=document.createElement('textarea');
+  const preview=document.createElement('div'), editor=document.createElement('div');
+  const mode=document.createElement('span');
   const discard=document.createElement('button');
   toolbar.className='markdown-tools';
   preview.className='markdown';
   preview.tabIndex=0;
-  editor.setAttribute('aria-label','Markdown source');
-  editor.value=text;
-  editor.setSelectionRange(0,0);
+  editor.id='markdown-editor';
   editor.hidden=discard.hidden=true;
-  let saved=editor.value;
-  const hint='Save a copy to keep your edits. The attachment stays unchanged.';
-  status.textContent=hint;
+  const vim=new ComposerEngine.Controller(editor,()=>{
+    discard.hidden=true;
+    status.textContent='';
+    draw();
+  },{inputId:'markdown-input',label:()=>'Markdown source',placeholder:()=>'',lineNumbers:true,limit:200000});
+  const source=()=>vim.view?editor.value:text;
+  let saved=text;
+  function draw() {
+    mode.textContent=(editor.hidden?'PREVIEW':vim.mode().toUpperCase())+(source()!==saved?' [+]':'');
+    if(!status.textContent)status.textContent=editor.hidden?'j/k scroll · / search source · e edit · i insert · q close':':preview render · :w save a copy · :wq save and close · :q close';
+  }
+  editor.addEventListener('editor-mode-change',draw);
+  editor.addEventListener('limit',()=>{status.textContent='200,000 character limit. Change canceled.';});
+  dialog.addEventListener('close',()=>vim.remove('markdown'),{once:true});
   const render=()=>{
     try {
-      if(editor.value.length>200000)throw Error('Preview supports up to 200,000 characters.');
-      preview.replaceChildren(richText.markdownFragment(editor.value));
+      preview.replaceChildren(richText.markdownFragment(source()));
       return true;
     } catch(error) {
       status.textContent='Could not preview Markdown. '+error.message;
@@ -166,15 +175,22 @@ function showMarkdown({dialog, heading, close, status, save, target, valid, text
     preview.hidden=editor.hidden;
     editor.hidden=!preview.hidden;
     toggle.textContent=editor.hidden?'Edit':'Preview';
-    (editor.hidden?preview:editor).focus();
-  };
-  editor.oninput=()=>{
-    discard.hidden=true;
-    status.textContent=editor.value===saved?hint:'Unsaved changes';
+    if(editor.hidden)preview.focus();
+    else {
+      if(!vim.view){
+        editor.disabled=false;
+        vim.switchTo('markdown',text);
+      }
+      vim.normal();
+      vim.measure(true);
+    }
+    status.textContent='';
+    draw();
   };
   save.textContent='Save a copy…';
-  save.onclick=async()=>{
-    const copy=editor.value;
+  const write=async(quit=false)=>{
+    if(save.disabled)return;
+    const copy=source();
     save.disabled=true;
     try {
       const result=await desk.media(target.threadId,target.fileId,'save',copy);
@@ -182,26 +198,61 @@ function showMarkdown({dialog, heading, close, status, save, target, valid, text
       if(result.canceled){status.textContent='Save canceled.';return;}
       saved=copy;
       discard.hidden=true;
-      status.textContent=editor.value!==saved?'Unsaved changes':result.downloaded?'Download started.':'Copy saved.';
+      status.textContent=source()!==saved?'Unsaved changes':result.downloaded?'Download started.':'Copy saved.';
+      draw();
+      if(quit && source()===saved)leave();
     }catch(error){status.textContent='Could not save a copy. '+error.message;}
     finally{save.disabled=false;}
   };
+  save.onclick=()=>write();
   discard.textContent='Discard changes';
   const leave=close.onclick;
   discard.onclick=leave;
   close.onclick=()=>{
-    if(editor.value===saved)return leave();
-    status.textContent='Save a copy or discard your changes before closing.';
+    if(source()===saved)return leave();
+    status.textContent='Unsaved changes. :w saves a copy · :q! discards.';
     discard.hidden=false;
   };
-  dialog.oncancel=event=>{event.preventDefault();close.click();};
+  editor.addEventListener('editor-command',event=>{
+    event.preventDefault();
+    const {name,bang}=event.detail;
+    setTimeout(()=>{
+      if(!valid())return;
+      if(name==='preview')toggle.click();
+      else if(name==='quit')bang?leave():close.click();
+      else if(name==='xit' && source()===saved)leave();
+      else write(name!=='write');
+    });
+  });
+  let pendingG=false;
+  preview.onkeydown=event=>{
+    if(event.metaKey||event.altKey||event.isComposing)return;
+    const key=event.ctrlKey?'Ctrl-'+event.key:event.key;
+    const gg=pendingG && key==='g';
+    pendingG=key==='g'&&!gg;
+    if(gg)preview.scrollTop=0;
+    else if(key==='G')preview.scrollTop=preview.scrollHeight;
+    else if(key==='j'||key==='k')preview.scrollTop+=(key==='j'?1:-1)*parseFloat(getComputedStyle(preview).lineHeight);
+    else if(key==='Ctrl-d'||key==='Ctrl-u')preview.scrollTop+=(key==='Ctrl-d'?1:-1)*preview.clientHeight/2;
+    else if(key==='q')close.click();
+    else if(['e','i','/',':'].includes(key)){
+      toggle.click();
+      if(key==='i')vim.insert();
+      else if(key!=='e')vim.key(key);
+    }
+    else if(!pendingG)return;
+    event.preventDefault();
+  };
+  dialog.oncancel=event=>{event.preventDefault();if(!vim.focused())close.click();};
   dialog.onkeydown=event=>{
+    if(event.key==='Escape'&&editor.contains(event.target))event.preventDefault();
     if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save.click();}
   };
   close.textContent='Close';
   dialog.classList.add('markdown-viewer');
-  toolbar.append(heading,toggle,save,close);
+  toolbar.append(mode,heading,toggle,save,close);
   dialog.replaceChildren(toolbar,preview,editor,status,discard);
+  draw();
   preview.focus();
 }
 async function showReferenceView(target, preview = false) {

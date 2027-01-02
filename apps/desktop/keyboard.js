@@ -303,7 +303,7 @@ document.addEventListener('keydown', event => {
   if(localFind.key(event))return;
   const target = event.target;
   let {dialog,inComposer,scope} = effectiveScope(target);
-  if(settingsFile.editor.host.contains(target)) {clearKeySequence();return;}
+  if(settingsFile.editor.host.contains(target) || target.closest('#markdown-editor')) {clearKeySequence();return;}
   if(dialog===referenceDialog && dialog) {
     const token=Keymaps.eventKey(event);
     const binding=keyBindings.find(b=>['back','forward'].includes(b.id)&&b.keys.length===1&&b.keys[0]===token);
