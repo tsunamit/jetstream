@@ -17,7 +17,7 @@
   gap:3px; border:0;
 }
 #threads .thread-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#threads .tree-work-slot { display:flex; flex:0 0 16px; justify-content:center; color:var(--mint); }
+#threads .tree-work-slot { display:flex; flex:0 0 16px; margin-inline-end:3px; justify-content:center; color:var(--mint); }
 #threads [data-kind=project] { color:var(--hl-select); }
 #threads [data-kind=captain] { color:var(--hl-info); }
 #threads [aria-expanded] .thread-name { line-height:var(--row-height)!important; }
