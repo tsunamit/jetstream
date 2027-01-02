@@ -219,6 +219,7 @@
     pullListHalfUp:['Pull requests: half page up','pullList',['<C-u>']],
     pullListOpen:['Pull requests: open diff','pullList',['<Enter>','l']],
     pullListCaptain:['Pull requests: switch between this thread and its Captain','pullList',['c']],
+    pullListAll:['Pull requests: switch between linked and all open','pullList',['a']],
     pullListFind:['Pull requests: find','pullList',['/']],
     pullListNextMatch:['Pull requests: next match','pullList',['n']],
     pullListPreviousMatch:['Pull requests: previous match','pullList',['N']],

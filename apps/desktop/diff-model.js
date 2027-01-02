@@ -1,14 +1,19 @@
 (function (root) {
   const largeFile = 1000;
-  const unquote = name => name.startsWith('"') ? JSON.parse(name) : name.replace(/\t$/, '');
+  const escapes = {a:7, b:8, t:9, n:10, v:11, f:12, r:13};
+  function unquote(name) {
+    if (!name.startsWith('"')) return name.replace(/\t$/, '');
+    const parts = name.replace(/^"|"\t?$/g, '').match(/\\[0-7]{3}|\\.|[^\\]+/g) ?? [], encoder = new TextEncoder();
+    return new TextDecoder().decode(Uint8Array.from(parts.flatMap(part => part[0] !== '\\' ? [...encoder.encode(part)] : /^\\\d/.test(part) ? [parseInt(part.slice(1), 8)] : [escapes[part[1]] ?? part.charCodeAt(1)])));
+  }
   const side = name => { const value = unquote(name); return value === '/dev/null' ? null : value.replace(/^[ab]\//, ''); };
   function parse(source) {
     return source.split(/^(?=diff --git )/m).filter(part => part.startsWith('diff --git ')).map(part => {
       const start = part.search(/^@@ /m), head = start < 0 ? part : part.slice(0, start), patch = start < 0 ? '' : part.slice(start).replace(/\n$/, '');
       const field = name => new RegExp('^' + name + ' (.*)$', 'm').exec(head)?.[1];
-      const from = field('rename from'), to = field('rename to'), names = /^diff --git a\/(.*) b\/(.*)$/m.exec(head);
+      const from = field('rename from'), to = field('rename to'), names = /^diff --git (?:"a\/.*"|a\/.*) ("b\/.*"|b\/.*)$/m.exec(head);
       const before = field('---'), after = field('\\+\\+\\+');
-      const oldPath = from ? unquote(from) : before ? side(before) : names?.[1], path = to ? unquote(to) : after && side(after) || oldPath || names?.[2];
+      const oldPath = from ? unquote(from) : before ? side(before) : names && side(names[1]), path = to ? unquote(to) : after && side(after) || oldPath;
       const status = /^new file mode/m.test(head) ? 'added' : /^deleted file mode/m.test(head) ? 'deleted' : from ? 'renamed' : 'modified';
       const binary = /^(Binary files |GIT binary patch)/m.test(head);
       const lines = hunks(patch).flatMap(hunk => hunk.lines), count = type => lines.filter(line => line.type === type).length;

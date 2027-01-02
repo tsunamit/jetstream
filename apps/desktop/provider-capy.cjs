@@ -2,6 +2,7 @@ const {api} = require('./api.cjs');
 const Workspace = require('./workspace.cjs');
 const {Streams,identifier,cursor} = require('./stream.cjs');
 const Shape = require('./provider-shapes.cjs');
+const {ProviderError} = require('./provider.cjs');
 const threadId = /^jam_[A-Za-z0-9]{26}$/, threadCode = /^[A-Z][A-Z0-9]{0,31}-[0-9]{1,12}$/, issuePages = 25;
 const links = {
   id:'jam_[A-Za-z0-9]{26}',
@@ -9,6 +10,11 @@ const links = {
   urls:['https://(?:www\\.)?capy\\.ai/(?:thread|captain)/(?:(?<id>jam_[A-Za-z0-9]{26})|(?<code>[A-Z][A-Z0-9]{0,31}-[0-9]+))/?'],
   url:'https://capy.ai/thread/{ref}'
 };
+function pullThread(body) {
+  const text=typeof body==='string'?body:'', badge=/<!-- capy-badge:start -->([\s\S]*?)<!-- capy-badge:end -->/.exec(text)?.[1];
+  const match=/https:\/\/(?:www\.)?capy\.ai\/(?:thread|captain)\/(jam_[A-Za-z0-9]{26}|[A-Z][A-Z0-9]{0,31}-[0-9]{1,12})(?![A-Za-z0-9])/.exec(badge??text);
+  return match?.[1]??null;
+}
 const supported = {supported:true};
 const unavailable = reason => ({supported:false,reason});
 const capabilities = demo => ({
@@ -24,7 +30,7 @@ const capabilities = demo => ({
   edit:demo ? unavailable('Connect live to edit a sent message.') : supported,
   links:demo ? unavailable('Connect live to look up thread codes.') : supported,
   subthreads:demo ? unavailable('Connect live to open subagents.') : supported,
-  pullRequests:demo ? supported : unavailable('Live pull requests are not connected yet. The Capy API does not list them or return diffs. Switch to Mock in Connection to try these views with sample pull requests.'),
+  repositories:supported, pullLinks:supported,
   hierarchyKind:'captain-crew', delivery:demo?'local':'queue'
 });
 
@@ -163,10 +169,26 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       }
       return found;
     },
-    pulls:async id => ({items:(await fixture.pulls(id)).map(Shape.pull)}),
-    pullDiff:async id => {
-      const value=await fixture.pullDiff(id);
-      return {id:value.id,files:value.files.map(Shape.pullFile)};
+    repositories:async id => {
+      if(!identifier(id))throw Error('Invalid conversation ID.');
+      if(mock)return {items:fixture.repositories(id)};
+      if(subagents.has(id))throw new ProviderError('unsupported','Open the parent thread to see its pull requests.');
+      const current=client(), [item,projects]=await Promise.all([current.thread(id).catch(error=>{if(error.code!=='not-found')throw error;return current.captain(id);}),current.projects()]);
+      return {items:(projects.items.find(project=>project.id===item.projectId)?.repos??[]).map(entry=>({host:'github.com',repo:entry.repoFullName}))};
+    },
+    linkPulls:async (id,pulls) => {
+      if(!identifier(id))throw Error('Invalid conversation ID.');
+      if(mock){
+        const rows=new Map(fixture.crew(id).map(row=>[row.id,row]));
+        return {items:pulls.flatMap(pull=>{const owner=fixture.pullOwner(pull);return owner?[Shape.pullLink({pullId:pull.id,threadId:owner,threadCode:rows.get(owner)?.code,threadTitle:rows.get(owner)?.title,related:rows.has(owner)})]:[];})};
+      }
+      const current=client(), captain=await current.captain(id).catch(error=>{if(error.code!=='not-found')throw error;return null;});
+      const rows=captain?[captain,...(await current.crew(id)).items]:[await current.thread(id)];
+      return {items:pulls.flatMap(pull=>{
+        const link=pullThread(pull.body);if(!link)return [];
+        const row=rows.find(row=>row.id===link||row.code&&row.code===link);
+        return row||threadId.test(link)?[Shape.pullLink({pullId:pull.id,threadId:row?.id??link,threadCode:row?.code,threadTitle:row?.title??row?.name,related:Boolean(row)})]:[];
+      })};
     },
     attachment:(id,fileId,loadSignal) => api(key,fetcher,AbortSignal.any([signal(),loadSignal])).attachment(id,fileId),
     stream:(input,page='') => channel(page).start({...input,scope:Workspace.scope(key,mock),key,mock,demoFetch,...(subagents.has(input.id)?{path:'subagents/'+input.id+'/stream'}:{})}),

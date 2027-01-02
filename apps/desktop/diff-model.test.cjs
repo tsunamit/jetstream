@@ -1,9 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const D = require('./diff-model.js');
-const {demo} = require('./demo.cjs');
-const {capyProvider} = require('./provider-capy.cjs');
-const {ProviderSession} = require('./provider.cjs');
 
 const source = `diff --git a/a.js b/a.js
 index 1..2 100644
@@ -64,19 +61,8 @@ test('folds hide rows, and hunk movement crosses files and stops on closed folds
   const closed = open(); closed.hunks.add('0:0');
   assert.deepEqual(D.nextChange(files, 'panes', closed, {f:0, h:1, l:1}, -1), {f:0, h:0, l:null});
 });
-test('sample pull requests follow the thread or Captain, and live mode explains itself', async () => {
-  const session = new ProviderSession(), make = mock => capyProvider({key:'', mock, fixture:demo(), signal:() => new AbortController().signal, emit() {}, fetcher:() => assert.fail('no request')});
-  session.use(make(true), 'demo');
-  const owners = async id => [...new Set((await session.call('pulls', id)).items.map(item => item.threadId))].sort();
-  assert.deepEqual(await owners('t1'), ['t1']); assert.deepEqual(await owners('c2'), ['c2','t6']); assert.deepEqual(await owners('t4'), []);
-  for (const {id, fileCount, additions} of (await session.call('pulls', 't1')).items) {
-    const diff = await session.call('pullDiff', id), loaded = D.load(diff.files);
-    assert.equal(diff.files.length, fileCount);
-    assert.equal(loaded.flatMap(file => file.hunks.flatMap(hunk => hunk.lines)).filter(line => line.type === '+').length, additions);
-  }
-  const mixed = (await session.call('pullDiff', 'pull-41')).files;
-  assert.deepEqual([...new Set(mixed.map(file => file.status))].sort(), ['added','deleted','modified','renamed']);
-  assert.ok(mixed.some(file => file.binary)); assert.deepEqual([...D.folds(D.load(mixed)).files].map(f => mixed[f].path), ['apps/desktop/package-lock.json']);
-  session.use(make(false), 'live');
-  await assert.rejects(session.call('pulls', 't1'), {code:'unsupported', message:/not connected yet/});
+test('quoted names, including letters git writes as octal, are read back', () => {
+  const quoted = 'diff --git "a/caf\\303\\251 \\"x\\".md" "b/caf\\303\\251 \\"x\\".md"\n';
+  assert.equal(D.parse(quoted + 'index 1..2 100644\n--- "a/caf\\303\\251 \\"x\\".md"\n+++ "b/caf\\303\\251 \\"x\\".md"\n@@ -1 +1 @@\n-a\n+b\n')[0].path, 'café "x".md');
+  assert.equal(D.parse(quoted + 'new file mode 100644\nindex 0..0\n')[0].path, 'café "x".md');
 });

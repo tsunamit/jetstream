@@ -84,8 +84,9 @@ function demo() {
     pin: (id, value) => { find(id); if (value) pinned.add(id); else pinned.delete(id); },
     addCrew: (captainId, id) => { find(captainId); return change(id, {parentId:captainId}); },
     removeCrew: (captainId, id) => change(id, {parentId:undefined}),
-    pulls: id => { find(id); return pulls.list([...sessionThreads, ...sessionCaptains].filter(item => item.id === id || item.parentId === id)); },
-    pullDiff: id => pulls.diff(id),
+    repositories: id => pulls.repository(find(id).projectId),
+    pullOwner: pull => pulls.owner(pull),
+    crew: id => [...sessionThreads, ...sessionCaptains].filter(item => item.id === id || item.parentId === id),
     projects: () => ({ items: projects }),
     threads: (id, cursor) => ({
       items: id === 'p1' && cursor ? threads.filter(item => item.id === 't5') : [...sessionThreads, ...sessionCaptains].filter(item => item.projectId === id && item.id !== 't5'),

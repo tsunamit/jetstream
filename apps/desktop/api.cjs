@@ -55,6 +55,7 @@ function api(key, fetcher = fetch, signal) {
     projects: () => request('projects'),
     captains: cursor => request('captains', {limit:30, cursor}),
     captain: id => request('captains/' + messages(id).slice(8)),
+    crew: id => request('captains/' + messages(id).slice(8) + '/crew'),
     models: () => request('models'),
     balance: () => request('usage/balance'),
     docks: () => request('docks'),

@@ -12,7 +12,7 @@ mainFiles.add('desk-operations.cjs');
 mainFiles.add('link-index.cjs');
 mainFiles.add('task-board.js');
 mainFiles.add('diff-model.js');
-mainFiles.add('demo-pulls.cjs');
+for (const name of ['demo-pulls.cjs','pulls.cjs','code-host.cjs','code-host-github.cjs','code-host-memory.cjs']) mainFiles.add(name);
 function classify(name) {
   if (typeof name !== 'string' || path.basename(name) !== name) return null;
   if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.css$/.test(name)) return 'style';

@@ -22,6 +22,7 @@
 .pulls-counts{white-space:nowrap;color:var(--hl-comment)}
 .pulls-added{color:var(--hl-success,var(--hl-select))}
 .pulls-deleted{color:var(--hl-error)}
+.pulls-remark{margin:0;padding:10px;color:var(--hl-comment);max-width:80ch}
 .pulls-empty{margin:0;padding:14px 10px;color:var(--hl-comment);max-width:80ch}
 #pulls-diff{display:grid;grid-template-columns:minmax(24ch,min(42ch,30%)) minmax(0,1fr);min-height:0}
 #pulls[data-view=scroll] #pulls-diff{grid-template-columns:minmax(0,1fr)}

@@ -5,6 +5,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {chromium} = require('playwright-core');
+const {createDesk} = require('../desk-operations.cjs');
+const {branchProvider, forgeHost, notesHost} = require('../pull-fixtures.cjs');
+const {memoryProvider} = require('../provider-memory.cjs');
 
 const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(file => fs.existsSync(file));
 const shots = process.argv[2], port = 4398, base = 'http://127.0.0.1:' + port + '/';
@@ -43,6 +46,8 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-pulls-'));
     await press('Space', 'v', 'p'); await page.locator('.pulls-row').first().waitFor();
     await press('c'); await page.waitForFunction(() => pullView.scope.id === 'c1' && pullView.items.length === 1);
     await press('c'); await page.waitForFunction(() => pullView.scope.id === 't1' && pullView.items.length === 2);
+    await press('a'); await page.waitForFunction(() => pullView.all && pullView.items.length === 6); assert.match(await page.locator('#pulls').innerText(), /All open pull requests · sample\/jetstream[\s\S]*No linked thread/); await shot('list-all');
+    await press('a'); await page.waitForFunction(() => !pullView.all && pullView.items.length === 2);
 
     await press('Enter'); await page.waitForFunction(() => pullView.mode === 'diff');
     let now = await at(); assert.deepEqual([now.view, now.pane, now.focus, now.f], ['panes', 'files', 'pulls-files', 0]);
@@ -110,13 +115,21 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-pulls-'));
       if (id === 'c2') { assert.equal(await page.locator('.pulls-row').count(), 3); await shot('list-captain'); }
       await press('q'); assert.equal(await page.evaluate(() => document.activeElement.dataset.id), id, 'focus returns to the tree');
     }
-    await page.evaluate(() => { providerInfo.capabilities.pullRequests = {supported:false, reason:'Live pull requests are not connected yet.'}; return pullView.open(); });
-    assert.match(await page.locator('.pulls-empty').innerText(), /not connected yet/); await press('q');
-    await page.evaluate(() => { providerInfo.capabilities.pullRequests = {supported:true}; return pullView.open(); });
+    for (const [name, createAdapter, id, expected] of [['a provider that links by branch', branchProvider, 'codex_1', /Pull requests[\s\S]*1 open[\s\S]*Change from the local agent/], ['a provider without links', () => memoryProvider({emit() {}}), 't1', /All open pull requests · team\/tools\/notes[\s\S]*Tidy the notes[\s\S]*does not link pull requests/]]) {
+      const other = createDesk({directory:data, restart:'Restart', publish() {}, saveFile() {}, platform:() => ({}), createAdapter, codeHosts:[forgeHost(), notesHost()]});
+      other.useConnection({key:'', demo:true, generation:0, status() { return {}; }}); other.changed();
+      await page.route('**/desk/pullRequest*', async route => { const args = route.request().postDataJSON().args.slice(0, -1), operation = route.request().url().split('/').at(-1); if (operation === 'pullRequests') args[0] = id; await route.fulfill({json:await other.invoke(operation, args)}); });
+      await page.evaluate(() => pullView.open()); await page.waitForFunction(() => !pullView.message); assert.match(await page.locator('#pulls').innerText(), expected, name); await shot(name.replaceAll(' ', '-'));
+      await press('Enter'); await page.waitForFunction(() => pullView.mode === 'diff'); assert.match(await page.locator('#pulls-board').innerText(), /let new = 2/); await press('q', 'q');
+      await page.unroute('**/desk/pullRequest*');
+    }
+    await page.route('**/desk/pullRequests', route => route.fulfill({json:{error:'GitHub CLI is not signed in.', code:'signed-out'}}));
+    await page.evaluate(() => pullView.open()); await page.waitForFunction(() => pullView.failure); assert.match(await page.locator('.pulls-empty').innerText(), /not signed in/); await shot('signed-out');
+    await page.unroute('**/desk/pullRequests'); await press('r'); await page.waitForFunction(() => pullView.items.length === 3);
     await page.setViewportSize({width:390, height:760}); await page.locator('.pulls-row').first().waitFor(); await shot('narrow-list');
     await press('Enter'); await page.waitForFunction(() => pullView.mode === 'diff');
     for (const view of ['1', '2', '3']) { await press('g', view); assert.equal(await page.evaluate(() => $('pulls').scrollWidth <= $('pulls').clientWidth && $('pulls-board').scrollWidth <= $('pulls-board').clientWidth), true); await shot('narrow-' + view); }
     assert.deepEqual(errors, []);
-    console.log('PASS pull requests: list, three views, same line across views, folds, hunks, files, find, yank, large, binary, renamed and deleted files, narrow screens · ' + speed.toFixed(1) + ' ms a line');
+    console.log('PASS pull requests: list, three views, same line across views, folds, hunks, files, find, yank, large, binary, renamed and deleted files, other providers and hosts, errors, narrow screens · ' + speed.toFixed(1) + ' ms a line');
   } finally { await browser.close(); host.kill(); fs.rmSync(data, {recursive:true, force:true}); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

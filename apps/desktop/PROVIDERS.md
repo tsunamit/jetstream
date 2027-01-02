@@ -35,11 +35,38 @@ Preload transports plain `{value}` / `{error,code}` envelopes; the renderer's `c
 | Capability | `{supported:boolean, reason?:string}` for send, stream, read, models, create, hierarchy, attachments, activity history, links, subthreads and runtime; model selection/state add their semantics. The UX disables unsupported model/read actions, prevents creation submission, explains unavailable functions, and omits unsupported captain controls and fixture-only historical counts. Main independently enforces capabilities. |
 | Links | Provider context has `links`, or `null`: `{id, code?, urls, url?}`. `id` and `code` are regular expression sources for conversation IDs and short codes; a `prefix` group in `code` is matched against project codes. `urls` match a web address without its query and name an `id` or `code` group. `url` is the web address with `{ref}` in place of the ID or code, used for copied links and the browser fallback. |
 | Link lookup | `context(kind,id)` returns the conversation for a `thread`, `captain` or `code`, and throws `not-found` when there is none. `linkMatches() → [{code,id}]` supplies matches for the saved index. Return only pairs the backend states. Shared code owns the index, sync timing and opening. The facade's `resolveLink(code)` returns `{item}` or `{url}`. |
-| Pull requests | `pulls(conversationId) → {items:[{id,repo,number,title,branch,base,draft,updatedAt,additions,deletions,fileCount,threadId,threadCode?,threadTitle?}]}` returns open pull requests for a conversation and, for a Captain, its crew. `pullDiff(id) → {id,files:[{path,oldPath?,status,binary,additions,deletions,patch}]}`. `status` is `added`, `modified`, `deleted` or `renamed`. `patch` holds only the `@@` hunks, as GitHub's pull request files API returns them. Capability `pullRequests` is demo-only for Capy: its public API has no pull request list or diff. |
+| Repositories | `repositories(conversationId) → {items:[{host,repo}]}`, capability `repositories`. Names the code a conversation works on, such as `{host:'github.com', repo:'owner/name'}`. Throw `unsupported` when there is none to name. |
+| Pull request links | `linkPulls(conversationId, pulls) → {items:[{pullId,threadId,threadCode?,threadTitle?,related}]}`, capability `pullLinks`. Says which of these pull requests belong to which conversation. `related` is true for the conversation itself and, for a Captain, its crew. How to match is up to the provider: Capy reads the thread link in the description. Without this capability the list shows every open pull request and the provider's reason. |
 | Subthreads | A provider with capability `subthreads` returns them from `context('thread', id)` with `readOnly:true` when they cannot take messages. The shell turns off Reply and keeps them out of the thread list. |
 | Error | Bounded preload errors preserve a safe message and a code: `unsupported`, `stale`, `invalid`, `unauthorized`, `forbidden`, `not-found`, `rate-limited`, or generic `provider`. Existing actionable Capy validation errors remain intact; transport bodies and credentials are not exposed. |
 
 Facade methods are `info`, `workspace`, `workspaceSettings`, `saveWorkspaceSettings`, `taskBoard`, `saveTaskBoard`, `projects`, `conversations`, `content`, `send`, `models`, `creationOptions`, `createConversation`, `createCaptain` (capability `captainCreation`), `metadata`, `capacity`, `readState`, `markRead`, `reference`, `resolveLink`, `pulls`, `pullDiff`, `activity`, `stream`, `ack`, `cancelContent`, and `onStream`.
+
+## Code hosts
+
+A code host lists a repository's open pull requests and returns their diffs. It knows nothing about conversations. An agent provider knows conversations, and nothing about how to read a pull request. `pulls.cjs` joins the two for the `pullRequests` and `pullRequestDiff` operations.
+
+```mermaid
+flowchart LR
+  UI[Pull request view] --> Join[pulls.cjs]
+  Join -->|repositories, linkPulls| Agent[Agent provider]
+  Join -->|pulls, diff| Hosts[code-host.cjs]
+  Hosts --> GitHub[code-host-github.cjs, runs gh]
+  Hosts --> Memory[code-host-memory.cjs, samples and tests]
+```
+
+| Part | Contract |
+| --- | --- |
+| Host adapter | `{host, name, pulls(repo), diff(repo, number)}`. `host` is the address in `repositories`, such as `github.com`. Add one to `codeHosts` in `createDesk`. |
+| `pulls(repo)` | `{items:[{number,title,branch,base,draft,fork,updatedAt,additions,deletions,fileCount,body,url?}], more?}`. Open ones only. `more` means the list was cut. `body` goes to `linkPulls` and never to the renderer. |
+| `diff(repo, number)` | `{files:[{path,oldPath?,status,binary,additions,deletions,patch}]}`. `status` is `added`, `modified`, `deleted` or `renamed`. `patch` holds only the `@@` hunks. |
+| Identity | `host/repo#number`, such as `github.com/owner/name#12`. Shared code builds and checks it. `repo` can have more than two parts. |
+| Errors | `CodeHostError` with `not-installed`, `signed-out`, `no-access`, `rate-limited`, `offline`, `too-large`, `unsupported`, `not-found` or `failed`. The adapter writes the message, without raw tool output. |
+| View | `pulls(conversationId, {all?,refresh?}) → {items,linked,all,total,repositories,notes}` and `pullDiff(id) → {id,files}`. Each item adds `threadId?`, `threadCode?` and `threadTitle?`. The renderer never looks at the provider or host. |
+
+`pull-contract.test.cjs` runs the same checks on every provider and host. Add new ones to its two lists.
+
+**Agents on this computer** fit without changing the contract. Their thread has a folder, so `repositories` reads that folder's `origin` remote and `linkPulls` matches pull requests on its current branch, skipping forks. The wrapper that sends calls to Capy or to an agent by thread ID needs one line for each method.
 
 ## Stream contract
 
