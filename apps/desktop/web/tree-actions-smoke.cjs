@@ -207,7 +207,9 @@ if (process.argv[2] === '--host') {
     await press('u'); await said(/^Undid column move/); assert.deepEqual(await labels(), {Doing:'a cap'});
     await press('Space', 'k'); await page.waitForFunction(() => workActivity.dialog.open && !workActivity.loading); await press('u');
     assert.deepEqual(await labels(), {Doing:'a'}, 'undo on the board also undoes a tree move'); await press('q');
-    await focus('a'); await press('u'); await said(/^Undid column move/); await press('u'); await said(/^Undid column move/); assert.deepEqual(await labels(), {});
+    const undone = count => page.waitForFunction(left => treeActions.undos.length === left && !treeActions.busy, count);
+    const undos = await page.evaluate(() => treeActions.undos.length);
+    await focus('a'); await press('u'); await undone(undos - 1); await press('u'); await undone(undos - 2); assert.deepEqual(await labels(), {});
     await context.route('**/desk/saveTaskBoard', route => route.abort()); await press('b', '5'); await said(/^Board not saved/);
     await context.unroute('**/desk/saveTaskBoard'); await press('u'); await said(/^Undid column move/); assert.deepEqual(await labels(), {});
     assert.deepEqual(await calls(), [], 'board columns never write to Capy');
