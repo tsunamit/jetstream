@@ -17,9 +17,9 @@ const pullView = {
     this.dialog.showModal();
     await this.load();
   },
-  conversation(id) {
+  conversation(id, code) {
     const data = workTree.state.data.threads.length ? workTree.state.data : this.known ?? workTree.state.data;
-    return [...data.captains, ...data.threads].find(item => item.id === id) ?? null;
+    return [...data.captains, ...data.threads].find(item => id ? item.id === id : code && item.code === code) ?? null;
   },
   async load(refresh = false) {
     const request = ++this.request, scope = this.scope;
@@ -266,8 +266,8 @@ const pullView = {
 
   select(index) { this.index = Math.max(0, Math.min(index, this.items.length - 1)); this.render(); },
   owner(item) {
-    if (!item.threadId) return '';
-    const known = this.conversation(item.threadId);
+    if (!item.threadId && !item.threadCode) return '';
+    const known = this.conversation(item.threadId, item.threadCode);
     return [item.threadCode ?? known?.code, item.threadTitle ?? (known && titleOf(known))].filter(Boolean).join(' · ') || 'Linked to another thread';
   },
   label(item) { return ['#' + item.number, item.title, item.branch, this.owner(item)].join(' '); },

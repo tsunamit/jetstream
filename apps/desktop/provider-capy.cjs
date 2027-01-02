@@ -187,7 +187,7 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       return {items:pulls.flatMap(pull=>{
         const link=pullThread(pull.body);if(!link)return [];
         const row=rows.find(row=>row.id===link||row.code&&row.code===link);
-        return row||threadId.test(link)?[Shape.pullLink({pullId:pull.id,threadId:row?.id??link,threadCode:row?.code,threadTitle:row?.title??row?.name,related:Boolean(row)})]:[];
+        return [Shape.pullLink({pullId:pull.id,threadId:row?.id??(threadId.test(link)?link:undefined),threadCode:row?.code??(threadCode.test(link)?link:undefined),threadTitle:row?.title??row?.name,related:Boolean(row)})];
       })};
     },
     attachment:(id,fileId,loadSignal) => api(key,fetcher,AbortSignal.any([signal(),loadSignal])).attachment(id,fileId),

@@ -15,7 +15,7 @@ const {branchProvider, forgeHost, notesHost} = require('./pull-fixtures.cjs');
 
 const jam = letter => 'jam_' + letter.repeat(26), badge = id => '<!-- capy-badge:start -->\n<a href="https://capy.ai/thread/' + id + '">Open</a>\n<!-- capy-badge:end -->';
 const row = (number, body, extra = {}) => ({number, title:'Change ' + number, headRefName:'branch-' + number, baseRefName:'main', isDraft:false, isCrossRepository:false, updatedAt:'2027-01-0' + number + 'T00:00:00Z', additions:1, deletions:1, changedFiles:1, url:'https://github.com/team/app/pull/' + number, body, ...extra});
-const rows = [row(1, 'Mentions https://capy.ai/thread/' + jam('B') + '\n' + badge(jam('A'))), row(2, badge(jam('B')), {isDraft:true}), row(3, badge(jam('C'))), row(4, badge(jam('Z'))), row(5, 'No link')];
+const rows = [row(1, 'Mentions https://capy.ai/thread/' + jam('B') + '\n' + badge(jam('A'))), row(2, badge(jam('B')), {isDraft:true}), row(3, badge(jam('C'))), row(4, badge(jam('Z'))), row(5, 'No link'), row(6, badge('APP-9'))];
 const patch = 'diff --git a/a.js b/a.js\n--- a/a.js\n+++ b/a.js\n@@ -1 +1 @@\n-a\n+b\n';
 const gh = calls => async args => { calls?.push(args); return args[1] === 'list' ? JSON.stringify(rows) : patch; };
 const thread = (letter, extra = {}) => ({id:jam(letter), projectId:'p1', title:'Thread ' + letter, status:'idle', ...extra});
@@ -52,7 +52,7 @@ for (const [name, {make, id, linked}] of Object.entries(providers)) test('provid
   if (linked) {
     const pulls = (await new CodeHosts(everyHost()).pulls(items[0])).items, links = (await adapter.linkPulls(id, pulls)).items;
     assert.ok(links.some(link => link.related && link.threadId === id));
-    for (const link of links) { assert.ok(pulls.some(pull => pull.id === link.pullId)); assert.equal(typeof link.threadId, 'string'); assert.equal(typeof link.related, 'boolean'); }
+    for (const link of links) { assert.ok(pulls.some(pull => pull.id === link.pullId)); assert.ok(link.threadId || link.threadCode); assert.equal(typeof link.related, 'boolean'); }
   }
   const {list, diff} = desk(t, make, everyHost()), {value} = await list(id);
   assert.equal(value.linked, linked); assert.ok(value.items.length); assert.equal(value.all, !linked);
@@ -73,7 +73,7 @@ test('a Captain lists its own and its crew’s pull requests, and the rest stay 
   const calls = [], {list} = desk(t, providers.Capy.make, [githubHost({gh:gh(calls)})]), numbers = value => value.items.map(item => item.number);
   const one = (await list(jam('A'))).value; assert.deepEqual(numbers(one), [1], 'a link in the text does not count when Capy’s badge names the thread');
   const crew = (await list(jam('C'))).value; assert.deepEqual(numbers(crew), [3, 2, 1]); assert.deepEqual(crew.items.map(item => item.threadTitle), ['Thread C', 'Thread B', 'Thread A']);
-  const all = (await list(jam('A'), {all:true})).value; assert.deepEqual(numbers(all), [5, 4, 3, 2, 1]); assert.deepEqual(all.items.slice(0, 2).map(item => item.threadId), [undefined, jam('Z')]);
+  const all = (await list(jam('A'), {all:true})).value; assert.deepEqual(numbers(all), [6, 5, 4, 3, 2, 1]); assert.deepEqual(all.items.slice(0, 3).map(item => [item.threadId, item.threadCode]), [[undefined, 'APP-9'], [undefined, undefined], [jam('Z'), undefined]], 'a link by code still counts as linked');
   assert.equal(calls.length, 1, 'switching lists reuses a recent answer'); await list(jam('A'), {refresh:true}); assert.equal(calls.length, 2);
   assert.match((await list(jam('E'))).error, /no repository/);
 });
