@@ -71,6 +71,7 @@ async function latency(page, key, changed) {
     let now = await state(page);
     assert.equal(now.open, 0);
     const firstTitle = now.title;
+    assert.equal(await page.evaluate(() => document.getAnimations().filter(item => item.animationName?.startsWith('start-mark')).length), 0, 'the start mark stops once a thread is open');
 
     results.treeMoveMs = await latency(page, 'j', () => document.querySelectorAll('#threads button')[1] === document.activeElement);
     now = await state(page);
