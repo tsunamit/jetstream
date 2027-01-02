@@ -37,6 +37,13 @@ test('reordering keeps hidden threads in place and new threads on top of a sorte
   const first = step(board('', ''), 'abc', 'reorder', 0, 2, -1);
   assert.deepEqual(shown(first, 'nabc'), ['nacb', '']);
 });
+test('assigning puts threads at the end of a column, and the first column clears the label', () => {
+  const place = (value, ids, column) => TaskBoard.assign(value, TaskBoard.groups(value, rows('abxy')), ids, column);
+  const value = place(board('', 'xy', ''), ['b', 'x'], 2);
+  assert.deepEqual(shown(value, 'abxy'), ['a', 'y', 'bx']);
+  assert.deepEqual(shown(place(value, ['y'], 2), 'abxy'), ['a', '', 'bxy']);
+  assert.deepEqual(shown(place(value, ['b'], 0), 'abxy'), ['ab', 'y', 'x']);
+});
 test('columns can be added, renamed and removed; removing one unlabels its threads', () => {
   let value = TaskBoard.addColumn(board('', 'a'), 0, ' Blocked ');
   assert.deepEqual(value.columns.map(column => column.name), ['C0', 'Blocked', 'C1']);

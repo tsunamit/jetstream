@@ -171,6 +171,7 @@ Live sessions use a dedicated work-tree sidebar. **Filters** expands its control
 | `r` | Rename |
 | `v` | Select the row and move on; `Esc` clears |
 | `c` / `C` | Assign to a captain / move out of its captain |
+| `b` | Move to a task board column: press its number, or type part of its name |
 | `gx` | Open the thread in Capy |
 | `s` | Stop the agent |
 | `y` | Yank the Capy link; `Space y` copies it to the system clipboard |

@@ -131,6 +131,7 @@
     treeRename:['Tree: rename','navigator',['r']],
     treeSelect:['Tree: select row and move on','navigator',['v']],
     treeAssign:['Tree: assign to captain','navigator',['c']],
+    treeBoard:['Tree: move to task board column','navigator',['b']],
     treeLeave:['Tree: move out of captain','navigator',['C']],
     treeSource:['Tree: open in source app','navigator',['gx']],
     treeStop:['Tree: stop agent','navigator',['s']],

@@ -195,6 +195,23 @@ if (process.argv[2] === '--host') {
     await focus('d'); await press('v', 'v'); await drag('a', 'e', 'after'); await said(/^Moved 2 threads · /); assert.equal(await ids(), 'b c e d a cap');
     await press('u'); await said(/^Undid move/); assert.equal(await ids(), 'b d a c e cap'); await calls();
 
+    const labels = () => page.evaluate(() => Object.fromEntries(workActivity.tasks.columns.map(column => [column.name, column.items.join(' ')]).filter(([, items]) => items)));
+    await focus('a'); await press('b'); await menu.waitFor(); assert.match(await page.locator('#tree-menu [aria-selected=true]').innerText(), /^Next/); await shot('board-column');
+    await press('1'); assert.match(await page.locator('#tree-menu-learn').innerText(), /already here/); await press('Escape'); assert.equal(await focused(), 'a');
+    await press('b', '3'); await said(/^Moved FIX-1 · to Doing · u undo$/); assert.deepEqual(await labels(), {Doing:'a'}); assert.equal(await focused(), 'a');
+    await focus('cap'); await press('m'); await menu.waitFor(); await page.keyboard.type('board'); await press('Enter');
+    await page.locator('#tree-menu-title', {hasText:'Move FIX-C to'}).waitFor(); await page.keyboard.type('doi'); await press('Enter'); await said(/^Moved FIX-C · to Doing/);
+    assert.deepEqual(await labels(), {Doing:'a cap'});
+    await focus('d'); await press('v', 'v', 'b'); await menu.waitFor(); await press('2'); await said(/^Moved 2 threads · to Next/);
+    assert.deepEqual(await labels(), {Next:'d a', Doing:'cap'}); assert.equal(await page.locator('.tree-selected').count(), 0);
+    await press('u'); await said(/^Undid column move/); assert.deepEqual(await labels(), {Doing:'a cap'});
+    await press('Space', 'k'); await page.waitForFunction(() => workActivity.dialog.open && !workActivity.loading); await press('u');
+    assert.deepEqual(await labels(), {Doing:'a'}, 'undo on the board also undoes a tree move'); await press('q');
+    await focus('a'); await press('u'); await said(/^Undid column move/); await press('u'); await said(/^Undid column move/); assert.deepEqual(await labels(), {});
+    await context.route('**/desk/saveTaskBoard', route => route.abort()); await press('b', '5'); await said(/^Board not saved/);
+    await context.unroute('**/desk/saveTaskBoard'); await press('u'); await said(/^Undid column move/); assert.deepEqual(await labels(), {});
+    assert.deepEqual(await calls(), [], 'board columns never write to Capy');
+
     await calls();
     await focus('a'); await press('C'); await said(/^Not under a captain/);
     await press('E'); await focus('crew'); await press('m'); await menu.waitFor();

@@ -15,6 +15,8 @@ const treeMenu = {
   inside(event) { const box = this.dialog.getBoundingClientRect(); return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom; },
   key(event) {
     if (event.isComposing || event.keyCode === 229) return;
+    const quick = !this.edit && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !$('tree-menu-query').value ? this.rows.findIndex(row => row.quick && row.key === event.key) : -1;
+    if (quick >= 0) { event.preventDefault(); this.index = quick; this.render(); this.commit(); return; }
     const action = viewKey(event, ['picker']), step = {pickerNext:1, pickerPrevious:-1}[action];
     if (!step && action !== 'pickerOpen') return;
     event.preventDefault();
@@ -67,7 +69,7 @@ const treeMenu = {
     const query = $('tree-menu-query');
     query.value = edit ?? ''; query.placeholder = placeholder; query.setAttribute('aria-label', placeholder); query.maxLength = 200;
     $('tree-menu-list').hidden = this.edit;
-    $('tree-menu-keys').textContent = this.edit ? 'Enter save · Esc cancel' : [viewHint([[['pickerNext', 'pickerPrevious'], 'move'], [['pickerOpen'], 'run']]), 'Esc close'].filter(Boolean).join(' · ');
+    $('tree-menu-keys').textContent = this.edit ? 'Enter save · Esc cancel' : [viewHint([[['pickerNext', 'pickerPrevious'], 'move'], [['pickerOpen'], 'run']]), rows.some(row => row.quick) && 'number picks', 'Esc close'].filter(Boolean).join(' · ');
     this.render();
     const box = $('navigator').getBoundingClientRect(), top = at?.top ?? anchor?.getBoundingClientRect().top ?? box.top;
     this.dialog.showModal();
@@ -100,6 +102,7 @@ const treeActions = {
     if (!items.length) return 'choose a thread first';
     if (['treeMoveUp', 'treeMoveDown', 'treeSelect', 'open'].includes(id)) return '';
     if (['treeCopyLink', 'treeYankLink'].includes(id)) return providerInfo?.links?.url ? '' : 'this source has no link';
+    if (id === 'treeBoard') return items.some(item => item.archived) ? 'unarchive first' : '';
     if (id === 'markUnread') return capability('read').supported ? '' : capability('read').reason;
     if (id === 'treeSource') return demoMode ? 'connect live first' : !providerInfo?.links?.url ? 'this source has no link' : items.length > 1 ? 'one thread at a time' : '';
     if (!capability('manage').supported) return capability('manage').reason || 'not available from this provider';
@@ -114,7 +117,7 @@ const treeActions = {
     if (treeMenu.dialog.open) return;
     const reason = this.blocked(id, items);
     if (reason) { say(reason[0].toUpperCase() + reason.slice(1) + '.', 4000); return; }
-    const writes = ['treePin', 'treeArchive', 'treeRename', 'treeAssign', 'treeLeave', 'treeStop', 'treeUndo', 'treeMoveUp', 'treeMoveDown'].includes(id);
+    const writes = ['treePin', 'treeArchive', 'treeRename', 'treeAssign', 'treeBoard', 'treeLeave', 'treeStop', 'treeUndo', 'treeMoveUp', 'treeMoveDown'].includes(id);
     if (writes && this.busy) { say('Wait for the last tree change to finish.', 3000); return; }
     if (writes) this.busy = true;
     try { await this[id](items); }
@@ -168,6 +171,7 @@ const treeActions = {
       add(group, 'treePin', pinned ? 'Unpin' : 'Pin to top', undefined, true);
       if (one) add(group, 'treeRename', 'Rename…');
       add(group, 'markUnread', 'Mark unread');
+      add(group, 'treeBoard', 'Move to board column…');
       add(group, 'treeAssign', 'Assign to captain…');
       if (items.some(item => item.parentId)) add(group, 'treeLeave', 'Move out of ' + this.captainName(items));
       if (one) add(group, 'treeSource', 'Open ' + (one.isCaptain ? 'captain' : 'thread') + ' in ' + (providerInfo?.name || 'source'));
@@ -296,6 +300,35 @@ const treeActions = {
     if (!choice) return;
     if (choice === 'none') return this.treeLeave(items);
     return this.reassign(items, choice, 'Assigned', 'to ' + rows.find(row => row.value === choice).label);
+  },
+  async treeBoard(items) {
+    const origin = this.rowId(), board = workActivity, loading = board.loadTasks();
+    if (!board.tasks) await loading;
+    const usable = () => { if (!board.tasks || board.locked) throw Error(board.tasksError || 'The task board has not loaded.'); };
+    usable();
+    const place = id => board.tasks.columns[Math.max(0, board.tasks.columns.findIndex(column => column.items.includes(id)))].name;
+    const names = board.tasks.columns.map(column => column.name), here = new Set(items.map(item => place(item.id)));
+    const next = here.size === 1 ? (names.indexOf([...here][0]) + 1) % names.length : 0;
+    const rows = names.map((name, index) => {
+      const key = index < 9 ? String(index + 1) : '';
+      return {value:name, label:name, key, quick:Boolean(key), start:index === next, hint:key ? 'Press ' + key + ' to pick ' + name : 'Press Enter to pick ' + name, off:here.size === 1 && here.has(name) ? 'already here' : ''};
+    });
+    const choice = await treeMenu.open({title:'Move ' + this.label(items) + ' to', rows, placeholder:'Find a column', anchor:this.row(origin)});
+    this.resume(origin);
+    if (!choice) return;
+    await loading; usable();
+    const target = name => board.tasks.columns.findIndex(column => column.name === name);
+    if (target(choice) < 0) throw Error('The ' + choice + ' column changed. Try again.');
+    const before = board.tasks, prior = new Map(items.map(item => [item, place(item.id)]));
+    this.selected.clear(); this.paint();
+    const saving = board.assign(items, target(choice)), after = JSON.stringify(board.tasks);
+    this.remember({label:'column move', run:async () => {
+      if (JSON.stringify(board.tasks) === after) { board.tasks = before; board.undos.pop(); await board.storeTasks(); }
+      else for (const [item, name] of prior) await board.assign([item], Math.max(0, target(name)));
+      return {done:items, failed:[]};
+    }});
+    await saving;
+    this.report('Moved', {done:items, failed:[]}, 'to ' + choice);
   },
   treeLeave(items) {
     const crew = items.filter(item => item.parentId);
