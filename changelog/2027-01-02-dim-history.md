@@ -1,1 +1,1 @@
-Try Dim past messages in Settings to make the latest chat message stand out.
+Older messages dim at the bottom of chat and return to full brightness when you scroll up.

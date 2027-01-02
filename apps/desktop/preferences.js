@@ -31,7 +31,6 @@
     letterSpacing:{label:'Letter spacing', values:ids(letterSpacings), fallback:'standard'},
     lineHeight:{label:'Line height in percent', min:80, max:140, fallback:100},
     chatLayout:{label:'Chat layout', values:ids(chatLayouts), fallback:'bubbles'},
-    dimHistory:{label:'Dim past messages', values:[true, false], fallback:false},
     limitReaderWidth:{label:'Center the chat and reply on wide windows', values:[true, false], fallback:true},
     readerWidth:{label:'Maximum reader width in characters', min:60, max:160, fallback:100},
     workingSpinner:{label:'Working spinner', values:['full-square', 'wingtip'], fallback:'full-square'}

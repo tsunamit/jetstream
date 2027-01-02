@@ -15,7 +15,6 @@
         "letterSpacing": {"enum": ["narrow", "standard", "wide"]},
         "lineHeight": {"type": "integer", "minimum": 80, "maximum": 140},
         "chatLayout": {"enum": ["compact", "bubbles", "cards", "page"]},
-        "dimHistory": {"type": "boolean"},
         "limitReaderWidth": {"type": "boolean"},
         "readerWidth": {"type": "integer", "minimum": 60, "maximum": 160},
         "workingSpinner": {"enum": ["full-square", "wingtip"]}
