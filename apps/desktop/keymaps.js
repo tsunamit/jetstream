@@ -77,6 +77,8 @@
   };
   Object.assign(actions, {
     chatReference:['Chat: open reference','chat',['gd']],
+    chatDocument:['Chat: open Markdown side pane','windows',['<leader>wv','<C-w>v']],
+    closeDocument:['Window: close Markdown side pane','windows',['<leader>wc','<C-w>c']],
     chatHalfDown:['Chat: half-page down','chat',['<C-d>']], chatHalfUp:['Chat: half-page up','chat',['<C-u>']],
     chatLeft:['Chat: previous character','chat',['h']], chatRight:['Chat: next character','chat',['l']],
     chatDown:['Chat: next logical line','chat',['j']], chatUp:['Chat: previous logical line','chat',['k']],

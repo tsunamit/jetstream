@@ -1,1 +1,1 @@
-Press Space w v in a Markdown attachment to edit beside a live preview, then Space w c to close the focused pane.
+Open a Markdown attachment beside chat with gd. Press Space w h to return to chat and Space w c to close the pane.

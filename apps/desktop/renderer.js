@@ -242,6 +242,7 @@ const keyboardMode = () => {
     connection:demoMode ? 'DEMO' : $('connection-state').textContent
   };
   if(resolved.scope==='separator'){status.mode='RESIZE';status.position='Arrows resize · Shift: 40px · Home/End bounds';status.pane=document.activeElement.getAttribute('aria-label');}
+  if(document.activeElement.closest('#markdown-sidecar')){status.mode='MARKDOWN';status.pane='document';status.position='Leader w h · return to chat';}
   if(creating){status.context=newThread.place();if(resolved.scope==='createOptions')status.position='j/k move · Enter change · x reset · i write';}
   if(resolved.scope==='attention'){
     const attention=typeof workActivity!=='undefined'?workActivity.attention:null;
@@ -722,6 +723,7 @@ function updateBlocker(includeDrafts = true) {
   return '';
 }
 async function changeConnection(action) {
+  if(markdownSidecar?.dirty()){ $('connection-mode').value=demoMode?'mock':'live'; throw Error('Save or discard your Markdown edits before switching connections.'); }
   if (changingConnection || pending || newThread.busy) { $('connection-mode').value = demoMode ? 'mock' : 'live'; throw Error('Wait for the active send or creation before switching.'); }
   changingConnection = true;
   if (thread) drafts.set(thread.id, draft.value);
