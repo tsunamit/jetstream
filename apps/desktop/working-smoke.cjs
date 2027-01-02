@@ -26,11 +26,16 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     assert.equal(await page.locator('[data-id="fresh"] .work-indicator').getAttribute('aria-hidden'),'true');
     const native=await page.locator('[data-id="fresh"] .work-indicator').boundingBox();assert.equal(native.width,16);assert.equal(native.height,16);
     const ember=page.locator('[data-id="fresh"] .work-indicator path');
-    const firstFrame=await ember.getAttribute('d');
+    const sparkFrame=await ember.evaluateAll(paths=>paths.map(path=>[path.getAttribute('fill'),path.getAttribute('d')]));
+    assert.deepEqual(sparkFrame.map(([fill])=>fill),['#1558ac','#198ad6','#31d1ef','#b3fff9','#749cff']);
     await page.evaluate(()=>$('open-settings').click());
     const embers=page.getByRole('radio',{name:'Embers'}),fullSquare=page.getByRole('radio',{name:'Full square'}),wingtip=page.getByRole('radio',{name:'Wingtip'});
+    assert.equal(await page.getByRole('radio',{name:'Spark Trail'}).isChecked(),true);
+    assert.deepEqual(await page.locator('#spinner-options label:has(input[value="spark-trail"]) path').evaluateAll(paths=>paths.map(path=>[path.getAttribute('fill'),path.getAttribute('d')])),sparkFrame);
+    await embers.check();
     assert.equal(await embers.isChecked(),true);
-    assert.equal(await page.locator('#spinner-options path').getAttribute('d'),firstFrame);
+    const firstFrame=await ember.getAttribute('d');
+    assert.equal(await page.locator('#spinner-options label:has(input[value="embers"]) path').getAttribute('d'),firstFrame);
     await fullSquare.check();
     const grid=await page.locator('[data-id="fresh"] .work-indicator').evaluate(n=>({frame:n.dataset.frame,text:n.textContent,dots:[...n.querySelectorAll('rect')].map(dot=>['x','y','width','height','opacity'].map(key=>Number(dot.getAttribute(key))))}));
     assert.equal(grid.frame,'0');assert.equal(grid.text,'');
