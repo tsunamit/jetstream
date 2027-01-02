@@ -61,6 +61,7 @@
   const folds = files => ({files:new Set(files.flatMap((file, f) => size(file) > largeFile ? [f] : [])), hunks:new Set()});
   const hunkKey = (f, h) => f + ':' + h;
   function note(file) {
+    if (file.note) return file.note;
     if (file.binary) return 'Binary file. There is no text to compare.';
     if (file.hunks.length) return '';
     if (file.status === 'renamed') return 'Renamed from ' + file.oldPath + '. The content did not change.';

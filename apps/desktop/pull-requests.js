@@ -1,5 +1,5 @@
 const pullView = {
-  request:0, mode:'list', scope:null, home:null, items:[], index:0, diffs:new Map(), opened:null, view:'panes', pane:'diff',
+  request:0, mode:'list', scope:null, home:null, items:[], notes:[], index:0, diffs:new Map(), opened:null, view:'panes', pane:'diff',
   query:'', search:null, help:false, count:'', message:'',
   views:{panes:'Two panes', scroll:'One scroll', split:'Side by side'},
   async open() {
@@ -23,14 +23,14 @@ const pullView = {
   },
   async load() {
     const request = ++this.request, scope = this.scope;
-    this.items = []; this.index = 0; this.diffs.clear(); this.failure = '';
+    this.items = []; this.notes = []; this.index = 0; this.diffs.clear(); this.failure = '';
     this.say('Loading…'); this.render(); this.focus();
     const support = capability('pullRequests');
     try {
       if (!support.supported) throw Error(support.reason);
-      const {items} = await client.pulls(scope.id);
+      const {items, notes = []} = await client.pulls(scope.id);
       if (request !== this.request || !this.dialog.open) return;
-      this.items = items; this.say('');
+      this.items = items; this.notes = notes; this.say('');
     } catch (error) {
       if (request !== this.request) return;
       this.failure = error.message; this.say('');
@@ -46,7 +46,7 @@ const pullView = {
       try {
         const {files} = await client.pullDiff(item.id);
         if (request !== this.request || !this.dialog.open) return;
-        if (!files.length) { this.say('This pull request changes no files.'); return this.render(); }
+        if (!files.length) { this.say(item.problem ?? 'This pull request changes no files.'); return this.render(); }
         const loaded = DiffModel.load(files);
         this.diffs.set(item.id, {item, files:loaded, folds:DiffModel.folds(loaded), places:new Map(), f:0, x:0, rows:[], cursor:0, anchor:null, newer:true, version:0});
       } catch (error) { if (request === this.request) { this.say(error.message); this.render(); } return; }
@@ -251,7 +251,7 @@ const pullView = {
   yankable(target) { return this.dialog.open && [this.list, this.fileList, this.board].includes(target); },
   async yank(system) {
     let text, name;
-    if (this.mode === 'list') { const item = this.items[this.index]; text = item && item.repo + '#' + item.number; name = text; }
+    if (this.mode === 'list') { const item = this.items[this.index]; text = item && (item.number ? item.repo + '#' + item.number : item.branch); name = text; }
     else if (this.pane === 'files') { text = this.opened.files[this.opened.f].path; name = text; }
     else {
       const diff = this.opened, [from, to] = this.selected(), rows = diff.rows.slice(from, to + 1);
@@ -267,7 +267,7 @@ const pullView = {
   },
 
   select(index) { this.index = Math.max(0, Math.min(index, this.items.length - 1)); this.render(); },
-  label(item) { return '#' + item.number + ' ' + item.title + ' ' + [item.threadCode, item.threadTitle].filter(Boolean).join(' '); },
+  label(item) { return (item.number ? '#' + item.number + ' ' : item.branch + ' ') + item.title + ' ' + [item.threadCode, item.threadTitle].filter(Boolean).join(' '); },
   node(tag, className, text) { const element = document.createElement(tag); if (className) element.className = className; if (text !== undefined) element.textContent = text; return element; },
   counts(item) {
     const node = this.node('span', 'pulls-counts');
@@ -278,6 +278,20 @@ const pullView = {
   age(value) {
     const minutes = Math.max(0, Math.round((Date.now() - Date.parse(value)) / 60000));
     return minutes < 60 ? minutes + 'm ago' : minutes < 1440 ? Math.round(minutes / 60) + 'h ago' : Math.round(minutes / 1440) + 'd ago';
+  },
+  machine(item) {
+    if (!item.machine) return null;
+    const {state, seenAt} = item.machine, seen = this.age(seenAt), node = this.node('span', 'pulls-machine', state === 'live' ? 'live' : (state === 'asleep' ? 'machine asleep' : 'machine not reachable') + ' · last known diff, ' + seen);
+    node.dataset.state = state; return node;
+  },
+  unpushed(item) {
+    const {commits = 0, files = 0} = item.local ?? {}, parts = [commits && commits + (commits === 1 ? ' commit' : ' commits') + ' not pushed', files && files + (files === 1 ? ' file' : ' files') + ' not committed'].filter(Boolean);
+    return parts.length ? this.node('span', 'pulls-local', parts.join(', ')) : null;
+  },
+  localNames:{unpushed:['not pushed', 'Has commits that are not pushed'], uncommitted:['not committed', 'Changed on the machine since the last commit'], untracked:['untracked', 'New on the machine and not added to git']},
+  local(file) {
+    if (!file.local) return [];
+    const [name, title] = this.localNames[file.local], node = this.node('span', 'pulls-local', name); node.title = title; return [node];
   },
   render() {
     if (!this.dialog.open) return;
@@ -290,16 +304,18 @@ const pullView = {
   renderList() {
     const {scope} = this;
     $('pulls-title').textContent = 'Pull requests · ' + [scope.code, titleOf(scope)].filter(Boolean).join(' ');
-    $('pulls-status').textContent = this.failure || this.message.startsWith('Loading') ? '' : this.items.length + ' open' + (scope.isCaptain ? ' · Captain and crew' : '');
+    $('pulls-status').textContent = this.failure || this.message.startsWith('Loading') ? '' : this.items.filter(item => item.number).length + ' open' + (this.items.some(item => !item.number) ? ' · ' + this.items.filter(item => !item.number).length + ' without a pull request' : '') + (scope.isCaptain ? ' · Captain and crew' : '');
     this.list.replaceChildren(...this.items.map((item, index) => {
       const row = this.node('div', 'pulls-row'); row.id = 'pulls-item-' + index; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', String(index === this.index));
-      const title = this.node('span', 'pulls-name', item.title), state = this.node('span', 'pulls-state', item.draft ? 'draft' : 'open'); state.dataset.draft = item.draft;
+      const title = this.node('span', 'pulls-name', item.title), state = this.node('span', 'pulls-state', !item.number ? 'no PR' : item.draft ? 'draft' : 'open'); state.dataset.draft = item.draft || !item.number;
       const owner = this.node('span', 'pulls-owner', [item.threadCode, item.threadTitle].filter(Boolean).join(' · ')); owner.title = owner.textContent;
-      row.append(this.node('span', 'pulls-number', '#' + item.number), title, state, this.counts(item), this.node('span', 'pulls-size', item.fileCount + (item.fileCount === 1 ? ' file' : ' files')), this.node('span', 'pulls-age', this.age(item.updatedAt)), owner);
+      const facts = this.node('span', 'pulls-facts'), sub = this.node('div', 'pulls-sub'); sub.append(owner, facts); facts.append(...[this.unpushed(item), this.machine(item)].filter(Boolean));
+      row.append(this.node('span', 'pulls-number', item.number ? '#' + item.number : '–'), title, state, this.counts(item), this.node('span', 'pulls-size', item.fileCount + (item.fileCount === 1 ? ' file' : ' files')), this.node('span', 'pulls-age', this.age(item.updatedAt)), sub);
       row.onclick = () => { this.index = index; this.openDiff(); };
       return row;
     }));
-    if (!this.items.length && !this.message) {
+    if (!this.failure) for (const note of this.notes) this.list.append(this.node('p', 'pulls-remark', note));
+    if (!this.items.length && !this.message && (this.failure || !this.notes.length)) {
       const hint = scope.parentId && !this.failure ? ' Press ' + primaryMappingLabel('pullListCaptain') + ' to see its Captain’s pull requests.' : '';
       this.list.append(this.node('p', 'pulls-empty', this.failure || (scope.isCaptain ? 'No open pull requests for this Captain or its crew.' : 'No open pull requests for this thread.') + hint));
     }
@@ -308,8 +324,8 @@ const pullView = {
   },
   renderHead() {
     const {item, files} = this.opened;
-    $('pulls-title').textContent = '#' + item.number + ' ' + item.title;
-    const status = $('pulls-status'); status.replaceChildren(item.branch + ' → ' + item.base + ' · ' + files.length + ' files ', this.counts(item));
+    $('pulls-title').textContent = (item.number ? '#' + item.number + ' ' : '') + item.title;
+    const status = $('pulls-status'); status.replaceChildren(item.branch + ' → ' + item.base + ' · ' + files.length + (files.length === 1 ? ' file ' : ' files '), this.counts(item), ...[this.machine(item), this.unpushed(item)].filter(Boolean).flatMap(node => [' · ', node]));
     $('pulls-views').replaceChildren(...Object.entries(this.views).map(([name, label]) => {
       const button = this.node('button', '', label); button.type = 'button'; button.tabIndex = -1; button.setAttribute('aria-pressed', String(name === this.view));
       button.title = label + keyHint({panes:'diffPanes', scroll:'diffScroll', split:'diffSplit'}[name]);
@@ -335,7 +351,7 @@ const pullView = {
       this.filesFor = diff;
       this.fileList.replaceChildren(...diff.files.map((file, f) => {
         const row = this.node('div', 'pulls-file'); row.id = 'pulls-file-' + f; row.setAttribute('role', 'option');
-        row.append(this.status(file), this.fileName(file), file.binary ? this.node('span', 'pulls-counts', 'bin') : this.counts(file));
+        row.append(this.status(file), this.fileName(file), file.binary ? this.node('span', 'pulls-counts', 'bin') : this.counts(file), ...this.local(file));
         row.onclick = () => { this.pane = 'files'; this.file(f); };
         return row;
       }));
@@ -349,10 +365,11 @@ const pullView = {
     if (this.view === 'split') {
       const before = this.node('span', '', file.status === 'added' ? 'old · no file' : 'old · ' + (file.oldPath ?? file.path)), after = this.node('span', '', file.status === 'deleted' ? 'new · deleted' : 'new · ' + file.path);
       before.toggleAttribute('data-active', this.pane === 'diff' && !diff.newer); after.toggleAttribute('data-active', this.pane === 'diff' && diff.newer);
+      after.append(...this.local(file).flatMap(node => [' · ', node]));
       bar.replaceChildren(before, after);
     } else {
       const name = this.node('span', '', (file.oldPath ? file.oldPath + ' → ' : '') + file.path); name.toggleAttribute('data-active', this.pane === 'diff');
-      bar.replaceChildren(this.status(file), name, this.counts(file));
+      bar.replaceChildren(this.status(file), name, this.counts(file), ...this.local(file));
     }
     if (!rows.length) return;
     const height = this.lineHeight(), first = Math.max(0, Math.floor(this.board.scrollTop / height) - 8), last = Math.min(rows.length, first + Math.ceil((this.board.clientHeight || innerHeight) / height) + 17);
@@ -377,7 +394,7 @@ const pullView = {
     node.id = 'pulls-line-' + index; node.dataset.index = index; node.setAttribute('role', 'option');
     if (row.type === 'file') {
       const closed = diff.folds.files.has(row.f), size = DiffModel.size(file);
-      node.append(this.node('span', 'pulls-arrow', closed ? '▸' : '▾'), this.status(file), this.node('span', 'pulls-full', (file.oldPath ? file.oldPath + ' → ' : '') + file.path), file.binary ? this.node('span', 'pulls-counts', 'binary') : this.counts(file));
+      node.append(this.node('span', 'pulls-arrow', closed ? '▸' : '▾'), this.status(file), this.node('span', 'pulls-full', (file.oldPath ? file.oldPath + ' → ' : '') + file.path), file.binary ? this.node('span', 'pulls-counts', 'binary') : this.counts(file), ...this.local(file));
       if (closed && size) node.append(this.node('span', 'pulls-folded', size.toLocaleString() + (size === 1 ? ' line' : ' lines') + ' folded' + (size > DiffModel.largeFile ? ' · large file' : '')));
     } else if (row.type === 'hunk') {
       const hunk = file.hunks[row.h], closed = diff.folds.hunks.has(DiffModel.hunkKey(row.f, row.h)), range = hunk.header.slice(0, hunk.header.indexOf('@@', 2) + 2);
@@ -431,7 +448,7 @@ const pullView = {
       if (line?.change && line.change[0] < line.change[1]) ranges[line.type === '+' ? 'pulls-add' : 'pulls-delete'].push(this.range(node, ...line.change));
     }
     if (this.query) {
-      const hosts = this.mode === 'list' ? this.list.querySelectorAll('.pulls-row > :is(.pulls-number,.pulls-name,.pulls-owner)') : this.pane === 'files' ? this.fileList.querySelectorAll('.pulls-path > span') : this.lines.querySelectorAll('.pulls-text > span:first-child, .pulls-full, .pulls-range, .pulls-section');
+      const hosts = this.mode === 'list' ? this.list.querySelectorAll('.pulls-row :is(.pulls-number,.pulls-name,.pulls-owner)') : this.pane === 'files' ? this.fileList.querySelectorAll('.pulls-path > span') : this.lines.querySelectorAll('.pulls-text > span:first-child, .pulls-full, .pulls-range, .pulls-section');
       for (const node of hosts) for (const match of LocalFind.matches(node.textContent, this.query, 50)) ranges[node.closest('[aria-selected=true]') ? 'local-find-current' : 'local-find-all'].push(this.range(node, match.start, match.end));
     }
     for (const [name, list] of Object.entries(ranges)) CSS.highlights.set(name, new Highlight(...list.filter(Boolean)));

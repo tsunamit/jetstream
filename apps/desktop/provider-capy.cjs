@@ -11,7 +11,7 @@ const links = {
 };
 const supported = {supported:true};
 const unavailable = reason => ({supported:false,reason});
-const capabilities = demo => ({
+const capabilities = (demo, work) => ({
   send:supported, stream:supported, read:supported, manage:supported, hierarchy:supported, attachments:supported,
   models:demo ? unavailable('Use Connect live to load models. Demo choices stay offline.') : supported,
   create:supported, createModel:supported, createCaptain:supported, createMachineSize:supported, captainCreation:supported,
@@ -24,11 +24,11 @@ const capabilities = demo => ({
   edit:demo ? unavailable('Connect live to edit a sent message.') : supported,
   links:demo ? unavailable('Connect live to look up thread codes.') : supported,
   subthreads:demo ? unavailable('Connect live to open subagents.') : supported,
-  pullRequests:demo ? supported : unavailable('Live pull requests are not connected yet. The Capy API does not list them or return diffs. Switch to Mock in Connection to try these views with sample pull requests.'),
+  pullRequests:demo || work ? supported : unavailable('Live pull requests are not connected yet. The Capy API does not list them or return diffs. Switch to Mock in Connection to try these views with sample pull requests.'),
   hierarchyKind:'captain-crew', delivery:demo?'local':'queue'
 });
 
-function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoFetch, fetcher = (...args) => fetch(...args)}) {
+function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoFetch, work, fetcher = (...args) => fetch(...args)}) {
   const shared = new Streams({emit,fetcher}), channels = new Map();
   const channel = page => {
     if(!channels.has(page))channels.set(page,new Streams({emit:batch=>emit(batch,page),fetcher,shared}));
@@ -44,7 +44,7 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
     return Shape.conversation({...item,status:item.status==='done'?'idle':item.status,title:item.title||'Subagent '+item.subagentPath,isCaptain:false,readOnly:true});
   };
   return {
-    id:'capy', name:mock?'Capy demo':'Capy', links, capabilities:capabilities(mock),
+    id:'capy', name:mock?'Capy demo':'Capy', links, capabilities:capabilities(mock,work),
     workspace:async () => {
       const value=await (mock ? fixture.activity() : Workspace.workspace(client()));
       return {projects:value.projects.map(Shape.project),threads:value.threads.map(Shape.conversation),captains:value.captains.map(Shape.conversation),activity:value.activity,pinned:value.pinned??null};
@@ -163,9 +163,14 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
       }
       return found;
     },
-    pulls:async id => ({items:(await fixture.pulls(id)).map(Shape.pull)}),
+    pulls:async id => {
+      if(!identifier(id))throw Error('Invalid conversation ID.');
+      if(subagents.has(id))return {items:[],notes:['A subagent’s machine reports under its parent thread.']};
+      const {items,notes=[]}=mock?{items:await fixture.pulls(id)}:await work.list(client(),id);
+      return {items:items.map(Shape.pull),notes};
+    },
     pullDiff:async id => {
-      const value=await fixture.pullDiff(id);
+      const value=await (mock?fixture.pullDiff(id):work.diff(client(),id));
       return {id:value.id,files:value.files.map(Shape.pullFile)};
     },
     attachment:(id,fileId,loadSignal) => api(key,fetcher,AbortSignal.any([signal(),loadSignal])).attachment(id,fileId),

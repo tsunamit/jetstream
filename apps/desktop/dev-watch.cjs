@@ -13,6 +13,8 @@ mainFiles.add('link-index.cjs');
 mainFiles.add('task-board.js');
 mainFiles.add('diff-model.js');
 mainFiles.add('demo-pulls.cjs');
+mainFiles.add('work-store.cjs');
+mainFiles.add('work-pulls.cjs');
 function classify(name) {
   if (typeof name !== 'string' || path.basename(name) !== name) return null;
   if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.css$/.test(name)) return 'style';

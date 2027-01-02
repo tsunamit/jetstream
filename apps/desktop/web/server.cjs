@@ -13,6 +13,8 @@ const {saveName} = require('../media.cjs');
 const {UserConfig} = require('../user-config.cjs');
 const {watch} = require('../dev-watch.cjs');
 const {build: buildBundles} = require('../dev-build.cjs');
+const {WorkStore} = require('../work-store.cjs');
+const {TokenCheck, listen: listenForWork} = require('./work-receiver.cjs');
 
 const option = (name, fallback) => process.argv.find(arg => arg.startsWith('--' + name + '='))?.slice(name.length + 3) ?? fallback;
 const host = option('host', process.env.JETSTREAM_WEB_HOST || '127.0.0.1');
@@ -29,6 +31,10 @@ const environmentKey = liveAllowed ? process.env.CAPY_API_KEY ?? '' : '';
 delete process.env.CAPY_API_KEY;
 const liveRefused = 'Live mode needs an access token when the web host listens beyond localhost. Restart it with JETSTREAM_WEB_TOKEN (24+ characters).';
 
+const workHost = option('work-host', process.env.JETSTREAM_WORK_HOST || ''), workPort = Number(option('work-port', process.env.JETSTREAM_WORK_PORT || 4311));
+const workCheck = workHost ? new TokenCheck({issuer:option('work-issuer', process.env.JETSTREAM_WORK_ISSUER || ''), audience:option('work-audience', process.env.JETSTREAM_WORK_AUDIENCE || 'jetstream')}) : null;
+const workStore = new WorkStore();
+
 const clients = new Set();
 const pages = new Map();
 let connection, userConfig, version = Date.now().toString(36);
@@ -39,6 +45,7 @@ const broadcast = (event, data) => {
 const requireLive = () => { if (!liveAllowed) throw Error(liveRefused); };
 const desk = createDesk({
   directory:dataDirectory,
+  workStore,
   restart:'Restart the web host',
   publish:(batch, page) => pages.get(page)?.write('event: stream\ndata: ' + JSON.stringify(batch) + '\n\n'),
   saveFile:({id, fileId, file, edited}) => ({download:edited ? null : '/desk/download?id=' + encodeURIComponent(id) + '&file=' + encodeURIComponent(fileId), name:saveName(file.name)}),
@@ -171,7 +178,8 @@ async function start() {
   }
   const server = http.createServer((request, response) => handle(request, response).catch(() => { if (!response.headersSent) response.writeHead(500); response.end('Server error'); }));
   server.listen(port, host, () => console.log('Jetstream web on http://' + host + ':' + port + ' · ' + (connection.demo ? 'Mock' : 'Live') + (liveAllowed ? '' : ' only (no access token)') + (token ? ' · token required' : '') + (live ? ' · watching source' : '') + ' · data ' + dataDirectory));
-  const stop = () => { provider.stop(); userConfig.close(); server.close(); for (const client of clients) client.end(); process.exit(0); };
+  const work = workCheck && listenForWork({host:workHost, port:workPort, check:workCheck, store:workStore});
+  const stop = () => { work?.close(); provider.stop(); userConfig.close(); server.close(); for (const client of clients) client.end(); process.exit(0); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
 }
 start().catch(error => { console.error(error.message); process.exit(1); });

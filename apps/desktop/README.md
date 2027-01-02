@@ -20,10 +20,10 @@ The work tree, conversation, and reply are windows. An outline marks the active 
   - Jetstream saves labels per account in `board-<scope>.json` in its data folder and never sends them to Capy. The Mac app and each web host keep their own board. If the file cannot be read, the board locks instead of replacing it.
 - **Attention:** `Space q` opens a quickfix-like split with Needs me / Running / Recent / All contexts lenses and a preview. Enter/click opens context only, never approves, retries, sends, or creates. Escape restores origin; window chords leave the list. Very short screens maximize attention temporarily and restore the other windows when it closes.
 - **Usage:** `Space v u` opens gauges for connected subscriptions, Capy credits and machine minutes, device RAM and disk, and top models. Limits and credits drain like a fuel tank; RAM and disk fill as they are used. `r` refreshes. RAM and disk are measured only on the computer running Jetstream; the Capy API does not report them for docks, paired devices or cloud machines, so those say unknown.
-- **Pull requests (prototype, sample data):** `Space v p` lists open pull requests for the thread at the tree cursor or the open thread. For a Captain it adds its crew's. `c` switches between a thread and its Captain. Enter opens the diff.
+- **Pull requests (prototype):** `Space v p` lists open pull requests for the thread at the tree cursor or the open thread. For a Captain it adds its crew's. `c` switches between a thread and its Captain. Enter opens the diff.
   - `v` changes the view and keeps the file and line: **Two panes** (`g1`), **One scroll** (`g2`) and **Side by side** (`g3`).
   - `]c`/`[c` move by hunk and continue into the next file. `]f`/`[f` move by file. `za`, `zo`, `zc`, `zM` and `zR` fold. `/`, `n` and `N` find. `V` selects lines, `y` yanks and `Space y` copies. `zl`/`zh` scroll sideways. `?` lists every key, and `q` goes back.
-  - Live mode has no pull request source yet, so it says so. The samples in `samples/` come from past commits in this repository. `npm run pulls-smoke -- /path/to/screenshots` checks all three views.
+  - Live mode shows what each thread's work machine reports. See [Diffs from work machines](#diffs-from-work-machines). Mock mode uses samples. The samples in `samples/` come from past commits in this repository. `npm run pulls-smoke -- /path/to/screenshots` checks all three views.
 - **Changelog:** `Space v c` opens a pane with changes, newest first. Times are local Git commit times, not deployment times. Hover for the original timestamp and offset. `j/k` move, Enter opens the commit on GitHub, `y` yanks its hash, Escape returns you to where you were. Notes are files in `../../changelog/`; `../../AGENTS.md` says how to add one. A source checkout reads first-parent Git history each time the pane opens and uses the commit subject for missing notes. `npm run build` saves a copy for the packaged app. Use a full checkout for complete history.
 
 Recent attention entries are observed turns/local replies from this app session, not a server completion feed. Unknown, failed, and stale states remain explicit. Secondary connection and conversation controls are under their action menus; Keymaps stays in the bottom message strip. Mouse controls remain available.
@@ -55,6 +55,37 @@ JETSTREAM_WEB_TOKEN=<24+ chars> npm run web   # then, for iPad: tailscale serve 
 ```
 
 Other devices need HTTPS. Over plain `http://<LAN address>` the browser withholds APIs the renderer needs, and composing and sending do not work. Keep the host on localhost and put an HTTPS proxy such as `tailscale serve` in front of it. Use one device at a time: the host keeps a single live stream and one connection for all clients.
+
+
+### Diffs from work machines
+
+`web/work-helper.cjs` runs on a Capy cloud machine, reads its git checkout and sends the diff to Jetstream. Jetstream never clones or checks out a branch.
+
+```
+work machine: work-helper.cjs  --diff + signed Capy token-->  Jetstream web host, port 4311  -->  saved diffs  -->  web app and Mac app
+```
+
+- **What it sends:** the checked-out branch against its merge base, then uncommitted and untracked files. It also sends other local branches that have an open pull request, read from git's stored objects. Files are marked **not pushed**, **not committed** or **untracked**. Pull request titles and numbers come from `gh` on the machine.
+- **What it leaves out:** the text of files over 400 KB, and of uncommitted or untracked files whose names look like secrets, such as `.env` or `*.pem`. The name check is a safety net, not a secret scanner. Ignored files are never read.
+- **Sign-in:** each request carries the machine's Capy Generic OIDC token. Jetstream checks its signature, organization, audience and expiry, and takes the thread and machine from it.
+- **Machine states:** *live* means it reported in the last 45 seconds. After that, Jetstream shows the last known diff with its age. It says *asleep* if Capy reports the thread is not working, and *not reachable* if it is. Capy's API does not report machine sleep, so this is inferred.
+- **Saved diffs:** plain JSON in `~/.config/jetstream/work-machines` (or `JETSTREAM_WORK_DIR`), readable only by your user. Jetstream keeps at most 200 MB and 14 days, and drops the machine heard from longest ago first.
+- **Mac app:** it reads the same folder, so it shows these diffs only on the computer that runs the receiving web host. Elsewhere, use the web app.
+- **Not covered:** threads on your own computers, because Capy gives them no token.
+
+On the web host, set the address to one private address such as the computer's Tailscale IP. The receiver has its own port so work machines never need access to Jetstream itself.
+
+```sh
+JETSTREAM_WORK_HOST=<tailscale ip> JETSTREAM_WORK_ISSUER=https://api.capy.ai/oidc/orgs/<org id> npm run web   # audience: jetstream, port: 4311
+```
+
+On the work machine:
+
+```sh
+node work-helper.cjs --to=http://<tailscale ip>:4311 --checkout=/workspace/<repo> --detach
+```
+
+Don't give the helper's Setup entry a `port`: Capy publishes those as previews. `npm run work-smoke` runs the real helper and receiver against this checkout, with a stand-in token issuer and Capy API.
 
 - **Updates without rebuilding:** `--watch` serves files straight from this folder. CSS changes swap in place; renderer changes show **Reload now**. Drafts are stashed in host memory before reload and on page hide, so typing survives. Host (`.cjs`) changes need a host restart.
 - **Live safety:** on localhost Live works as on the Mac. Beyond localhost, Live and Connect are refused unless `JETSTREAM_WEB_TOKEN` is set; then every request needs the token cookie (open `/?token=...` once per device). A key entered in Connect stays in host memory for the session; it is never returned to the browser or written to disk.

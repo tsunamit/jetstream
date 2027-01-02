@@ -13,7 +13,14 @@
 #pulls :is(#pulls-list,#pulls-files,#pulls-board){overflow:auto;min-height:0;overscroll-behavior:contain;outline:none}
 .pulls-row{display:grid;grid-template-columns:6ch minmax(0,1fr) 6ch 14ch 9ch 8ch;gap:0 1.5ch;padding:3px 10px;border-bottom:1px solid var(--hl-border);cursor:pointer}
 .pulls-row[aria-selected=true]{background:var(--hl-cursorline);box-shadow:inset 2px 0 var(--hl-select)}
-.pulls-owner{grid-column:2/-1;color:var(--hl-comment);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pulls-sub{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:0 2ch}
+.pulls-owner{flex:1 1 20ch;min-width:0;color:var(--hl-comment);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pulls-facts{display:flex;flex-wrap:wrap;gap:0 2ch;color:var(--hl-comment)}
+.pulls-local{color:var(--hl-warn);white-space:nowrap}
+.pulls-machine{color:var(--hl-comment)}
+.pulls-machine[data-state=live]{color:var(--hl-success,var(--hl-select))}
+.pulls-machine[data-state=unreachable]{color:var(--hl-error)}
+.pulls-remark{margin:0;padding:10px;color:var(--hl-comment);max-width:80ch}
 .pulls-name{overflow-wrap:anywhere}
 .pulls-number{color:var(--hl-info)}
 .pulls-state{color:var(--hl-success,var(--hl-select))}
@@ -96,7 +103,7 @@
   .pulls-row{grid-template-columns:5ch minmax(0,1fr) 6ch}
   .pulls-row>:is(.pulls-size,.pulls-age){display:none}
   .pulls-row>.pulls-counts{grid-column:3;grid-row:2}
-  .pulls-owner{grid-column:2;grid-row:2}
+  .pulls-sub{grid-column:2;grid-row:2}
   #pulls-diff{grid-template-columns:minmax(0,1fr);grid-template-rows:28% minmax(0,1fr)}
   #pulls[data-view=scroll] #pulls-diff{grid-template-rows:minmax(0,1fr)}
   #pulls-files-pane{border-right:0;border-bottom:1px solid var(--hl-border)}

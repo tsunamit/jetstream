@@ -7,6 +7,8 @@ const {isMarkdown} = require('./reference-targets.js');
 const {MAX_BYTES, download, videoType, isHTML, isAudio, isVideo, Previews} = require('./media.cjs');
 const changelog = require('./changelog.cjs');
 const {LinkIndex} = require('./link-index.cjs');
+const {WorkStore} = require('./work-store.cjs');
+const {WorkPulls} = require('./work-pulls.cjs');
 const WorkTree = require('./sidebar-state.js');
 const TaskBoard = require('./task-board.js');
 const Workspace = require('./workspace.cjs');
@@ -18,7 +20,7 @@ const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','
 const linkSyncEvery = 30 * 60000, linkRetryAfter = 60000;
 const redact = message => message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]');
 
-function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider}) {
+function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider, workStore = new WorkStore()}) {
   const provider = new ProviderSession();
   const previews = new Previews();
   const fixture = demo();
@@ -90,7 +92,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       for (const frame of batch.events) if (frame.event === 'transcript') remember(batch.id, frame.data.attachments);
       publish({...batch, context:provider.scope}, page);
     };
-    const adapter = createAdapter({key:connection.key, mock:connection.demo, fixture, signal:() => readController.signal, transcriptSignal:() => transcriptController.signal, emit});
+    const adapter = createAdapter({key:connection.key, mock:connection.demo, fixture, work:new WorkPulls(workStore), signal:() => readController.signal, transcriptSignal:() => transcriptController.signal, emit});
     provider.use(adapter, Workspace.scope(connection.key, connection.demo));
     links = new LinkIndex(path.join(directory, 'links-' + provider.scope + '.json'));
     creates.clear(); sends.clear(); attachments.clear();
