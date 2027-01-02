@@ -135,8 +135,13 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 .markdown-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .markdown-tools h2 { flex:1 1 200px; font-size:1em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .markdown-tools button { margin:0; }
-.markdown-viewer > :is(.markdown,textarea) { flex:1; min-height:0; width:100%; overflow:auto; background:var(--bg); padding:clamp(12px,3vw,36px); line-height:1.65; border:1px solid var(--line); }
-.markdown-viewer textarea { max-height:none; resize:none; font:inherit; color:var(--ink); }
+.markdown-viewer > :is(.markdown,#markdown-editor) { flex:1; min-height:0; width:100%; overflow:auto; background:var(--bg); line-height:1.65; border:1px solid var(--line); }
+.markdown-viewer > .markdown { padding:clamp(12px,3vw,36px); }
+.markdown-tools > span { color:var(--hl-info); }
+#markdown-editor .cm-editor { height:100%; }
+#markdown-editor .cm-scroller { min-height:0; max-height:none; height:100%; }
+#markdown-editor .cm-gutters { background:transparent; border:0; color:var(--hl-nontext); padding-left:10px; }
+#markdown-editor .cm-line { padding:0 14px 0 7px; }
 .markdown-viewer .markdown h1 { font-size:1.55em !important; }
 .markdown-viewer .markdown h2 { font-size:1.25em !important; }
 .markdown-viewer > p { margin:0; color:var(--muted); font-size:.9em; }
