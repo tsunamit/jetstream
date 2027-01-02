@@ -16,8 +16,31 @@
   });
   const fullSquareEnds=fullSquare.map((_,i)=>(i+1)*INTERVAL);
   const wingtipEnds=[240,330,390,440,490,560,660,790,890,980,1070,1200];
-  const animation=style=>style==='wingtip'?wingtip:fullSquare;
-  let current=fullSquare,frames=0;
+  const cursor='M8 3h2v1h2v1h1v1h2v1h1v2h-1v1h-2v1h-1v1h-2v1H8v-2h1V9h1V7H9V5H8z';
+  const trailRows=[4,5,7,8,10,11];
+  const embers=[
+    [[2,3], [], [0,7], [4], [4,5], [0]],
+    [[1,2], [6], [6], [3], [3,4], []],
+    [[0,1], [5], [5], [2], [2,3], []],
+    [[0], [4], [4,8], [1], [1,2], [6]],
+    [[6], [3], [7,8], [0,3], [0,1], [5]],
+    [[5], [2], [6,7], [2], [0], [4]],
+    [[4], [1], [5,6], [1], [6], [3]],
+    [[3], [0], [4,5], [0], [5], [2]],
+    [[6], [2], [3,4], [8], [4], [1]],
+    [[5,6], [1], [2,3], [7], [3], [0]],
+    [[4,5], [0], [1,2], [6], [6], [2]],
+    [[3,4], [], [0,1,8], [5], [5,6], [1]]
+  ].map(frame=>{
+    let path=cursor;
+    frame.forEach((pixels,row)=>{
+      for(const x of pixels)path+=`M${x} ${trailRows[row]}h1v1h-1z`;
+    });
+    return path;
+  });
+  const emberEnds=embers.map((_,i)=>(i+1)*110);
+  const animation=style=>style==='wingtip'?wingtip:style==='full-square'?fullSquare:embers;
+  let current=embers,frames=0;
   const stats={frames:()=>frames,hosts:()=>hosts.size,running:()=>[...hosts.values()].some(record=>record.timer)};
   function offsetFor(key){
     let hash=2166136261;
@@ -25,18 +48,33 @@
     return hash>>>0;
   }
   function render(record,elapsed){
-    const {host,dots}=record;
+    const {host,svg}=record;
     const sequence=record.preview||current;
-    const ends=sequence===wingtip?wingtipEnds:fullSquareEnds;
+    const ends=sequence===embers?emberEnds:sequence===wingtip?wingtipEnds:fullSquareEnds;
     const phase=elapsed%ends.at(-1);
     const index=ends.findIndex(end=>phase<end);
     const delay=ends[index]-phase;
     const frame=sequence[index];
     if(record.frame===frame)return delay;
     host.dataset.frame=index;
-    frame.forEach((opacity,i)=>{
-      if(record.frame?.[i]!==opacity)dots[i].setAttribute('opacity',opacity);
-    });
+    if(sequence===embers){
+      if(!record.path){
+        record.path=document.createElementNS(svg.namespaceURI,'path');
+        record.dots=null;
+        record.path.setAttribute('shape-rendering','crispEdges');
+        svg.replaceChildren(record.path);
+      }
+      record.path.setAttribute('d',frame);
+    }else{
+      if(!record.dots){
+        record.dots=makeDots(svg);
+        record.path=null;
+        svg.replaceChildren(...record.dots);
+      }
+      frame.forEach((opacity,i)=>{
+        if(record.frame?.[i]!==opacity)record.dots[i].setAttribute('opacity',opacity);
+      });
+    }
     record.frame=frame;
     frames++;
     return delay;
@@ -72,11 +110,8 @@
       }else render(record,0);
     }
   }
-  function mount(host,key='agent-phase',preview){
-    if(hosts.has(host))return;
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 16 16');
-    const dots=fullSquare[0].map((_,i)=>{
+  function makeDots(svg){
+    return fullSquare[0].map((_,i)=>{
       const dot=document.createElementNS(svg.namespaceURI,'rect');
       dot.setAttribute('x',1.2+5*(i%3));
       dot.setAttribute('y',1.2+5*Math.floor(i/3));
@@ -84,9 +119,13 @@
       dot.setAttribute('height',3.6);
       return dot;
     });
-    svg.append(...dots);
+  }
+  function mount(host,key='agent-phase',preview){
+    if(hosts.has(host))return;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 16 16');
     host.replaceChildren(svg);
-    const record={host,dots,preview:preview&&animation(preview),offset:offsetFor(key),visible:false,timer:0};
+    const record={host,svg,preview:preview&&animation(preview),offset:offsetFor(key),visible:false,timer:0};
     hosts.set(host,record);
     render(record,motion.matches?0:performance.now()+record.offset);
     observer.observe(host);

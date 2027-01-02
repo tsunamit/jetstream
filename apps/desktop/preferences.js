@@ -33,7 +33,7 @@
     chatLayout:{label:'Chat layout', values:ids(chatLayouts), fallback:'bubbles'},
     limitReaderWidth:{label:'Center the chat and reply on wide windows', values:[true, false], fallback:true},
     readerWidth:{label:'Maximum reader width in characters', min:60, max:160, fallback:100},
-    workingSpinner:{label:'Working spinner', values:['full-square', 'wingtip'], fallback:'full-square'}
+    workingSpinner:{label:'Working spinner', values:['embers', 'full-square', 'wingtip'], fallback:'embers'}
   };
   const notifications = {
     banners:{label:'Show a banner when a chat finishes, fails or needs you', values:[true, false], fallback:true},
