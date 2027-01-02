@@ -4,7 +4,7 @@ const localFind={
     if(target.closest('input,textarea,select,[contenteditable=true],#draft,.cm-editor,.local-find-bar'))return null;
     const dialog=document.querySelector('dialog[open]');
     if(dialog) {
-      if(dialog===picker||['chat-search','list-filter'].includes(dialog.id))return null;
+      if(dialog===picker||['chat-search','list-filter','pulls'].includes(dialog.id))return null;
       if(dialog.id==='work-activity') {
         if(target.closest('#activity-preview'))return {host:$('activity-preview'),label:'Thread preview'};
         return {host:$('activity-board'),label:'Task board',select:node=>{

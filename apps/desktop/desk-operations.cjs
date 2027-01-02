@@ -140,6 +140,14 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     providerLimits: service => require('./provider-limits.cjs').limits(service),
     referenceContext: (kind, id) => provider.call('context', kind, id),
     resolveLink,
+    pullRequests: id => {
+      if (!opaque(id)) throw Error('Invalid conversation ID.');
+      return provider.call('pulls', id);
+    },
+    pullRequestDiff: id => {
+      if (!opaque(id)) throw Error('Invalid pull request ID.');
+      return provider.call('pullDiff', id);
+    },
     threadReadState: async id => {
       if (!opaque(id)) throw Error('Invalid conversation ID.');
       const result = await provider.call('readState', id);

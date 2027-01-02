@@ -13,6 +13,7 @@ const keyHandlers = {
   resetLayout:()=>layoutView.reset(),
   toggleSidebar:()=>toggleSidebar(),
   changelog:()=>changelogView.open(),
+  pulls:()=>pullView.open(),
   usage:()=>usageView.open(),
   settingsFile:()=>settingsFile.open(),
   appSettings:()=>$('open-settings').click(),connection:()=>$('connect').click(),
@@ -155,7 +156,7 @@ function renderKeyHints() {
     $(id).title = label + keyHint(action);
   }
   $('find').title = 'Search captains and threads' + keyHint('centralSearch');
-  for (const [id, action] of [['new-thread-menu-button','newThread'], ['new-captain-menu-button','newCaptain'], ['open-notifications','notifications'], ['open-usage','usage'], ['open-settings','appSettings'], ['settings-edit-file','settingsFile'], ['edit-config','settingsFile'], ['connect','connection'], ['help','help'], ['hide-sidebar','toggleSidebar']]) {
+  for (const [id, action] of [['new-thread-menu-button','newThread'], ['new-captain-menu-button','newCaptain'], ['open-notifications','notifications'], ['open-usage','usage'], ['open-pulls','pulls'], ['open-settings','appSettings'], ['settings-edit-file','settingsFile'], ['edit-config','settingsFile'], ['connect','connection'], ['help','help'], ['hide-sidebar','toggleSidebar']]) {
     $(id).title = Keymaps.actions[action][0] + keyHint(action);
     $(id).dataset.key = primaryMappingLabel(action);
   }
@@ -169,6 +170,7 @@ function renderKeyHints() {
   pickerHints();
   $('usage-keys').textContent = viewHint([[['usageDown','usageUp'],'scroll'],[['usageRefresh'],'refresh']]);
   $('changelog-keys').textContent = viewHint([[['changelogDown','changelogUp'],'move'],[['changelogOpen'],'open commit'],[['chatYank'],'copy hash']]);
+  pullView.hints();
   workActivity.hints(); workActivity.attention?.hints();
   globalThis.CommandDiscovery?.refresh();
   globalThis.TreeActions?.hints();

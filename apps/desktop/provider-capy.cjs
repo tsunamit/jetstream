@@ -24,6 +24,7 @@ const capabilities = demo => ({
   edit:demo ? unavailable('Connect live to edit a sent message.') : supported,
   links:demo ? unavailable('Connect live to look up thread codes.') : supported,
   subthreads:demo ? unavailable('Connect live to open subagents.') : supported,
+  pullRequests:demo ? supported : unavailable('Live pull requests are not connected yet. The Capy API does not list them or return diffs. Switch to Mock in Connection to try these views with sample pull requests.'),
   hierarchyKind:'captain-crew', delivery:demo?'local':'queue'
 });
 
@@ -161,6 +162,11 @@ function capyProvider({key, mock, fixture, signal, transcriptSignal, emit, demoF
         cursor=result.cursor;
       }
       return found;
+    },
+    pulls:async id => ({items:(await fixture.pulls(id)).map(Shape.pull)}),
+    pullDiff:async id => {
+      const value=await fixture.pullDiff(id);
+      return {id:value.id,files:value.files.map(Shape.pullFile)};
     },
     attachment:(id,fileId,loadSignal) => api(key,fetcher,AbortSignal.any([signal(),loadSignal])).attachment(id,fileId),
     stream:(input,page='') => channel(page).start({...input,scope:Workspace.scope(key,mock),key,mock,demoFetch,...(subagents.has(input.id)?{path:'subagents/'+input.id+'/stream'}:{})}),

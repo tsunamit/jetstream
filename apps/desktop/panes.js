@@ -237,7 +237,7 @@ function nativeSelection() {
 }
 function yankable(target) {
   if (target.matches('input,textarea,select,button,summary,a') || target.isContentEditable) return false;
-  return target === changelogView.board || Boolean(nativeSelection());
+  return target === changelogView.board || pullView.yankable(target) || Boolean(nativeSelection());
 }
 async function yank(system = false) {
   const {scope,inComposer} = effectiveScope(), editor = activeEditor();
@@ -249,6 +249,7 @@ async function yank(system = false) {
   }
   const native = nativeSelection();
   if (!native && document.activeElement === changelogView.board) return changelogView.yank(system);
+  if (!native && pullView.yankable(document.activeElement)) return pullView.yank(system);
   let text = native, linewise = false;
   if (!native && chatAnchor !== null) {
     const projection = chatText(), {from,to} = selectedChat(projection);

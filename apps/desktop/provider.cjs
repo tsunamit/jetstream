@@ -4,8 +4,8 @@ class ProviderError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 const opaque = value => typeof value === 'string' && value.length > 0 && value.length <= 256;
-const methods = ['workspace','projects','threads','messages','send','messageAction','models','creationOptions','create','createCaptain','metadata','capacity','usage','readState','receipt','manage','context','linkMatches','attachment'];
-const required = {send:'send',messageAction:'unsend',models:'models',capacity:'capacity',usage:'capacity',creationOptions:'create',create:'create',createCaptain:'captainCreation',receipt:'read',manage:'manage',readState:'read',context:'links',linkMatches:'links',attachment:'attachments'};
+const methods = ['workspace','projects','threads','messages','send','messageAction','models','creationOptions','create','createCaptain','metadata','capacity','usage','readState','receipt','manage','context','linkMatches','attachment','pulls','pullDiff'];
+const required = {send:'send',messageAction:'unsend',models:'models',capacity:'capacity',usage:'capacity',creationOptions:'create',create:'create',createCaptain:'captainCreation',receipt:'read',manage:'manage',readState:'read',context:'links',linkMatches:'links',attachment:'attachments',pulls:'pullRequests',pullDiff:'pullRequests'};
 
 class ProviderSession {
   constructor() { this.generation = 0; this.adapter = null; }
