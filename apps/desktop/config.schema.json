@@ -17,7 +17,7 @@
         "chatLayout": {"enum": ["compact", "bubbles", "cards", "page"]},
         "limitReaderWidth": {"type": "boolean"},
         "readerWidth": {"type": "integer", "minimum": 60, "maximum": 160},
-        "workingSpinner": {"enum": ["full-square", "wingtip"]}
+        "workingSpinner": {"enum": ["embers", "full-square", "wingtip"]}
       }
     },
     "notifications": {

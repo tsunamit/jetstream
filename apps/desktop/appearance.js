@@ -124,7 +124,8 @@
     const options = document.getElementById('theme-options');
     const spinners = document.querySelectorAll('#spinner-options input');
     function applySpinner(value) {
-      const style = value === 'wingtip' ? value : 'full-square';
+      const {values, fallback} = Preferences.appearance.workingSpinner;
+      const style = values.includes(value) ? value : fallback;
       for (const radio of spinners) radio.checked = radio.value === style;
       WorkingSpinner.setStyle(style);
     }
