@@ -2,10 +2,21 @@ let chatPosition = 0, chatAnchor = null, chatLineVisual = false, chatQuery = '';
 
 let chatProjection = null;
 let chatTextCache = null;
-const chatTextObserver = new MutationObserver(() => { chatTextCache = null; });
+const articleTexts = new WeakMap();
+function forgetChatText(records) {
+  if (records.length) chatTextCache = null;
+  const entries = $('entries');
+  for (const {target,addedNodes} of records) {
+    if (target === entries) { for (const node of addedNodes) articleTexts.delete(node); continue; }
+    let article = target;
+    while (article && article.parentNode !== entries) article = article.parentNode;
+    if (article) articleTexts.delete(article);
+  }
+}
+const chatTextObserver = new MutationObserver(forgetChatText);
 chatTextObserver.observe($('entries'), {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['class','hidden','open']});
 function resetChatProjection() {
-  chatTextObserver.takeRecords();
+  forgetChatText(chatTextObserver.takeRecords());
   chatTextCache = null;
   chatProjection = null;
 }
@@ -36,8 +47,20 @@ function restorePaneState(id, snapshot) {
   paintChat(false); keyboardMode();
 }
 function chatText() {
-  if (chatTextObserver.takeRecords().length) chatTextCache = null;
+  forgetChatText(chatTextObserver.takeRecords());
   if (chatTextCache) return chatTextCache;
+  const pieces = [], chunks = [], articles = new Map();
+  let length = 0;
+  for (const article of $('entries').children) {
+    let own = articleTexts.get(article);
+    if (!own) articleTexts.set(article,own = articleText(article));
+    articles.set(article,[pieces.length,pieces.length + own.pieces.length]);
+    for (const piece of own.pieces) pieces.push({...piece,start:piece.start + length,end:piece.end + length});
+    chunks.push(own.text); length += own.text.length;
+  }
+  return chatTextCache = {text:chunks.join(''),pieces,articles};
+}
+function articleText(article) {
   const pieces = [], chunks = []; let length = 0, last = '', block = null;
   function append(value) {
     chunks.push(value); length += value.length;
@@ -46,38 +69,36 @@ function chatText() {
   function add(node, value, object = false) {
     pieces.push({node,start:length,end:length + value.length,object}); append(value);
   }
-  for (const article of $('entries').children) {
-    const walker = document.createTreeWalker(article, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
-        const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-        if (el.closest('[hidden]')) return NodeFilter.FILTER_REJECT;
-        if (node.nodeType === Node.ELEMENT_NODE && node.matches('details.conversation-fold')) return NodeFilter.FILTER_SKIP;
-        if (el.closest('.conversation-fold > summary,.tool-run')) return node.nodeType === Node.TEXT_NODE ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-        if (el.closest('.diagram,.image-button')) {
-          if (node.nodeType === Node.ELEMENT_NODE && node.matches('.diagram,.image-button')) return NodeFilter.FILTER_ACCEPT;
-          return NodeFilter.FILTER_REJECT;
-        }
-        if (el.closest('button,.code-toolbar,.image-hint,summary,article > header,svg,[hidden]') || el.closest('details:not([open])')) return NodeFilter.FILTER_REJECT;
-        if (node.nodeType === Node.ELEMENT_NODE && node.matches('br')) return NodeFilter.FILTER_ACCEPT;
-        if (node.nodeType !== Node.TEXT_NODE || !node.textContent.length || !el.closest('.markdown')) return NodeFilter.FILTER_SKIP;
-        if (!node.textContent.trim() && !el.closest('p,pre,li,h1,h2,h3,h4,h5,h6,td,th,blockquote')) return NodeFilter.FILTER_REJECT;
-        return NodeFilter.FILTER_ACCEPT;
+  const walker = document.createTreeWalker(article, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+      if (el.closest('[hidden]')) return NodeFilter.FILTER_REJECT;
+      if (node.nodeType === Node.ELEMENT_NODE && node.matches('details.conversation-fold')) return NodeFilter.FILTER_SKIP;
+      if (el.closest('.conversation-fold > summary,.tool-run')) return node.nodeType === Node.TEXT_NODE ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      if (el.closest('.diagram,.image-button')) {
+        if (node.nodeType === Node.ELEMENT_NODE && node.matches('.diagram,.image-button')) return NodeFilter.FILTER_ACCEPT;
+        return NodeFilter.FILTER_REJECT;
       }
-    });
-    let node;
-    while ((node = walker.nextNode())) {
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        if (node.matches('br')) { if (last !== '\n') append('\n'); continue; }
-        if (length && last !== '\n') append('\n');
-        add(node, '\uFFFC', true); append('\n'); block = null; continue;
-      }
-      const nextBlock = node.parentElement.closest('p,pre,li,h1,h2,h3,h4,h5,h6,td,th,blockquote,.conversation-fold > summary') ?? node.parentElement;
-      if (block !== nextBlock && length && last !== '\n') append('\n');
-      block = nextBlock; add(node, node.textContent);
+      if (el.closest('button,.code-toolbar,.image-hint,summary,article > header,svg,[hidden]') || el.closest('details:not([open])')) return NodeFilter.FILTER_REJECT;
+      if (node.nodeType === Node.ELEMENT_NODE && node.matches('br')) return NodeFilter.FILTER_ACCEPT;
+      if (node.nodeType !== Node.TEXT_NODE || !node.textContent.length || !el.closest('.markdown')) return NodeFilter.FILTER_SKIP;
+      if (!node.textContent.trim() && !el.closest('p,pre,li,h1,h2,h3,h4,h5,h6,td,th,blockquote')) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
     }
-    if (length && last !== '\n') append('\n');
+  });
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      if (node.matches('br')) { if (last !== '\n') append('\n'); continue; }
+      if (length && last !== '\n') append('\n');
+      add(node, '\uFFFC', true); append('\n'); block = null; continue;
+    }
+    const nextBlock = node.parentElement.closest('p,pre,li,h1,h2,h3,h4,h5,h6,td,th,blockquote,.conversation-fold > summary') ?? node.parentElement;
+    if (block !== nextBlock && length && last !== '\n') append('\n');
+    block = nextBlock; add(node, node.textContent);
   }
-  return chatTextCache = {text:chunks.join(''),pieces};
+  if (length && last !== '\n') append('\n');
+  return {text:chunks.join(''),pieces};
 }
 function chatOffset(projection, position, backwards = false) {
   const {pieces,text} = projection;
@@ -88,12 +109,13 @@ function chatOffset(projection, position, backwards = false) {
 }
 function chatLocation(position) {
   if (position === null) return null;
-  const {pieces} = chatText(), piece = pieces.find(p => p.start <= position && p.end > position);
+  const {pieces,articles} = chatText(), piece = pieces.find(p => p.start <= position && p.end > position);
   if (!piece) return null;
   const article = piece.node.nodeType === Node.TEXT_NODE ? piece.node.parentElement.closest('article') : piece.node.closest('article');
   const text = piece.object ? piece.node.matches('.diagram') ? 'diagram' : 'image' : piece.node.textContent;
-  const same = pieces.filter(p => article.contains(p.node) && (p.object ? p.node.matches('.diagram') ? 'diagram' : 'image' : p.node.textContent) === text && p.object === piece.object);
-  const first = pieces.find(p => article.contains(p.node));
+  const own = pieces.slice(...articles.get(article));
+  const same = own.filter(p => (p.object ? p.node.matches('.diagram') ? 'diagram' : 'image' : p.node.textContent) === text && p.object === piece.object);
+  const first = own[0];
   return {messageId:article.dataset.messageId,clientKey:article.dataset.clientKey,...(!piece.object && piece.node.parentElement.matches('.tool-run') ? {run:true} : {}),index:[...$('entries').children].indexOf(article),text,object:piece.object,occurrence:same.indexOf(piece),offset:position - piece.start,messageOffset:position - first.start};
 }
 function restoreChatLocation(location) {
@@ -338,7 +360,9 @@ function captureReadingLayout(preserveCursor=true, allowFollow=true) {
     });
   }
   let visible=null;
-  for(const piece of projection.pieces){
+  let first=0;
+  for(const [article,[,end]] of projection.articles){if(article.getBoundingClientRect().bottom>top)break;first=end;}
+  for(const piece of projection.pieces.slice(first)){
     const range=piece.object?piece.node:document.createRange();
     if(!piece.object)range.selectNodeContents(piece.node);
     if(range.getBoundingClientRect().bottom<=top)continue;

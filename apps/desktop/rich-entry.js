@@ -3,6 +3,7 @@ import DOMPurify from 'dompurify';
 import mermaid from 'mermaid';
 import hljs from 'highlight.js/lib/common';
 import './conversation-buffer.js';
+import { liveText } from './live-text.js';
 
 const escape = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const httpsURL = value => {
@@ -125,6 +126,49 @@ new MutationObserver(records => {
   }
 }).observe(document.getElementById('entries'), {childList:true, subtree:true});
 
+function sanitizeMarkdown(html) {
+  return DOMPurify.sanitize(html, {
+    ALLOWED_TAGS:['p','br','h1','h2','h3','h4','h5','h6','strong','em','del','ul','ol','li','blockquote','table','thead','tbody','tr','th','td','pre','code','hr','a','span'],
+    ALLOWED_ATTR:['href','class','data-media','align','start'], ALLOW_DATA_ATTR:false, ADD_ATTR:['data-media','data-ref']
+  });
+}
+function codeBlock(pre, makeButton) {
+  scrollable(pre,'Code · scroll with arrow keys');
+  const code = pre.querySelector('code');
+  if (!code) return null;
+  const block = document.createElement('div');
+  block.className = 'code-block';
+  pre.replaceWith(block);
+  const toolbar = document.createElement('div');
+  toolbar.className = 'code-toolbar';
+  const language = document.createElement('span');
+  language.textContent = code.className.replace('language-', '') || 'text';
+  highlight(code, code.textContent, language.textContent);
+  toolbar.append(language, makeButton('Copy code', async (node, valid) => {
+    await window.desk.copyText(code.textContent);
+    if (!valid()) return;
+    node.textContent = 'Copied';
+  }));
+  block.append(toolbar, pre);
+  return {block, toolbar, code};
+}
+
+const markdownOptions = {gfm:true, breaks:true};
+const liveRenderer = new marked.Renderer();
+liveRenderer.html = ({text}) => escape(text);
+liveRenderer.image = ({text}) => '<span>' + escape('[Image: ' + (text || 'image') + ']') + '</span>';
+liveRenderer.link = function({tokens}) { return '<a>' + this.parser.parseInline(tokens) + '</a>'; };
+function liveFragment(text) {
+  const template = document.createElement('template');
+  template.innerHTML = sanitizeMarkdown(marked.parse(text, {...markdownOptions, renderer:liveRenderer}));
+  const {content} = template;
+  for (const node of [...content.childNodes]) if (node.nodeType === Node.TEXT_NODE && !node.data.trim()) node.remove();
+  for (const pre of content.querySelectorAll('pre')) codeBlock(pre, button);
+  for (const table of content.querySelectorAll('table')) scrollable(table,'Table · scroll with arrow keys');
+  return content;
+}
+const live = (article, body) => liveText(article, body, {lex:text => new marked.Lexer(markdownOptions).blockTokens(text, []), fragment:liveFragment});
+
 async function render(item, threadId, scope = () => true) {
   const renderButton = (label, action) => button(label, action, scope);
   const root = document.createElement('div');
@@ -154,10 +198,7 @@ async function render(item, threadId, scope = () => true) {
     targets.push(target);
     return '<a data-ref="'+(targets.length-1)+'">'+label+'</a>';
   };
-  root.innerHTML = DOMPurify.sanitize(marked.parse(String(item.text ?? '').slice(0, 200000), {renderer, gfm:true, breaks:true}), {
-    ALLOWED_TAGS:['p','br','h1','h2','h3','h4','h5','h6','strong','em','del','ul','ol','li','blockquote','table','thead','tbody','tr','th','td','pre','code','hr','a','span'],
-    ALLOWED_ATTR:['href','class','data-media','align','start'], ALLOW_DATA_ATTR:false, ADD_ATTR:['data-media','data-ref']
-  });
+  root.innerHTML = sanitizeMarkdown(marked.parse(String(item.text ?? '').slice(0, 200000), {...markdownOptions, renderer}));
   for (const a of root.querySelectorAll('a')) {
     const target=targets[Number(a.dataset.ref)];
     a.removeAttribute('data-ref');
@@ -231,24 +272,9 @@ async function render(item, threadId, scope = () => true) {
     const note=document.createElement('span');note.className='reference-unavailable';note.textContent=(ref.title || ref.path || 'Drive file')+' · No attached copy; Drive browsing is unavailable.';root.append(note);
   }
   for (const pre of root.querySelectorAll('pre')) {
-    scrollable(pre,'Code · scroll with arrow keys');
-    const code = pre.querySelector('code');
-    if (!code) continue;
-    const source = code.textContent;
-    const block = document.createElement('div');
-    block.className = 'code-block';
-    pre.replaceWith(block);
-    const toolbar = document.createElement('div');
-    toolbar.className = 'code-toolbar';
-    const language = document.createElement('span');
-    language.textContent = code.className.replace('language-', '') || 'text';
-    highlight(code, source, language.textContent);
-    toolbar.append(language, renderButton('Copy code', async (node, valid) => {
-      await window.desk.copyText(source);
-      if (!valid()) return;
-      node.textContent = 'Copied';
-    }));
-    block.append(toolbar, pre);
+    const framed = codeBlock(pre, renderButton);
+    if (!framed) continue;
+    const {block, toolbar, code} = framed, source = code.textContent;
     if (code.classList.contains('language-mermaid')) {
       const diagram = document.createElement('div');
       diagram.className = 'diagram';
@@ -285,4 +311,4 @@ async function render(item, threadId, scope = () => true) {
   for(const table of root.querySelectorAll('table'))scrollable(table,'Table · scroll with arrow keys');
   return window.ConversationBuffer.wrapTool(root, item, threadId);
 }
-window.richText = {render,scrollable};
+window.richText = {render,scrollable,live};
