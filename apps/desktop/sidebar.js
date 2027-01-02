@@ -43,13 +43,17 @@ function workIndicator(button,item,fresh = true,key = 'tree:'+button.dataset.id)
   let icon=button.querySelector('.work-indicator');
   if(!icon){icon=document.createElement('span');icon.className='work-indicator';icon.setAttribute('aria-hidden','true');}
   const active=item.status==='working' && !item.archived && fresh && navigator.onLine;
-  const host=active&&slot?slot:meta;
+  const fleet=button.dataset.kind==='captain'&&fresh&&navigator.onLine&&!item.archived&&item.status!=='archived'&&
+    !workTree.state.stale&&Date.now()-workTree.state.updated<120000&&
+    ActivityState.workingCrew(workTree.state.data,item.id).length>=2;
+  const host=(active||fleet)&&slot?slot:meta;
   if(icon.parentNode!==host)host.prepend(icon);
   icon.classList.toggle('working',active);
-  if(active)WorkingSpinner.mount(icon,key);
+  icon.classList.toggle('fleet',fleet);
+  if(active||fleet)WorkingSpinner.mount(icon,key,fleet?(active?'escorts':'crew-only'):undefined);
   else {WorkingSpinner.unmount(icon);icon.textContent=item.status==='working'?'◇':'';icon.hidden=item.status!=='working';}
-  if(active)icon.hidden=false;
-  icon.title=active?'Working':item.status==='working'?'Last known working · not live':'';
+  if(active||fleet)icon.hidden=false;
+  icon.title=fleet?(active?'Captain and crew working':'Crew working'):active?'Working':item.status==='working'?'Last known working · not live':'';
   meta.querySelector('.work-stale')?.remove();
   meta.querySelector('.work-queued')?.remove();
   meta.querySelector('.row-state')?.remove();
