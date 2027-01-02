@@ -1,0 +1,2420 @@
+diff --git a/apps/desktop/CONFIG.md b/apps/desktop/CONFIG.md
+index b028920..f7bc6ce 100644
+--- a/apps/desktop/CONFIG.md
++++ b/apps/desktop/CONFIG.md
+@@ -1,43 +1,75 @@
+ # Editable settings
+ 
+-Open Settings with `Space v s` or **☰ → Settings**.
++Every setting and key lives in one file. The Settings and Keymaps pages read and write that same file, and the file wins.
+ 
+-**Settings → Appearance → Theme** lets you switch between Orbit (default),
+-Deep Orbit (true black), Light Orbit, OLED, Tokyo Night and Classic (the original palette). Theme changes apply
+-immediately and stay in local storage for this browser or desktop profile.
+-They do not change the host config or other devices.
++- **Edit it in Jetstream:** press `Space v f`, or use **Settings → Edit settings file**. It opens in an editor with Vim keys, on Mac and web.
++- **Use the pages:** `Space v s` opens Settings and `<leader>,` opens Keymaps.
++- **Use your own editor:** **Keymaps → Open config** opens the file (Mac only). Valid saves apply right away.
+ 
+-**Settings → Appearance → Font** picks JetBrains Mono, Iosevka Term, Iosevka Roomy
+-(default) or System (the device's own monospace font). The choice also stays in local storage for this browser or
+-desktop profile. To add a bundled font, see [Fonts](README.md#fonts).
++## The file
+ 
+-**Settings → Appearance → Chat layout** changes how messages are set apart:
+-Compact, Bubbles (default), Cards or Page. `Space v l` switches to the next one
+-and keeps your place in the chat. The choice stays in local storage, like the theme.
++The file is JSON with `//` comments and trailing commas. It lists every setting and action. Lines that start with `//` show the defaults:
+ 
+-**Settings → Appearance → Limit reader width** centers the conversation and reply in
+-a column no wider than **Maximum width**: 60 to 160 characters, 100 by default. The
+-column is the same width in every chat layout. It is on by default. `Space v w` turns it off and on and keeps your place in the chat.
+-Both choices stay in local storage, like the theme.
++```jsonc
++"appearance": {
++  // Theme: deep-orbit, orbit, light-orbit, oled, tokyo-night, classic
++  // "theme": "orbit",
++},
++"keymaps": {
++  "mappings": {
++    // "reply": ["i", "o", "a"],  // Focus reply (Insert)
++  },
++},
++```
+ 
+-**Settings → Appearance → Letter spacing** is Narrow, Standard (default) or Wide,
+-and **Line height** runs from 80% to 140%. Both apply to the whole app and every
+-font, and stay in local storage, like the theme. Narrow and Wide turn off
+-ligatures, so symbols such as `=>` show as separate characters.
++1. Delete the `//` in front of a line. In the Jetstream editor, `gcc` does it for a line, and `gc` does it for a Visual block.
++2. Change the value.
++3. Save with `:w`.
+ 
+-**Settings → Sound effects** picks a sound, or None, for each action that can
+-have one, and sets one volume for all of them. These also stay in local storage
+-for this browser or desktop profile. To add an action or a bundled sound, see
+-[Sound effects](README.md#sound-effects).
++A change in the Settings or Keymaps page uncomments the matching line and leaves your other comments alone. **Reset defaults** in Keymaps comments the key lines out again.
++
++## Editor commands
++
++| Command | What it does |
++| --- | --- |
++| `:w` | Save and apply. A mistake is not saved, and the message says what to fix. |
++| `:q`, `:q!` | Close. `:q!` drops unsaved changes. |
++| `:wq`, `:x`, `ZZ` | Save and close |
++| `:e!` | Load the file again and drop unsaved changes |
++| `:w!` | Save over a change made outside this editor |
++| `gcc`, `gc` | Comment or uncomment |
++
++**Add missing defaults** adds a commented line for every setting the file does not list. Use it after an update adds new settings.
++
++## Settings
++
++| Section | Settings |
++| --- | --- |
++| `appearance` | `theme`, `font`, `letterSpacing`, `lineHeight`, `chatLayout`, `limitReaderWidth`, `readerWidth`, `workingSpinner` |
++| `notifications` | `banners`, `crewBanners` |
++| `sounds` | `volume`, and a sound or `none` for each action |
++| `showToolActivity` | Show tool activity in the chat |
++| `layout` | `sidebarWidth`, `replyHeight`, `centeredReading` |
++| `keymaps` | `leader`, `timeout`, and `mappings` for every action |
++
++- `Space v l` switches the chat layout and `Space v w` turns the reader width on and off. Both save to the file.
++- Letter spacing `narrow` and `wide` turn off ligatures, so `=>` shows as separate characters.
++- On the web, everyone who uses the same host shares its file.
++- To add a font or a sound, see [Fonts](README.md#fonts) and [Sound effects](README.md#sound-effects).
++
++These keys stay fixed: Esc (cancel), Tab (focus), arrow keys on a pane divider, native zoom, the Mac update window and system shortcuts such as Ctrl+C. The reply editor's own Vim commands are not in the file, but you can map app actions over them.
++
++## Where it is
+ 
+ Jetstream reads `~/.config/jetstream/config.json`. Jetstream Dev reads
+ `~/.config/jetstream-dev/profiles/default/config.json`; `--dev-profile=name`
+ selects a separate Dev directory. The existing **Capy Terminal** stable/Dev
+ profile, credential and bundle identities stay where they are.
+ 
+-Open **Keymaps → Open config** to open the file in your editor. Saving valid
+-JSON applies it without restarting the app. **Reload config** is also available
+-there. Both commands can be mapped in Keymaps; they start unmapped to avoid
++The web host keeps `config.json` in its data directory, `~/.config/jetstream-web`
++by default.
++
++**Open config** and **Reload config** are in Keymaps. Both commands can be mapped in Keymaps; they start unmapped to avoid
+ conflicting with existing custom bindings. The settings dialog remains available
+ through `<leader>,` by default and through its button and native Tab traversal.
+ Open config never accepts a renderer-supplied path or command. Hidden tests stub
+@@ -51,14 +83,18 @@ chords using the same keymap compiler as the app. An empty command array unmaps
+ that command. Omitted command arrays use the app defaults. Composer editing and
+ Visual/operator ownership are unchanged.
+ 
+-The config contains only keymaps, pane sizes, centered reading and public tool
+-visibility. No API keys, tokens, model choices, profiles, history, executable
+-plugins or remote includes belong here. Private/unsafe field names are rejected,
+-including inside unknown metadata. Harmless unknown JSON keys are retained by
+-UI saves but are not interpreted. JSON comments are not supported.
++No API keys, tokens, model choices, profiles, history, executable plugins or
++remote includes belong here. Private/unsafe field names are rejected, including
++inside unknown metadata. Harmless unknown JSON keys are kept by page saves but
++are not interpreted.
+ 
+ ## Migration and errors
+ 
++Appearance, notification and sound choices used to stay on each device. The first device that
++opens an older file moves its choices into it. Jetstream then rewrites the file
++with the commented guide, keeps your values, and saves the old one as
++`config.json.bak`. Other devices follow the file after that.
++
+ Only when the file is absent on first startup, Jetstream copies valid legacy
+ `keymaps.json` and `layout.json` from its unchanged user-data directory, then
+ imports the legacy renderer `showToolActivity` preference once. Custom maps,
+@@ -81,7 +117,7 @@ the active settings. It cannot repair malformed JSON by discarding other keys.
+ ## UI saves and file conflicts
+ 
+ UI controls write the same file, not a separate settings store. Saves replace
+-only the selected section and retain other known/unknown keys. Keymaps save on
++only the selected values and retain comments and other known/unknown keys. Keymaps save on
+ submit; resizing saves at drag completion or after a 250 ms keyboard debounce.
+ Reset defaults changes only keymaps. Reset pane sizes changes only sidebar/reply
+ sizes, not centered reading or tool visibility. Tool visibility has its own
+diff --git a/apps/desktop/README.md b/apps/desktop/README.md
+index 311804a..f50b973 100644
+--- a/apps/desktop/README.md
++++ b/apps/desktop/README.md
+@@ -56,15 +56,15 @@ Other devices need HTTPS. Over plain `http://<LAN address>` the browser withhold
+ - **Live safety:** on localhost Live works as on the Mac. Beyond localhost, Live and Connect are refused unless `JETSTREAM_WEB_TOKEN` is set; then every request needs the token cookie (open `/?token=...` once per device). A key entered in Connect stays in host memory for the session; it is never returned to the browser or written to disk.
+ - **Keyboard:** Space leader, Ctrl-P/Ctrl-N, CodeMirror Vim and pickers are the desktop bindings. The web host adds `Ctrl-[` as Escape outside the editor (iPad keyboards often lack Escape; the editor already maps it) and keeps Ctrl-P/Ctrl-S from reaching print/save. Apple devices, including iPad, use Mac modifier semantics and the Mac send default. Return always inserts a newline; **Cmd-Return** or **Ctrl-Return** queues the reply. **Ctrl-S** (also **Cmd-S** on Apple devices) sends without Return unless your keymaps already use it. The Send button shows the active shortcuts. Ctrl/Cmd chords that arrive marked as IME input (keyCode 229) are read from the physical key; unmodified IME keys are left alone. Open the page with `#keys` to see what a keyboard actually delivers. The host config stays portable: Apple clients add the Mac default locally and strip it when saving, so custom Meta chords can't be saved from the web yet.
+ - **Browser limits:** Chrome on Windows/Linux reserves Ctrl-N, Ctrl-T and Ctrl-W; pages cannot intercept them. Use the picker-scoped Ctrl-N/P or j/k there, or install the page as an app. Safari and iPadOS reserve some Cmd shortcuts (Cmd-Tab, Cmd-Space, Cmd-H, Cmd-W). On iPad, remap Caps Lock to Escape under Settings → General → Keyboard → Hardware Keyboard → Modifier Keys, or use `jk`/`Ctrl-[`. Add to Home Screen for a full-screen standalone window.
+-- **Not in the browser:** Open config (edit `<data>/config.json` on the host, then Reload config), Electron zoom (use browser zoom), saving the API key and Dev renderer checkpoints.
++- **Not in the browser:** Open config (use **Settings → Edit settings file** instead), Electron zoom (use browser zoom), saving the API key and Dev renderer checkpoints.
+ 
+ `npm run web-smoke -- /path/to/screenshots` starts an isolated Mock host and drives Chromium (`CHROMIUM_PATH` if not at a standard path): j/k vs Enter, Ctrl-P/N in tree and picker, Space p f, Ctrl-[, Insert typing, drafts across thread switches and reloads, a Mock send, iPad platform detection, request guards, and keydown-to-paint timings.
+ 
+ ## Fonts
+ 
+-**Settings → Appearance → Font** offers JetBrains Mono, Iosevka Term, Iosevka Roomy (default) and System. The choice is saved per device, like the theme. Both apps load the bundled files from `fonts/`; each font's SIL OFL 1.1 license is next to it.
++**Settings → Appearance → Font** offers JetBrains Mono, Iosevka Term, Iosevka Roomy (default) and System. The choice is saved in the settings file. Both apps load the bundled files from `fonts/`; each font's SIL OFL 1.1 license is next to it.
+ 
+-To add a font, put regular and bold `.woff2` files and the license in `fonts/`, add its `@font-face` rules and a `[data-font="<id>"]` rule to `fonts.css`, then add it to `fonts` in `appearance.js`.
++To add a font, put regular and bold `.woff2` files and the license in `fonts/`, add its `@font-face` rules and a `[data-font="<id>"]` rule to `fonts.css`, then add it to `fonts` in `preferences.js` and to `font` in `config.schema.json`.
+ 
+ Iosevka Roomy is a custom Iosevka Term: 548 units wide instead of 500, with the same letter shapes. To rebuild it, copy `fonts/iosevka-roomy.toml` to `private-build-plans.toml` in the Iosevka source and run `npm run build -- ttf-unhinted::IosevkaRoomy`. It uses the license in `fonts/iosevka-term-OFL.txt`.
+ 
+@@ -74,10 +74,10 @@ Both Iosevka fonts are version 34.9.2, cut down to Latin, Greek, punctuation, ar
+ 
+ ## Sound effects
+ 
+-**Settings → Sound effects** has one volume slider for every sound, and lists each action that can have one. Choices are saved per device, like the theme. Everything is set up at the top of `sounds.js`:
++**Settings → Sound effects** has one volume slider for every sound, and lists each action that can have one. Choices are saved in the settings file. Everything is set up at the top of `sounds.js`:
+ 
+-- **Add a sound:** put `sounds/<id>.wav` in place and add `<id>:'Name'` to `library`. It appears in every menu.
+-- **Add an action:** add an entry to `actions`, then call `Sounds.play('<action>')` where the action happens. It starts at None unless the entry has a `sound`.
++- **Add a sound:** put `sounds/<id>.wav` in place and add `<id>:'Name'` to `library` and to `config.schema.json`. It appears in every menu.
++- **Add an action:** add an entry to `actions` and to `config.schema.json`, then call `Sounds.play('<action>')` where the action happens. It starts at None unless the entry has a `sound`.
+ 
+ - **Add a menu:** add its selector to `menus`. It must be a `<dialog>` or `<details>`.
+ 
+@@ -103,7 +103,7 @@ A banner slides in across the top when a chat finishes, fails or needs you. It s
+ 
+ The list is a normal picker: newest first, with the chat in the preview. Unseen rows are bold and say `new`, so typing `new`, `failed` or `needs` filters to them. Opening a thread marks its notifications as seen. The last 200 are kept per account in this browser or desktop profile, without message text.
+ 
+-**Settings → Notifications** has two switches, both on by default and saved per device: **Banners**, and **Crew thread banners** for threads that belong to a captain. The list records every one either way.
++**Settings → Notifications** has two switches, both on by default and saved in the settings file: **Banners**, and **Crew thread banners** for threads that belong to a captain. The list records every one either way.
+ 
+ - **Timing.** Other threads are read by the 60-second workspace refresh, so a banner can be up to a minute late. Refresh stops while the window is hidden; when you return, or after a restart, chats that finished in the meantime appear then.
+ - **What counts.** Finished means a working or waiting chat became idle, or an idle chat gained an unread reply between two refreshes. It is a finished turn, not a claim that the task is complete. A chat that is waiting, queued or archived does not count. The chat you are looking at is recorded as seen, with no banner.
+@@ -269,9 +269,9 @@ Run `node history-smoke.cjs /path/to/screenshots` to verify the view-history ret
+ 
+ Open **Keymaps** below the status line (default: `<leader>,`). To use Space, enter `<Space>` in the **Leader** field and click **Save keymaps**. Press the keys consecutively: **Space r d**, **Space r t**, **Space r c**. Command+K (Mac) / Ctrl+Shift+K (Linux) is a separate global quick opener, not the leader; it also works from composer insert. Change the leader, sequence timeout, or any action's alternatives, then **Save keymaps**. Changes apply immediately and survive restarts. Empty mapping fields unmap an action; **Reset defaults** repairs everything even if all keys are unmapped. **☰** menu items, **Edit reply**, **Chat cursor**, **Select text**, **Copy selection**, and standard Tab/Enter activation remain usable without mappings. Help and shortcut hints are generated from active mappings.
+ 
+-This is declarative configuration, not executable Vim/Lua/JavaScript. Keymaps, pane sizes, centered reading and tool visibility now share the editable `~/.config/jetstream/config.json`; Dev uses a separate `~/.config/jetstream-dev/profiles/<name>/config.json`. Keymaps shows its exact path and Open config / Reload config controls. Valid saved edits apply live. Invalid files remain untouched and keep the last valid settings active (defaults on a cold start). See [CONFIG.md](CONFIG.md), [config.example.json](config.example.json) and [config.schema.json](config.schema.json) for migration, validation and file-versus-UI conflict rules. Legacy credential/profile roots have not moved.
++This is declarative configuration, not executable Vim/Lua/JavaScript. All settings and keymaps share the editable `~/.config/jetstream/config.json`. Press `Space v f` to edit it here with Vim keys; Dev uses a separate `~/.config/jetstream-dev/profiles/<name>/config.json`. Keymaps shows its exact path and Open config / Reload config controls. Valid saved edits apply live. Invalid files remain untouched and keep the last valid settings active (defaults on a cold start). See [CONFIG.md](CONFIG.md), [config.example.json](config.example.json) and [config.schema.json](config.schema.json) for migration, validation and file-versus-UI conflict rules. Legacy credential/profile roots have not moved.
+ 
+-The `keymaps` section has the shape `{ "version": 3, "leader": "<Space>", "timeout": 900, "mappings": { "reply": ["e"], "up": [] } }`. Omitted actions inherit defaults; an empty array unmaps. Existing legacy version 1/2 keymaps use the existing version 3 migration rules when creating an absent config file: exact former defaults inherit the current alternatives, while custom leaders, alternatives and unmaps stay intact. Conflicts stop migration and identify the old file to fix; legacy files are never rewritten. Actions have fixed scopes defined in the registry, not a persisted global normal mode. The settings form writes explicit alternatives for all actions; reset restores keymap inheritance only. Malformed config JSON must be fixed in the file before a bounded UI save can preserve its other settings.
++The `keymaps` section has the shape `{ "version": 3, "leader": "<Space>", "timeout": 900, "mappings": { "reply": ["e"], "up": [] } }`. Omitted actions inherit defaults; an empty array unmaps. Existing legacy version 1/2 keymaps use the existing version 3 migration rules when creating an absent config file: exact former defaults inherit the current alternatives, while custom leaders, alternatives and unmaps stay intact. Conflicts stop migration and identify the old file to fix; legacy files are never rewritten. Actions have fixed scopes defined in the registry, not a persisted global normal mode. The settings form writes only the actions you change; reset restores keymap inheritance only. Malformed config JSON must be fixed in the file before a bounded UI save can preserve its other settings.
+ 
+ Supported notation:
+ 
+@@ -369,7 +369,7 @@ The pager contains HTTP records only. A separate bounded stream record is retain
+ 
+ ### Working motion and account unread state
+ 
+-Settings → Appearance → Working spinner controls the 16px indicator in the sidebar, tree, pins, picker, activity views and agent activity strip. Full square (default) flickers like an afterburner. Wingtip lights three squares across the top, two in the middle and one at the bottom, then turns them off in reverse order. The choice is saved on this device.
++Settings → Appearance → Working spinner controls the 16px indicator in the sidebar, tree, pins, picker, activity views and agent activity strip. Full square (default) flickers like an afterburner. Wingtip lights three squares across the top, two in the middle and one at the bottom, then turns them off in reverse order. The choice is saved in the settings file.
+ 
+ Each visible spinner has its own clock. Full square steps every 160 ms. Wingtip unfolds slowly, holds at full span, then folds quickly. Both pause offscreen, when the document is hidden or when the app is offline. Reduced motion holds the first frame. A fresh workspace poll can keep known working rows animated through reconnect; stale/offline observations retain the static diamond and last-known label.
+ 
+diff --git a/apps/desktop/activity-view.js b/apps/desktop/activity-view.js
+index dfd23e7..0b9499d 100644
+--- a/apps/desktop/activity-view.js
++++ b/apps/desktop/activity-view.js
+@@ -175,11 +175,12 @@ const workActivity={
+     $('activity-preview-note').textContent='Preview only · does not mark read. Jetstream saves the columns; Capy does not see them.';
+     $('activity-health').textContent=this.tasksError||(this.note?this.note+' · ':'')+this.snapshotHealth();
+     $('activity-open').disabled=!item;
+-    $('activity-keys').textContent='h/j/k/l select · H/J/K/L move thread · u undo · a/r/D add/rename/remove column · / find · Enter open · q close';
++    this.hints();
+     this.board.setAttribute('aria-label',this.layout==='list'?'Task board list · j/k threads, h/l columns, Shift moves the thread':'Task board · h/l columns, j/k threads, Shift moves the thread');
+     this.board.querySelectorAll('.activity-rows').forEach((node,index)=>node.scrollTop=scrolls[index]??0);this.board.scrollTop=boardScroll;this.board.scrollLeft=boardLeft;if(reveal&&this.layout==='columns')this.board.children[this.column]?.scrollIntoView({block:'nearest',inline:'nearest'});$('activity-preview').scrollTop=previewScroll;
+     if(item){this.board.setAttribute('aria-activedescendant','activity-option-'+this.column+'-'+this.rows[this.column]);if(reveal)$('activity-option-'+this.column+'-'+this.rows[this.column]).scrollIntoView({block:'nearest',inline:'nearest'});}else this.board.removeAttribute('aria-activedescendant');
+   },
++  hints(){$('activity-keys').textContent=viewHint([[['taskLeft','taskDown','taskUp','taskRight'],'select'],[['taskMoveLeft','taskMoveDown','taskMoveUp','taskMoveRight'],'move thread'],[['taskUndo'],'undo'],[['taskAddColumn','taskRenameColumn','taskRemoveColumn'],'add/rename/remove column'],[['localFind'],'find'],[['taskOpen'],'open'],[['taskClose'],'close']]);},
+   meta(item){const parent=this.data.captains.concat(this.data.threads).find(i=>i.id===item.parentId);return [item.isCaptain?'Captain':item.parentId?'Crew':'Thread',item.code,this.data.projects.find(p=>p.id===item.projectId)?.name,item.parentId?'crew of '+(parent?.title||parent?.name||item.captain?.name||'Captain not loaded'):null].filter(Boolean).join(' · ');},
+   select(column,row=this.rows[column]){this.defaultPending=false;this.note='';this.column=Math.max(0,Math.min(this.groups.length-1,column));this.rows[this.column]=row;this.render(false,true);this.board.focus({preventScroll:true});},
+   commit(){const item=this.selected();if(!item)return;this.origin=null;this.dialog.close();openThread(item,{projectId:item.projectId,focus:'conversation'}).catch(fail);},
+@@ -190,26 +191,24 @@ const workActivity={
+     const next=cards[Math.max(0,Math.min(cards.length-1,from+delta))];if(next)this.select(next.column,next.row);
+   },
+   key(event){
+-    if(event.defaultPrevented||event.isComposing||event.metaKey||event.altKey||event.target!==this.board)return;
+-    if(event.ctrlKey){
+-      if(!['d','u'].includes(event.key))return;
+-      event.preventDefault();
++    if(event.defaultPrevented||event.target!==this.board)return;
++    const action=viewKey(event,['taskBoard']);
++    if(!action)return;
++    event.preventDefault();
++    const move={taskMoveLeft:[-1,0],taskMoveRight:[1,0],taskMoveDown:[0,1],taskMoveUp:[0,-1]}[action],step={taskDown:1,taskUp:-1,taskFirst:-Infinity,taskLast:Infinity}[action],half={taskHalfDown:1,taskHalfUp:-1}[action];
++    const column={taskLeft:this.column-1,taskRight:this.column+1,taskFirstColumn:0,taskLastColumn:this.groups.length-1}[action],edit={taskAddColumn:'add',taskRenameColumn:'rename',taskRemoveColumn:'remove'}[action];
++    if(move)this.moveCard(...move);
++    else if(step)this.step(step);
++    else if(column!==undefined)this.select(column);
++    else if(half){
+       const row=this.board.querySelector('.activity-card'),view=this.layout==='list'?this.board:this.board.querySelector('.activity-column.active .activity-rows');
+-      if(row)this.step((event.key==='d'?1:-1)*Math.max(1,Math.floor(view.clientHeight/row.offsetHeight/2)));
+-      return;
++      if(row)this.step(half*Math.max(1,Math.floor(view.clientHeight/row.offsetHeight/2)));
+     }
+-    const move={H:[-1,0],L:[1,0],J:[0,1],K:[0,-1],...(event.shiftKey?{ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}:{})}[event.key];
+-    if(move){event.preventDefault();this.moveCard(...move);return;}
+-    const delta={h:[-1,0],ArrowLeft:[-1,0],l:[1,0],ArrowRight:[1,0],j:[0,1],ArrowDown:[0,1],k:[0,-1],ArrowUp:[0,-1]}[event.key];
+-    if(delta){
+-      event.preventDefault();
+-      if(delta[1])this.step(delta[1]);else this.select(this.column+delta[0]);
+-    }
+-    else if(['g','G','Home','End'].includes(event.key)){event.preventDefault();this.step(['g','Home'].includes(event.key)?-Infinity:Infinity);}
+-    else if(['0','$'].includes(event.key)){event.preventDefault();this.select(event.key==='0'?0:this.groups.length-1);}
+-    else if(event.key==='q'){event.preventDefault();this.dialog.close();}
+-    else if(['u','a','r','D'].includes(event.key)){event.preventDefault();if(event.repeat)return;if(event.key==='u')this.undo();else this.editColumn({a:'add',r:'rename',D:'remove'}[event.key]);}
+-    else if(event.key==='Enter'&&!event.repeat){event.preventDefault();this.commit();}
++    else if(action==='taskClose')this.dialog.close();
++    else if(event.repeat)return;
++    else if(action==='taskUndo')this.undo();
++    else if(edit)this.editColumn(edit);
++    else if(action==='taskOpen')this.commit();
+   }
+ };
+ const activityDialog=document.createElement('dialog');activityDialog.id='work-activity';activityDialog.setAttribute('aria-labelledby','activity-title');
+diff --git a/apps/desktop/appearance.js b/apps/desktop/appearance.js
+index f9983b8..9ea21e5 100644
+--- a/apps/desktop/appearance.js
++++ b/apps/desktop/appearance.js
+@@ -7,35 +7,17 @@
+   const readerLimitKey = 'jetstream.limitReaderWidth';
+   const readerWidthKey = 'jetstream.readerWidth';
+   const spinnerKey = 'jetstream.workingSpinner';
+-  function save(name, value) {
+-    try { localStorage.setItem(name, value); }
+-    catch { document.getElementById('theme-storage').textContent = 'Storage unavailable. Changes apply to this tab only.'; }
++  const keys = {theme:key, font:fontKey, chatLayout:chatLayoutKey, lineHeight:lineHeightKey, letterSpacing:letterSpacingKey, limitReaderWidth:readerLimitKey, readerWidth:readerWidthKey, workingSpinner:spinnerKey};
++  function store(setting, value) {
++    try { if (value === undefined) localStorage.removeItem(keys[setting]); else localStorage.setItem(keys[setting], value); } catch {}
+   }
+-  const themes = [
+-    ['deep-orbit', 'Deep Orbit', 'Electric blue · Black'],
+-    ['orbit', 'Orbit', 'Electric blue · Obsidian'],
+-    ['light-orbit', 'Light Orbit', 'Electric blue · Slate'],
+-    ['oled', 'OLED', 'Mint · True black'],
+-    ['tokyo-night', 'Tokyo Night', 'Blue · Midnight'],
+-    ['classic', 'Classic', 'Sage · Charcoal']
+-  ];
+-  const fonts = [
+-    ['jetbrains-mono', 'JetBrains Mono', 'Wide · Tall lowercase'],
+-    ['iosevka-term', 'Iosevka Term', 'Narrow · More text per line'],
+-    ['iosevka-roomy', 'Iosevka Roomy', 'Iosevka · More room per letter'],
+-    ['system', 'System', 'Default on this device']
+-  ];
+-  const chatLayouts = [
+-    ['compact', 'Compact', 'Dense rows with names in a side column'],
+-    ['bubbles', 'Bubbles', 'Yours on the right, replies on the left'],
+-    ['cards', 'Cards', 'A box for each message, work in between'],
+-    ['page', 'Page', 'Yours as headings, replies as body text']
+-  ];
+-  const letterSpacings = [
+-    ['narrow', 'Narrow', 'Closer together'],
+-    ['standard', 'Standard', 'As drawn'],
+-    ['wide', 'Wide', 'More room']
+-  ];
++  function save(setting, value) {
++    if (Preferences.appearance[setting].min) value = Number(value);
++    store(setting, value);
++    shown[setting] = String(value);
++    savePreference('appearance', setting, value);
++  }
++  const {themes, fonts, chatLayouts, letterSpacings} = Preferences;
+   const root = document.documentElement;
+   function respace(update) {
+     if (window.ConversationBuffer) ConversationBuffer.relayout(update); else update();
+@@ -74,18 +56,18 @@
+   window.toggleReaderWidth = () => {
+     const on = !root.hasAttribute('data-limit-reader');
+     applyReaderLimit(String(on));
+-    save(readerLimitKey, on);
+-    say(on ? 'Reader width: up to ' + document.getElementById('reader-width').value + ' characters' : 'Reader width: full', 3000);
++    save('limitReaderWidth', on);
++    say(on ? 'Reader width: up to ' + document.getElementById('reader-width-level').textContent + ' characters' : 'Reader width: full', 3000);
+   };
+   function applyFont(value) {
+-    root.dataset.font = fonts.some(([id]) => id === value) ? value : 'iosevka-roomy';
++    root.dataset.font = fonts.some(([id]) => id === value) ? value : Preferences.appearance.font.fallback;
+     const radio = document.querySelector(`#font-options input[value="${root.dataset.font}"]`);
+     if (radio) radio.checked = true;
+     const family = getComputedStyle(root).getPropertyValue('--ui-font');
+     document.fonts.load(`14px ${family}`).catch(() => {}).then(() => window.dispatchEvent(new Event('ui-font-change')));
+   }
+   function applyChatLayout(value) {
+-    const id = chatLayouts.some(([id]) => id === value) ? value : 'bubbles';
++    const id = chatLayouts.some(([id]) => id === value) ? value : Preferences.appearance.chatLayout.fallback;
+     if (root.dataset.chatLayout === id) return;
+     const update = () => { root.dataset.chatLayout = id; };
+     if (window.ConversationBuffer) ConversationBuffer.relayout(update); else update();
+@@ -96,7 +78,7 @@
+     const at = chatLayouts.findIndex(([id]) => id === root.dataset.chatLayout);
+     const [id, name] = chatLayouts[(at + 1) % chatLayouts.length];
+     applyChatLayout(id);
+-    save(chatLayoutKey, id);
++    save('chatLayout', id);
+     say('Chat layout: ' + name, 3000);
+   };
+   function apply(value) {
+@@ -113,15 +95,30 @@
+   try { applyLetterSpacing(localStorage.getItem(letterSpacingKey)); } catch { applyLetterSpacing(null); }
+   try { applyReaderLimit(localStorage.getItem(readerLimitKey)); } catch { applyReaderLimit(null); }
+   try { applyReaderWidth(localStorage.getItem(readerWidthKey)); } catch { applyReaderWidth(null); }
+-  window.addEventListener('storage', event => {
+-    if (event.key === readerLimitKey || event.key === null) applyReaderLimit(event.newValue);
+-    if (event.key === readerWidthKey || event.key === null) applyReaderWidth(event.newValue);
+-    if (event.key === lineHeightKey || event.key === null) applyLineHeight(event.newValue);
+-    if (event.key === letterSpacingKey || event.key === null) applyLetterSpacing(event.newValue);
+-    if (event.key === fontKey || event.key === null) applyFont(event.newValue);
+-    if (event.key === key || event.key === null) apply(event.newValue);
+-    if (event.key === chatLayoutKey || event.key === null) applyChatLayout(event.newValue);
+-  });
++  const appliers = {theme:apply, font:applyFont, chatLayout:applyChatLayout, lineHeight:applyLineHeight, letterSpacing:applyLetterSpacing, limitReaderWidth:applyReaderLimit, readerWidth:applyReaderWidth};
++  const shown = {};
++  window.Appearance = {
++    stored() {
++      const values = {};
++      for (const [setting, name] of Object.entries(keys)) {
++        let text = null;
++        try { text = localStorage.getItem(name); } catch {}
++        if (text === null) continue;
++        values[setting] = setting === 'limitReaderWidth' ? text !== 'false' : Preferences.appearance[setting].min ? Number(text) : text;
++      }
++      return Preferences.valid(values);
++    },
++    apply(values) {
++      for (const setting of Object.keys(keys)) {
++        store(setting, values[setting]);
++        const value = values[setting] === undefined ? null : String(values[setting]);
++        if (Object.hasOwn(shown, setting) && shown[setting] === value) continue;
++        shown[setting] = value;
++        appliers[setting]?.(value);
++      }
++    },
++    status(text) { document.getElementById('theme-storage').textContent = text; }
++  };
+   document.addEventListener('DOMContentLoaded', () => {
+     const dialog = document.getElementById('app-settings');
+     const options = document.getElementById('theme-options');
+@@ -132,13 +129,11 @@
+       WorkingSpinner.setStyle(style);
+     }
+     try { applySpinner(localStorage.getItem(spinnerKey)); } catch { applySpinner(null); }
+-    window.addEventListener('storage', event => {
+-      if (event.key === spinnerKey || event.key === null) applySpinner(event.newValue);
+-    });
++    appliers.workingSpinner = applySpinner;
+     for (const radio of spinners) {
+       radio.onchange = () => {
+         applySpinner(radio.value);
+-        save(spinnerKey, radio.value);
++        save('workingSpinner', radio.value);
+       };
+     }
+     for (const [id, name, description] of themes) {
+@@ -151,7 +146,7 @@
+       radio.checked = id === root.dataset.theme;
+       radio.onchange = () => {
+         apply(id);
+-        save(key, id);
++        save('theme', id);
+       };
+       options.append(label);
+     }
+@@ -163,7 +158,7 @@
+       radio.checked = id === root.dataset.font;
+       radio.onchange = () => {
+         applyFont(id);
+-        save(fontKey, id);
++        save('font', id);
+       };
+       document.getElementById('font-options').append(label);
+     }
+@@ -175,22 +170,22 @@
+       radio.checked = id === root.dataset.letterSpacing;
+       radio.onchange = () => {
+         applyLetterSpacing(id);
+-        save(letterSpacingKey, id);
++        save('letterSpacing', id);
+       };
+       document.getElementById('letter-spacing-options').append(label);
+     }
+     const lineHeight = document.getElementById('line-height');
+     lineHeight.oninput = () => applyLineHeight(lineHeight.value);
+-    lineHeight.onchange = () => save(lineHeightKey, lineHeight.value);
++    lineHeight.onchange = () => save('lineHeight', lineHeight.value);
+     try { applyLineHeight(localStorage.getItem(lineHeightKey)); } catch { applyLineHeight(null); }
+     const limitReader = document.getElementById('limit-reader');
+     limitReader.onchange = () => {
+       applyReaderLimit(String(limitReader.checked));
+-      save(readerLimitKey, limitReader.checked);
++      save('limitReaderWidth', limitReader.checked);
+     };
+     const readerWidth = document.getElementById('reader-width');
+     readerWidth.oninput = () => applyReaderWidth(readerWidth.value);
+-    readerWidth.onchange = () => save(readerWidthKey, readerWidth.value);
++    readerWidth.onchange = () => save('readerWidth', readerWidth.value);
+     try { applyReaderLimit(localStorage.getItem(readerLimitKey)); } catch { applyReaderLimit(null); }
+     try { applyReaderWidth(localStorage.getItem(readerWidthKey)); } catch { applyReaderWidth(null); }
+     for (const [id, name, description] of chatLayouts) {
+@@ -201,7 +196,7 @@
+       radio.checked = id === root.dataset.chatLayout;
+       radio.onchange = () => {
+         applyChatLayout(id);
+-        save(chatLayoutKey, id);
++        save('chatLayout', id);
+       };
+       document.getElementById('chat-layout-options').append(label);
+     }
+@@ -214,7 +209,7 @@
+       for (const icon of document.querySelectorAll('#spinner-options .work-indicator')) WorkingSpinner.unmount(icon);
+     });
+     document.getElementById('close-settings').onclick = () => dialog.close();
+-    for (const [id, target] of [['settings-keymaps','keymaps-button'], ['settings-help','help']]) {
++    for (const [id, target] of [['settings-keymaps','keymaps-button'], ['settings-help','help'], ['settings-edit-file','edit-config']]) {
+       document.getElementById(id).onclick = () => {
+         dialog.close();
+         document.getElementById(target).click();
+diff --git a/apps/desktop/attention-list.js b/apps/desktop/attention-list.js
+index 553a46f..faabaad 100644
+--- a/apps/desktop/attention-list.js
++++ b/apps/desktop/attention-list.js
+@@ -19,28 +19,28 @@
+       this.detail=node('aside','attention-preview');this.detail.tabIndex=0;this.detail.setAttribute('aria-label','Attention preview');
+       this.detailTitle=node('strong');this.detailMeta=node('div');this.detailText=node('p');this.detailNote=node('p');
+       this.detail.append(this.detailTitle,this.detailMeta,this.detailText,this.detailNote);layout.append(this.board,this.detail);
+-      const footer=node('footer','','j/k rows · h/l lenses · Shift+←/→ fields · Enter open · Esc restore origin');
++      const footer=this.footer=node('footer');this.hints();
+       this.element.append(header,this.health,layout,footer);
+       this.keyHandler=event=>{
+-        if(!this.containsFocus()||event.isComposing||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return;
+-        if(event.target===this.board&&event.shiftKey&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();event.stopImmediatePropagation();this.board.scrollLeft+=event.key==='ArrowLeft'?-160:160;return;}
+-        if(event.shiftKey)return;
+-        if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();this.close(true);return;}
++        if(!this.containsFocus()||event.isComposing||event.defaultPrevented)return;
++        if(event.key==='Escape'&&!event.shiftKey){event.preventDefault();event.stopImmediatePropagation();this.close(true);return;}
+         if(event.target!==this.board)return;
+-        if(!['j','k','ArrowDown','ArrowUp','h','l','ArrowLeft','ArrowRight','Enter','Home','End'].includes(event.key)){
+-          if(event.key.length===1){event.preventDefault();event.stopImmediatePropagation();}
++        const action=viewKey(event,['attentionList']);
++        if(!action){
++          if(event.key.length===1&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();event.stopImmediatePropagation();}
+           return;
+         }
+         event.preventDefault();event.stopImmediatePropagation();
+-        if(event.key==='Enter'){if(!event.repeat)this.commit();return;}
+-        if(['h','l','ArrowLeft','ArrowRight'].includes(event.key)){
+-          const lenses=Object.keys(ActivityState.lenses),delta=['h','ArrowLeft'].includes(event.key)?-1:1;
+-          this.setLens(lenses[Math.max(0,Math.min(lenses.length-1,lenses.indexOf(this.lens)+delta))]);return;
+-        }
+-        this.index=event.key==='Home'?0:event.key==='End'?this.items.length-1:this.index+(['j','ArrowDown'].includes(event.key)?1:-1);this.render(false,true);
++        const scroll={attentionScrollLeft:-160,attentionScrollRight:160}[action],lens={attentionPreviousLens:-1,attentionNextLens:1}[action];
++        const index={attentionFirst:0,attentionLast:this.items.length-1,attentionDown:this.index+1,attentionUp:this.index-1}[action];
++        if(scroll)this.board.scrollLeft+=scroll;
++        else if(lens){const lenses=Object.keys(ActivityState.lenses);this.setLens(lenses[Math.max(0,Math.min(lenses.length-1,lenses.indexOf(this.lens)+lens))]);}
++        else if(index!==undefined){this.index=index;this.render(false,true);}
++        else if(action==='attentionOpen'&&!event.repeat)this.commit();
+       };
+       window.addEventListener('keydown',this.keyHandler,true);
+     }
++    hints(){this.footer.textContent=[viewHint([[['attentionDown','attentionUp'],'rows'],[['attentionPreviousLens','attentionNextLens'],'lenses'],[['attentionScrollLeft','attentionScrollRight'],'fields'],[['attentionOpen'],'open']]),'Esc restore origin'].filter(Boolean).join(' · ');}
+     containsFocus(){return !this.element.hidden&&this.element.contains(document.activeElement);}
+     focus(){this.board.focus({preventScroll:true});}
+     show(lens='needs',host=document.body){
+diff --git a/apps/desktop/changelog-view.js b/apps/desktop/changelog-view.js
+index b470095..6d515bd 100644
+--- a/apps/desktop/changelog-view.js
++++ b/apps/desktop/changelog-view.js
+@@ -57,11 +57,11 @@ const changelogView = {
+     catch (error) { this.status.textContent = error.message; }
+   },
+   key(event) {
+-    if (event.target !== this.board || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+-    const moves = {j:this.index + 1, ArrowDown:this.index + 1, k:this.index - 1, ArrowUp:this.index - 1, g:0, Home:0, G:Infinity, End:Infinity};
+-    if (Object.hasOwn(moves, event.key)) this.select(moves[event.key]);
+-    else if (event.key === 'Enter') { if (!event.repeat) this.commit(); }
+-    else return;
++    if (event.target !== this.board) return;
++    const action = viewKey(event, ['changelog']), moves = {changelogDown:this.index + 1, changelogUp:this.index - 1, changelogFirst:0, changelogLast:Infinity};
++    if (!action) return;
++    if (Object.hasOwn(moves, action)) this.select(moves[action]);
++    else if (action === 'changelogOpen' && !event.repeat) this.commit();
+     event.preventDefault();
+   }
+ };
+diff --git a/apps/desktop/composer-entry.js b/apps/desktop/composer-entry.js
+index de54483..a1f7d6e 100644
+--- a/apps/desktop/composer-entry.js
++++ b/apps/desktop/composer-entry.js
+@@ -1,5 +1,5 @@
+ import {EditorState, EditorSelection, Transaction, Compartment} from '@codemirror/state';
+-import {EditorView, drawSelection, keymap, lineNumbers, placeholder} from '@codemirror/view';
++import {EditorView, Decoration, MatchDecorator, ViewPlugin, drawSelection, keymap, lineNumbers, placeholder} from '@codemirror/view';
+ import {history, defaultKeymap, isolateHistory, undoDepth} from '@codemirror/commands';
+ import {vim, Vim, getCM} from '@replit/codemirror-vim';
+ 
+@@ -12,8 +12,13 @@ for (const [name,prefix] of [['write','w'],['quit','q'],['wq','wq'],['xit','x']]
+ Vim.defineAction('writeAndQuit',cm=>{editorCommand(cm,'wq');});Vim.mapCommand('ZZ','action','writeAndQuit',{},{context:'normal'});
+ Vim.defineAction('quitWithoutWriting',cm=>{editorCommand(cm,'quit',true);});Vim.mapCommand('ZQ','action','quitWithoutWriting',{},{context:'normal'});
+ for (const [name,prefix] of [['read','r'],['edit','e'],['source','so'],['javascript','javascript'],['js','js'],['lua','lua'],['shell','sh'],['terminal','ter'],['file','f'],['saveas','sav']]) {
+-  Vim.defineEx(name,prefix,() => {document.getElementById('notice').textContent='Unavailable: this composer has no files, shell or scripts.';});
++  Vim.defineEx(name,prefix,(cm,params) => {if(name==='edit'&&cm.cm6.dom.closest('#settings-file-editor')&&!params.args?.some(arg=>arg!=='!'))editorCommand(cm,name,/^\s*!/.test(params.argString||''));else document.getElementById('notice').textContent='Unavailable: this composer has no files, shell or scripts.';});
+ }
++Vim.defineOperator('toggleComment',(cm,_args,ranges)=>{
++  const line=Math.min(...ranges.flatMap(range=>[range.anchor.line,range.head.line]));
++  cm.execCommand('toggleLineComment');
++  return {line,ch:cm.getLine(line).search(/\S|$/)};
++});
+ const registers=Vim.getRegisterController(),pushRegister=registers.pushText;
+ registers.pushText=function(name,operator,text,linewise,blockwise) {
+   if(name!=='+')return pushRegister.call(this,name,operator,text,linewise,blockwise);
+@@ -23,6 +28,11 @@ registers.pushText=function(name,operator,text,linewise,blockwise) {
+ };
+ const yankText=(text,linewise=false)=>registers.pushText(null,'yank',text,linewise);
+ const yankedText=()=>registers.getRegister('"').toString();
++const settingsComments=new MatchDecorator({regexp:/^(\s*\/\/ --.*)$|(?:^\s*|\s\s)\/\/.*$/g,decoration:match=>Decoration.mark({class:match[1]?'settings-heading':'settings-comment'})});
++const settingsSyntax=[
++  EditorState.languageData.of(()=>[{commentTokens:{line:'//'}}]),
++  ViewPlugin.define(view=>({decorations:settingsComments.createDeco(view),update(update){this.decorations=settingsComments.updateDeco(update,this.decorations);}}),{decorations:plugin=>plugin.decorations})
++];
+ let insertEscapes=[];
+ function setInsertEscapes(sequences,timeout) {
+   for (const sequence of insertEscapes) Vim.unmap(sequence,'insert');
+@@ -32,7 +42,7 @@ function setInsertEscapes(sequences,timeout) {
+ }
+ class Controller {
+   constructor(host,changed,options={}) {
+-    this.options={inputId:'draft-input',label:()=>'Reply',placeholder:()=>'Write a reply…',lineNumbers:false,...options};
++    this.options={inputId:'draft-input',label:()=>'Reply',placeholder:()=>'Write a reply…',lineNumbers:false,limit:30000,...options};
+     this.host = host; this.changed = changed; this.views = new Map(); this.id = null; this.disabled = true;
+     Object.defineProperties(host, {
+       value:{get:()=>this.view?.state.doc.toString() ?? '',set:text=>this.setText(text)},
+@@ -78,11 +88,11 @@ class Controller {
+       const record={editable:new Compartment(),view:null};
+       const key=this.id;
+       const view = new EditorView({state:EditorState.create({doc:text,extensions:[
+-        vim(), drawSelection(), placeholder(this.options.placeholder(key)), ...(this.options.lineNumbers?[lineNumbers()]:[]), EditorState.allowMultipleSelections.of(true), EditorView.lineWrapping,
++        vim(), drawSelection(), placeholder(this.options.placeholder(key)), ...(this.options.lineNumbers?[lineNumbers()]:[]), ...(this.options.settings?settingsSyntax:[]), EditorState.allowMultipleSelections.of(true), EditorView.lineWrapping,
+         history({newGroupDelay:1e12,joinToEvent:()=>Boolean(getCM(record.view)?.state.vim.insertMode)}),
+         keymap.of(defaultKeymap), record.editable.of(EditorView.editable.of(!this.disabled)),
+         EditorView.contentAttributes.of({'aria-label':this.options.label(key),'aria-multiline':'true',role:'textbox',spellcheck:'false'}),
+-        EditorState.transactionFilter.of(tr => {if(tr.newDoc.length<=30000)return tr; this.host.dispatchEvent(new Event('limit'));return [];}),
++        EditorState.transactionFilter.of(tr => {if(tr.newDoc.length<=this.options.limit)return tr; this.host.dispatchEvent(new Event('limit'));return [];}),
+         EditorState.transactionExtender.of(tr => !tr.docChanged ? {annotations:Transaction.addToHistory.of(false)} : !getCM(record.view)?.state.vim.insertMode ? {annotations:isolateHistory.of('before')} : null),
+         EditorView.updateListener.of(update => {
+           if (update.docChanged) this.changed?.(key,update.state.doc.toString());
+@@ -111,7 +121,8 @@ class Controller {
+     this.host.replaceChildren(this.view.dom); this.setDisabled(this.disabled); this.host.dispatchEvent(new Event('select'));this.measure();
+   }
+   setDisabled(value) {this.disabled=Boolean(value); const r=this.views.get(this.id); if(r) r.view.dispatch({effects:r.editable.reconfigure(EditorView.editable.of(!this.disabled))});}
+-  setText(text) {if (this.view && text.length<=30000) this.view.dispatch({changes:{from:0,to:this.view.state.doc.length,insert:text},annotations:[Transaction.addToHistory.of(false),isolateHistory.of('full')]});}
++  setText(text) {if (this.view && text.length<=this.options.limit) this.view.dispatch({changes:{from:0,to:this.view.state.doc.length,insert:text},annotations:[Transaction.addToHistory.of(false),isolateHistory.of('full')]});}
++  edit(text) {this.view.dispatch({changes:{from:0,to:this.view.state.doc.length,insert:text},annotations:isolateHistory.of('full')});}
+   insert(append=false) {if(this.disabled)return; if(!this.state()?.insertMode) {Vim.handleKey(getCM(this.view),'<Esc>','api');Vim.handleKey(getCM(this.view),append?'a':'i','api');} this.view.focus();}
+   normal() {if(this.state()?.insertMode) Vim.exitInsertMode(getCM(this.view),true); else Vim.handleKey(getCM(this.view),'<Esc>','api'); this.view.focus();}
+   key(key) {if(this.view) Vim.handleKey(getCM(this.view),key,'api');}
+diff --git a/apps/desktop/config-smoke.cjs b/apps/desktop/config-smoke.cjs
+index af0ef48..e87917c 100644
+--- a/apps/desktop/config-smoke.cjs
++++ b/apps/desktop/config-smoke.cjs
+@@ -1,4 +1,5 @@
+ const {_electron}=require('./test-support.cjs');
++const {parse:parseConfig} = require('./config-text.cjs');
+ const assert=require('node:assert/strict');
+ const fs=require('node:fs/promises');
+ const os=require('node:os');
+@@ -15,7 +16,7 @@ const path=require('node:path');
+     await page.getByRole('heading',{name:'Tighten the release checklist'}).waitFor();
+     await page.waitForFunction(()=>userSettings.ready&&!navigating);
+   }
+-  const read=async()=>JSON.parse(await fs.readFile(file,'utf8'));
++  const read=async()=>parseConfig(await fs.readFile(file,'utf8'));
+   async function replace(config) {
+     await fs.writeFile(file+'.editor',typeof config==='string'?config:JSON.stringify(config,null,2));
+     await fs.rename(file+'.editor',file);
+diff --git a/apps/desktop/config-text.cjs b/apps/desktop/config-text.cjs
+new file mode 100644
+index 0000000..542f9b7
+--- /dev/null
++++ b/apps/desktop/config-text.cjs
+@@ -0,0 +1,213 @@
++const {createScanner, findNodeAtLocation, modify, applyEdits, parseTree, printParseErrorCode, SyntaxKind, visit} = require('jsonc-parser');
++const Keymaps = require('./keymaps.js');
++const Layout = require('./layout-state.js');
++const Preferences = require('./preferences.js');
++const Sounds = require('./sounds.js');
++
++const sounds = {
++  volume:{label:'Volume for all sound effects', min:0, max:100, fallback:100},
++  ...Object.fromEntries(Object.entries(Sounds.actions).map(([id, {label, sound}]) => [id, {label, values:['none', ...Object.keys(Sounds.library)], fallback:sound}]))
++};
++const sections = {appearance:Preferences.appearance, notifications:Preferences.notifications, sounds};
++const layoutNotes = {sidebarWidth:'Sidebar width in pixels, 95 to 640', replyHeight:'Smallest reply height in pixels, 72 to 1200', centeredReading:'Add side gutters on wide panes: true, false'};
++const scopes = {
++  navigation:'Normal mode in the tree, chat, subthreads and reply', windows:'Move between windows', global:'Anywhere in the main window, including while typing',
++  navigator:'Thread tree', chat:'Chat', crew:'Subthreads', composer:'Reply, Insert mode', composerNormal:'Reply, Normal mode (Vim owns these keys until you map them)',
++  createNormal:'New draft, Normal mode', createFields:'New draft, options row',
++  picker:'Picker', pickerBrowse:'Picker, browsing results', pickerPreview:'Picker, preview',
++  taskBoard:'Task board', attentionList:'Attention list', usage:'Usage', changelog:'Changelog',
++  localWindow:'Find in this window', localMatch:'Find in this window, after a search'
++};
++const plain = value => value && typeof value === 'object' && !Array.isArray(value);
++const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
++const format = (value, indent = '') => Array.isArray(value) && value.every(item => typeof item !== 'object') ? '[' + value.map(item => JSON.stringify(item)).join(', ') + ']' : JSON.stringify(value, null, 2).replaceAll('\n', '\n' + indent);
++const lineAt = (text, offset) => text.slice(0, offset).split('\n').length;
++
++function fallbacks(mac) {
++  const fields = (section, source) => Object.entries(source).map(([key, field]) => [section + '.' + key, field.fallback]);
++  const keymaps = Keymaps.defaults(mac);
++  return new Map([
++    ['version', 1], ...fields('appearance', Preferences.appearance), ...fields('notifications', Preferences.notifications), ...fields('sounds', sounds), ['showToolActivity', true],
++    ...Object.entries(Layout.defaults()).map(([key, value]) => ['layout.' + key, value]),
++    ['keymaps.version', keymaps.version], ['keymaps.leader', keymaps.leader], ['keymaps.timeout', keymaps.timeout],
++    ...Object.keys(Keymaps.actions).map(id => ['keymaps.mappings.' + id, Keymaps.fallback(id, mac)])
++  ]);
++}
++
++function tree(text) {
++  const errors = [], root = parseTree(text, errors, {allowTrailingComma:true});
++  if (errors.length || !root) {
++    const error = errors[0] ?? {offset:0};
++    throw Error('line ' + lineAt(text, error.offset) + ': invalid JSON' + (errors.length ? ' (' + printParseErrorCode(error.error) + ')' : '') + '. Fix the syntax, then save or Reload config.');
++  }
++  (function check(node) {
++    if (node.type === 'object') {
++      const seen = new Map();
++      for (const {children:[key]} of node.children) {
++        if (key.value === '__proto__') throw Error('line ' + lineAt(text, key.offset) + ': private or unsafe fields are not allowed.');
++        if (seen.has(key.value)) throw Error('line ' + lineAt(text, key.offset) + ': "' + key.value + '" is already set on line ' + seen.get(key.value) + '. Keep one.');
++        seen.set(key.value, lineAt(text, key.offset));
++      }
++    }
++    for (const child of node.children ?? []) check(child);
++  })(root);
++  return root;
++}
++function valueOf(node) {
++  if (node.type === 'object') return Object.fromEntries(node.children.map(({children:[key, value]}) => [key.value, valueOf(value)]));
++  return node.type === 'array' ? node.children.map(valueOf) : node.value;
++}
++const parse = text => valueOf(tree(text));
++function hasComments(text) {
++  let found = false;
++  visit(text, {onComment:() => { found = true; }}, {allowTrailingComma:true});
++  return found;
++}
++
++function render(document, mac) {
++  const defaults = fallbacks(mac), lines = [], line = (indent, text = '') => lines.push(text && ' '.repeat(indent) + text);
++  const setting = (indent, path, note = '') => {
++    const keys = path.split('.'), value = keys.reduce((object, key) => object?.[key], document), fallback = defaults.get(path);
++    const active = value !== undefined && !same(value, fallback);
++    line(indent, (active ? '' : '// ') + JSON.stringify(keys.at(-1)) + ': ' + format(active ? value : fallback) + ',' + (note && '  // ' + note));
++  };
++  const fields = (section, source) => {
++    line(2, JSON.stringify(section) + ': {');
++    Object.entries(source).forEach(([key, field], index) => {
++      if (index) line(0);
++      line(4, '// ' + field.label + ': ' + Preferences.choices(field));
++      setting(4, section + '.' + key);
++    });
++    line(2, '},');
++  };
++  line(0, '// Jetstream settings');
++  line(0, '//');
++  line(0, '// Lines that start with // are defaults. To change one, delete the // and edit the value.');
++  line(0, '// In the Jetstream editor, gcc does that for a line. In Visual mode, gc does it for a block.');
++  line(0, '// Save to apply. The Settings and Keymaps pages read and write this same file.');
++  line(0, '{');
++  line(2, '"version": 1,');
++  line(0); line(2, '// ---- Appearance ----'); fields('appearance', Preferences.appearance);
++  line(0); line(2, '// ---- Notifications ----'); fields('notifications', Preferences.notifications);
++  line(0); line(2, '// ---- Sound effects ----'); fields('sounds', sounds);
++  line(0); line(2, '// Show tool activity in the chat: true, false'); setting(2, 'showToolActivity');
++  line(0); line(2, '// ---- Pane sizes ----'); line(2, '"layout": {');
++  for (const [key, note] of Object.entries(layoutNotes)) { line(4, '// ' + note); setting(4, 'layout.' + key); }
++  line(2, '},');
++  line(0); line(2, '// ---- Keymaps ----');
++  for (const note of ['Each action takes a list of key sequences, such as ["i", "<leader>i"]. An empty list [] turns it off.', 'Keys: <leader>, <C-x> Ctrl, <A-x> Alt, <S-Left> Shift, <M-x> Command (Mac), <D-x> Command or Ctrl,', '<Space> <Enter> <Esc> <Up> <Down> <Left> <Right> <Home> <End> <PageUp> <PageDown> <F1>', 'A sequence cannot repeat or start another one in the same place. Saving names the conflict.', 'Fixed keys: Esc cancels, Tab moves focus, and system shortcuts such as Ctrl+C stay as they are.']) line(2, '// ' + note);
++  line(2, '"keymaps": {');
++  line(4, '"version": ' + defaults.get('keymaps.version') + ',');
++  line(4, '// The key that <leader> stands for'); setting(4, 'keymaps.leader');
++  line(4, '// How long to wait for the next key, in milliseconds: 250 to 3000'); setting(4, 'keymaps.timeout');
++  line(0); line(4, '"mappings": {');
++  const groups = Map.groupBy(Object.entries(Keymaps.actions), ([, [, scope]]) => scope);
++  let first = true;
++  for (const scope of new Set([...Object.keys(scopes), ...groups.keys()])) {
++    if (!groups.has(scope)) continue;
++    if (!first) line(0);
++    first = false;
++    line(6, '// -- ' + (scopes[scope] ?? scope) + ' --');
++    for (const [id, [label]] of groups.get(scope)) setting(6, 'keymaps.mappings.' + id, label);
++  }
++  line(4, '},'); line(2, '},');
++  for (const [key, value] of Object.entries(document)) if (!['version', ...Object.keys(sections), 'showToolActivity', 'layout', 'keymaps'].includes(key)) { line(0); line(2, JSON.stringify(key) + ': ' + format(value, '  ') + ','); }
++  line(0, '}');
++  return lines.join('\n') + '\n';
++}
++
++class Editor {
++  constructor(text, defaults) { this.text = text; this.defaults = defaults; this.commented = hasComments(text); }
++  get root() { return this.cache?.text === this.text ? this.cache.root : (this.cache = {text:this.text, root:tree(this.text)}).root; }
++  find(path) { return findNodeAtLocation(this.root, path); }
++  splice(from, to, value) { this.text = this.text.slice(0, from) + value + this.text.slice(to); }
++  comma(from, to) {
++    const scanner = createScanner(this.text, true);
++    scanner.setPosition(from);
++    for (let token = scanner.scan(); token !== SyntaxKind.EOF && scanner.getTokenOffset() < to; token = scanner.scan()) if (token === SyntaxKind.CommaToken) return scanner.getTokenOffset();
++    return -1;
++  }
++  separate(parent, before) {
++    const last = parent.children.filter(child => child.offset < before).at(-1);
++    if (last && this.comma(last.offset + last.length, before) < 0) this.splice(last.offset + last.length, last.offset + last.length, ',');
++  }
++  commentedLine(parent, key) {
++    const scanner = createScanner(this.text, false), end = parent.offset + parent.length - 1;
++    scanner.setPosition(parent.offset + 1);
++    for (let token = scanner.scan(), depth = 0; token !== SyntaxKind.EOF && scanner.getTokenOffset() < end; token = scanner.scan()) {
++      if ([SyntaxKind.OpenBraceToken, SyntaxKind.OpenBracketToken].includes(token)) depth++;
++      else if ([SyntaxKind.CloseBraceToken, SyntaxKind.CloseBracketToken].includes(token)) depth--;
++      else if (token === SyntaxKind.LineCommentTrivia && !depth) {
++        const start = scanner.getTokenOffset(), body = /^.*/.exec(this.text.slice(start, start + scanner.getTokenLength()))[0];
++        const match = /^\/\/\s*("(?:[^"\\]|\\.)*")\s*:/.exec(body);
++        if (match && match[1] === JSON.stringify(key) && !this.text.slice(this.text.lastIndexOf('\n', start - 1) + 1, start).trim()) return {start, end:start + body.length, note:/,(\s*\/\/ .*)$/.exec(body.slice(match[0].length))?.[1] ?? ''};
++      }
++    }
++    return null;
++  }
++  indent(offset) { return /^[ \t]*/.exec(this.text.slice(this.text.lastIndexOf('\n', offset - 1) + 1))[0]; }
++  append(path, source, setting = true) {
++    let parent = this.find(path);
++    const last = parent.children.at(-1), end = () => parent.offset + parent.length - 1;
++    const trailing = last ? this.comma(last.offset + last.length, end()) >= 0 : this.commented;
++    this.separate(parent, end());
++    parent = this.find(path);
++    const close = end(), start = this.text.lastIndexOf('\n', close - 1) + 1, outer = this.indent(parent.offset);
++    const indent = last && this.text.slice(this.text.lastIndexOf('\n', last.offset - 1) + 1, last.offset).trim() === '' ? this.indent(last.offset) : outer + '  ';
++    const property = source(indent) + (setting && trailing ? ',' : '');
++    if (start > parent.offset && !this.text.slice(start, close).trim()) this.splice(start, start, indent + property + '\n');
++    else if (last && setting) this.splice(close, close, ' ' + property);
++    else this.splice(close, close, '\n' + indent + property + '\n' + outer);
++  }
++  set(path, value) {
++    const node = this.find(path), key = path.at(-1), name = path.join('.');
++    if (node) {
++      if (!same(valueOf(node), value)) this.splice(node.offset, node.offset + node.length, format(value, this.indent(node.offset)));
++      return;
++    }
++    if (this.defaults.has(name) && same(this.defaults.get(name), value)) return;
++    const parentPath = path.slice(0, -1);
++    if (path.length > 1 && this.find(parentPath)?.type !== 'object') this.set(parentPath, {});
++    const parent = this.find(parentPath), line = this.commentedLine(parent, key);
++    if (!line) return this.append(parentPath, indent => JSON.stringify(key) + ': ' + format(value, indent));
++    this.splice(line.start, line.end, JSON.stringify(key) + ': ' + format(value, this.indent(line.start)) + ',' + line.note);
++    this.separate(parent, line.start);
++  }
++  remove(path) {
++    const property = this.find(path).parent, key = path.at(-1), name = path.join('.');
++    const start = this.text.lastIndexOf('\n', property.offset - 1) + 1, end = property.offset + property.length;
++    const comma = this.comma(end, property.parent.offset + property.parent.length - 1), close = comma < 0 ? end : comma + 1;
++    const next = this.text.indexOf('\n', close), rest = this.text.slice(close, next < 0 ? undefined : next);
++    if (!this.commented || this.text.slice(start, property.offset).trim() || next < 0 || !/^\s*(\/\/.*)?$/.test(rest)) this.text = applyEdits(this.text, modify(this.text, path, undefined, {}));
++    else if (this.defaults.has(name) && !this.commentedLine(property.parent, key)) this.splice(property.offset, close, '// ' + JSON.stringify(key) + ': ' + format(this.defaults.get(name)) + ',');
++    else this.splice(start, next + 1, '');
++  }
++  assign(path, value) {
++    if (!plain(value)) return this.set(path, value);
++    const node = this.find(path);
++    if (node?.type !== 'object') this.set(path, {});
++    for (const key of Object.keys(valueOf(this.find(path)))) if (!Object.hasOwn(value, key)) this.remove([...path, key]);
++    for (const [key, item] of Object.entries(value)) this.assign([...path, key], item);
++  }
++}
++function update(text, section, value, mac) {
++  const editor = new Editor(text, fallbacks(mac));
++  editor.assign([section], value);
++  return editor.text;
++}
++function complete(text, mac) {
++  const editor = new Editor(text, fallbacks(mac));
++  editor.commented = true;
++  if (editor.root.type !== 'object') throw Error('Expected settings inside { }.');
++  for (const [name, value] of editor.defaults) {
++    const path = name.split('.'), parentPath = path.slice(0, -1);
++    if (path.at(-1) === 'version' || editor.find(path)) continue;
++    for (let depth = 1; depth < path.length; depth++) if (!editor.find(path.slice(0, depth))) editor.append(path.slice(0, depth - 1), () => JSON.stringify(path[depth - 1]) + ': {}');
++    const parent = editor.find(parentPath) ?? editor.root;
++    if (parent.type !== 'object' || editor.commentedLine(parent, path.at(-1))) continue;
++    const label = path[1] === 'mappings' ? '  // ' + Keymaps.actions[path[2]][0] : '';
++    editor.append(parentPath, () => '// ' + JSON.stringify(path.at(-1)) + ': ' + format(value) + ',' + label, false);
++  }
++  return editor.text;
++}
++module.exports = {sections, parse, hasComments, render, update, complete};
+diff --git a/apps/desktop/config-text.test.cjs b/apps/desktop/config-text.test.cjs
+new file mode 100644
+index 0000000..d31d4af
+--- /dev/null
++++ b/apps/desktop/config-text.test.cjs
+@@ -0,0 +1,125 @@
++const {test} = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const os = require('node:os');
++const path = require('node:path');
++const Text = require('./config-text.cjs');
++const Keymaps = require('./keymaps.js');
++const Preferences = require('./preferences.js');
++const {UserConfig, defaults, validate} = require('./user-config.cjs');
++
++const guide = (mac = false, document = defaults(mac)) => Text.render(document, mac);
++const line = (text, key) => text.split('\n').find(row => new RegExp('^\\s*(// )?"' + key + '":').test(row));
++function store(t, contents, options = {}) {
++  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-config-text-')), file = path.join(directory, 'config.json');
++  if (contents !== undefined) fs.writeFileSync(file, contents);
++  const config = new UserConfig({file, legacyDirectory:directory, mac:false, ...options});
++  t.after(() => { config.close(); fs.rmSync(directory, {recursive:true, force:true}); });
++  config.start();
++  return {config, file, read:() => fs.readFileSync(file, 'utf8')};
++}
++
++test('the guide lists every setting and action, and means the defaults', () => {
++  for (const mac of [true, false]) {
++    const text = guide(mac);
++    assert.deepEqual(validate(Text.parse(text), mac), defaults(mac));
++    for (const id of [...Object.keys(Keymaps.actions), ...Object.values(Text.sections).flatMap(fields => Object.keys(fields)), 'showToolActivity', 'leader', 'timeout', 'sidebarWidth', 'replyHeight', 'centeredReading']) assert.ok(line(text, id), id + ' is listed');
++  }
++});
++test('deleting // in front of every default still gives a valid file with the same keys', () => {
++  for (const mac of [true, false]) {
++    const text = guide(mac).replace(/^(\s*)\/\/ (?="\w+": )/gm, '$1'), config = validate(Text.parse(text), mac);
++    const keys = value => Keymaps.compile(value, mac).map(binding => binding.id + ' ' + binding.notation).sort();
++    assert.deepEqual(keys(config.keymaps), keys(Keymaps.defaults(mac)));
++    assert.equal(Object.keys(config.appearance).length, Object.keys(Preferences.appearance).length);
++  }
++});
++test('a page edit uncomments the line in place, and removing it puts the default back', () => {
++  const text = guide(), base = Keymaps.defaults(false);
++  const mapped = Text.update(text, 'keymaps', {...base, mappings:{reply:['e', '<leader>i']}}, false);
++  assert.equal(line(mapped, 'reply'), '      "reply": ["e", "<leader>i"],  // Focus reply (Insert)');
++  assert.equal(mapped.split('\n').length, text.split('\n').length);
++  assert.equal(Text.update(mapped, 'keymaps', base, false), text);
++  const themed = Text.update(text, 'appearance', {theme:'oled', lineHeight:120}, false);
++  assert.deepEqual(Text.parse(themed).appearance, {theme:'oled', lineHeight:120});
++  assert.equal(Text.update(themed, 'appearance', {}, false), text);
++});
++test('page edits keep hand-written comments, spacing and missing commas intact', () => {
++  const text = '{\n  // mine\n  "version": 1,\n  "appearance": {\n    "theme": "oled" // at night\n    // "font": "system"\n  },\n  "notes": "keep" // last\n}\n';
++  const fonts = Text.update(text, 'appearance', {theme:'oled', font:'iosevka-term'}, false);
++  assert.match(fonts, /"theme": "oled", \/\/ at night\n    "font": "iosevka-term",\n/);
++  const next = Text.update(fonts, 'sounds', {volume:40}, false);
++  assert.deepEqual(Text.parse(next), {version:1, appearance:{theme:'oled', font:'iosevka-term'}, notes:'keep', sounds:{volume:40}});
++  for (const comment of ['// mine', '// at night', '// last']) assert.ok(next.includes(comment));
++  assert.deepEqual(Text.parse(Text.update('{"version":1} // end\n', 'appearance', {theme:'oled'}, false)).appearance, {theme:'oled'});
++  assert.deepEqual(Text.parse(Text.update('{\n  // empty\n}\n', 'layout', {version:1, sidebarWidth:300}, false)), {layout:{sidebarWidth:300}});
++});
++test('a file without comments stays plain JSON through page edits', () => {
++  const text = JSON.stringify({version:1, keymaps:{version:3, leader:' ', timeout:900, mappings:{reply:['e'], up:[]}}}, null, 2);
++  const next = Text.update(Text.update(text, 'keymaps', {version:3, leader:' ', timeout:500, mappings:{up:[], down:['x']}}, false), 'appearance', {theme:'classic'}, false);
++  assert.deepEqual(JSON.parse(next), {version:1, keymaps:{version:3, leader:' ', timeout:500, mappings:{up:[], down:['x']}}, appearance:{theme:'classic'}});
++});
++test('missing defaults come back as comments without changing any value', () => {
++  const text = '{"version":1,"keymaps":{"mappings":{"reply":["e"]}}}', full = Text.complete(text, false);
++  assert.deepEqual(validate(Text.parse(full), false), validate(Text.parse(text), false));
++  for (const id of ['theme', 'volume', 'sidebarWidth', 'down', 'showToolActivity']) assert.match(line(full, id), /^\s*\/\/ "/);
++  assert.equal(Text.complete(full, false), full);
++  assert.equal(Text.complete(guide(), false), guide());
++});
++test('mistakes name the line or the setting and never change the file', t => {
++  const {config, read} = store(t), good = read();
++  for (const [text, message] of [
++    [good.replace('// "theme": "orbit"', '"theme": "neon"'), /appearance: theme must be one of/],
++    [good.replace('// "theme": "orbit"', '"thme": "orbit"'), /thme is not a setting/],
++    [good.replace('// "lineHeight": 100', '"lineHeight": 20'), /lineHeight must be 80 to 140/],
++    [good.replace('// "mark": "tap"', '"mark": "gong"'), /sounds: mark must be/],
++    [good.replace('// "theme": "orbit",', '"theme": "oled",\n    "theme": "orbit",'), /line 13: "theme" is already set on line 12/],
++    [good.replace('// "theme": "orbit",', '"theme" "oled",'), /line 12: invalid JSON/],
++    [good.replace('// "up": ["k"', '"up": ["j"'), /conflicts with/],
++    [good.replace('"version": 1,', '"version": 1, "__proto__": {},'), /unsafe/]
++  ]) {
++    assert.notEqual(text, good);
++    assert.throws(() => config.saveText(text, config.revision), message);
++    assert.equal(read(), good);
++  }
++});
++test('the editor saves exact text, refuses stale text and can repair an invalid file', t => {
++  const {config, file, read} = store(t), {text, revision} = config.text();
++  const edited = text.replace('// "theme": "orbit"', '"theme": "oled"') + '\n// my note\n';
++  assert.equal(config.saveText(edited, revision).config.appearance.theme, 'oled');
++  assert.equal(read(), edited);
++  assert.throws(() => config.saveText(text, revision), /changed on disk/);
++  fs.writeFileSync(file, '{ broken');
++  const broken = config.text();
++  assert.equal(broken.text, '{ broken'); assert.match(broken.error, /line 1/); assert.equal(broken.config.appearance.theme, 'oled');
++  assert.equal(config.saveText(edited, broken.revision).error, '');
++});
++test('device choices move into an older file once, with the guide and a backup', t => {
++  const old = JSON.stringify({version:1, keymaps:{version:3, leader:',', timeout:900, mappings:{reply:['e'], down:['j', '<Down>', '<C-n>']}}, layout:{version:1, sidebarWidth:333}, showToolActivity:false, notes:{mine:true}});
++  const {config, file, read} = store(t, old);
++  assert.equal(config.snapshot().unmigrated, true); assert.equal(read(), old);
++  const state = config.migratePreferences({appearance:{theme:'oled', font:'missing', lineHeight:900}, sounds:{volume:50, mark:'none', other:'tap'}, notifications:{crewBanners:false}});
++  assert.equal(state.unmigrated, false);
++  assert.deepEqual(state.config.appearance, {theme:'oled'}); assert.deepEqual(state.config.sounds, {volume:50, mark:'none'}); assert.deepEqual(state.config.notifications, {crewBanners:false});
++  assert.deepEqual([state.config.keymaps.leader, state.config.keymaps.mappings, state.config.layout.sidebarWidth, state.config.showToolActivity, state.config.notes], [',', {reply:['e']}, 333, false, {mine:true}]);
++  assert.match(line(read(), 'down'), /^\s*\/\/ /);
++  assert.equal(fs.readFileSync(file + '.bak', 'utf8'), old);
++  assert.deepEqual(config.migratePreferences({appearance:{theme:'classic'}}).config.appearance, {theme:'oled'});
++});
++test('a new file takes device choices without losing its guide', t => {
++  const {config, read} = store(t);
++  config.migratePreferences({appearance:{theme:'tokyo-night'}});
++  assert.match(line(read(), 'theme'), /^ {4}"theme": "tokyo-night",$/);
++  assert.ok(line(read(), 'font').includes('// "font"'));
++});
++test('the schema lists the same settings', () => {
++  const {properties} = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.schema.json')));
++  for (const [section, fields] of Object.entries(Text.sections)) {
++    assert.deepEqual(Object.keys(properties[section].properties), Object.keys(fields));
++    for (const [key, field] of Object.entries(fields)) {
++      const {enum:values, minimum, maximum, type} = properties[section].properties[key];
++      if (type === 'boolean') continue;
++      assert.deepEqual([values, minimum, maximum], [field.values, field.min, field.max], section + '.' + key);
++    }
++  }
++});
+diff --git a/apps/desktop/config.schema.json b/apps/desktop/config.schema.json
+index fc311cb..0e9d351 100644
+--- a/apps/desktop/config.schema.json
++++ b/apps/desktop/config.schema.json
+@@ -3,13 +3,46 @@
+   "title": "Jetstream user config",
+   "type": "object",
+   "required": ["version"],
+-  "description": "Unknown harmless keys are preserved but ignored. Runtime additionally rejects private/unsafe field names and validates known command IDs, platform keys, scopes and shortcut collisions.",
++  "description": "Comments and trailing commas are allowed. Unknown harmless keys are preserved but ignored. Runtime additionally rejects private/unsafe field names and validates known command IDs, platform keys, scopes and shortcut collisions.",
+   "properties": {
+     "version": {"const": 1},
++    "appearance": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++        "theme": {"enum": ["deep-orbit", "orbit", "light-orbit", "oled", "tokyo-night", "classic"]},
++        "font": {"enum": ["jetbrains-mono", "iosevka-term", "iosevka-roomy", "system"]},
++        "letterSpacing": {"enum": ["narrow", "standard", "wide"]},
++        "lineHeight": {"type": "integer", "minimum": 80, "maximum": 140},
++        "chatLayout": {"enum": ["compact", "bubbles", "cards", "page"]},
++        "limitReaderWidth": {"type": "boolean"},
++        "readerWidth": {"type": "integer", "minimum": 60, "maximum": 160},
++        "workingSpinner": {"enum": ["full-square", "wingtip"]}
++      }
++    },
++    "notifications": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++        "banners": {"type": "boolean"},
++        "crewBanners": {"type": "boolean"}
++      }
++    },
++    "sounds": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++        "volume": {"type": "integer", "minimum": 0, "maximum": 100},
++        "mark": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
++        "markSwitch": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
++        "jumpEnd": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
++        "menuOpen": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]},
++        "menuClose": {"enum": ["none", "tap", "flick", "bump", "flashstep-1", "flashstep-2", "flashstep-3", "biwa", "straight", "chutter", "lift", "settle"]}
++      }
++    },
+     "showToolActivity": {"type": "boolean", "default": true},
+     "keymaps": {
+       "type": "object",
+-      "required": ["version", "leader", "timeout", "mappings"],
+       "additionalProperties": false,
+       "properties": {
+         "version": {"enum": [1, 2, 3]},
+diff --git a/apps/desktop/desk-operations.cjs b/apps/desktop/desk-operations.cjs
+index a006b27..9328a5c 100644
+--- a/apps/desktop/desk-operations.cjs
++++ b/apps/desktop/desk-operations.cjs
+@@ -12,7 +12,7 @@ const Workspace = require('./workspace.cjs');
+ const ConversationSettings = require('./conversation-settings.js');
+ 
+ const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
+-const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity'];
++const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig'];
+ const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','not-found','rate-limited'];
+ const linkSyncEvery = 30 * 60000, linkRetryAfter = 60000;
+ const redact = message => message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]');
+@@ -154,6 +154,10 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
+     reloadConfig: () => userConfig.load(),
+     saveConfig: (section, value, revision) => userConfig.update(section, value, revision),
+     migrateToolActivity: value => userConfig.migrateToolActivity(value),
++    migratePreferences: value => userConfig.migratePreferences(value),
++    configText: () => userConfig.text(),
++    saveConfigText: (text, revision) => userConfig.saveText(text, revision),
++    completeConfig: text => userConfig.complete(text),
+     layoutState: () => ({config:userConfig.config.layout, error:userConfig.error}),
+     saveLayout: (value, revision) => userConfig.update('layout', value, revision).config.layout,
+     keymaps: () => ({config:userConfig.config.keymaps, error:userConfig.error, repairConfig:null, path:userConfig.file, mac:userConfig.mac}),
+diff --git a/apps/desktop/dev-watch.cjs b/apps/desktop/dev-watch.cjs
+index ee49e36..f02d53b 100644
+--- a/apps/desktop/dev-watch.cjs
++++ b/apps/desktop/dev-watch.cjs
+@@ -3,6 +3,9 @@ const path = require('node:path');
+ 
+ const mainFiles = new Set(['main.cjs', 'product-identity.cjs', 'preload.cjs', 'connection.cjs', 'api.cjs', 'media.cjs', 'workspace.cjs', 'stream.cjs', 'zoom.cjs', 'layout.cjs', 'demo.cjs', 'stream-demo.cjs', 'keymaps.js', 'sidebar-state.js', 'layout-state.js', 'conversation-settings.js', 'dev-runtime.cjs', 'dev-watch.cjs', 'dev-build.cjs', 'dev-launch.cjs']);
+ mainFiles.add('user-config.cjs');
++mainFiles.add('config-text.cjs');
++mainFiles.add('preferences.js');
++mainFiles.add('sounds.js');
+ mainFiles.add('changelog.cjs');
+ mainFiles.add('host-stats.cjs');
+ mainFiles.add('desk-operations.cjs');
+diff --git a/apps/desktop/index.html b/apps/desktop/index.html
+index ca75bd3..54098de 100644
+--- a/apps/desktop/index.html
++++ b/apps/desktop/index.html
+@@ -22,6 +22,8 @@
+   <link rel="stylesheet" href="changelog.css">
+   <link rel="stylesheet" href="usage.css">
+   <link rel="stylesheet" href="notifications.css">
++  <link rel="stylesheet" href="settings-file.css">
++  <script src="preferences.js"></script>
+   <script src="appearance.js"></script>
+   <script defer src="reference-targets.js"></script>
+   <script defer src="rich.bundle.js"></script>
+@@ -69,6 +71,7 @@
+   <script defer src="crew-pane.js"></script>
+   <script defer src="stream-view.js"></script>
+   <script defer src="unread-view.js"></script>
++  <script defer src="settings-file.js"></script>
+   <script defer src="user-settings.js"></script>
+   <script defer src="workspace-shell.js"></script>
+ </head>
+@@ -171,7 +174,7 @@
+           <label><input type="radio" name="spinner" value="wingtip"><strong>Wingtip</strong><span class="work-indicator" aria-hidden="true"></span></label>
+         </div>
+       </fieldset>
+-      <p id="theme-storage" class="muted" role="status">Saved on this device only.</p>
++      <p id="theme-storage" class="muted" role="status">Saved in the settings file.</p>
+     </section>
+     <section aria-labelledby="notifications-title">
+       <h3 id="notifications-title">Notifications</h3>
+@@ -183,6 +186,7 @@
+         <label for="notification-crew">Crew thread banners<small>Also show banners for threads that belong to a captain</small></label>
+         <input id="notification-crew" type="checkbox">
+       </div>
++      <p id="notification-status" class="muted" role="status">Saved in the settings file.</p>
+     </section>
+     <section aria-labelledby="sounds-title">
+       <h3 id="sounds-title">Sound effects</h3>
+@@ -192,13 +196,20 @@
+         <output id="sound-volume-level" for="sound-volume"></output>
+       </div>
+       <div id="sound-actions"></div>
+-      <p id="sound-status" class="muted" role="status">Saved on this device only.</p>
++      <p id="sound-status" class="muted" role="status">Saved in the settings file.</p>
+     </section>
+     <nav aria-label="Other settings">
++      <button id="settings-edit-file">Edit settings file →</button>
+       <button id="settings-keymaps">Keymaps and layout →</button>
+       <button id="settings-help">Keyboard shortcuts →</button>
+     </nav>
+   </dialog>
++  <dialog id="settings-file" aria-labelledby="settings-file-title">
++    <header><h2 id="settings-file-title">Settings file</h2><span id="settings-file-path"></span><button id="settings-file-close" type="button">Close</button></header>
++    <div id="settings-file-editor"></div>
++    <div id="settings-file-status" role="status" aria-live="polite"></div>
++    <footer><span id="settings-file-mode"></span><span id="settings-file-hint">gcc comment on / off · :w save · :q close · /text find</span><button id="settings-file-discard" type="button" hidden>Discard changes</button><button id="settings-file-complete" type="button">Add missing defaults</button><button id="settings-file-save" type="button">Save</button></footer>
++  </dialog>
+   <dialog id="shortcuts">
+     <form method="dialog"><header><h2>Keyboard shortcuts</h2><button aria-label="Close shortcuts">Close</button></header></form>
+     <p>Tab moves focus. Enter activates focused buttons. Escape cancels dialogs/pending sequences and keeps the composer in Normal. The composer uses CodeMirror Vim (counts, operators, text objects, Visual/block, search, registers, macros, undo/redo, dot), not a Neovim runtime. Change keymaps from Keymaps below the status line.</p><dl id="active-shortcuts"></dl>
+@@ -209,8 +220,8 @@
+     <p>To use Space as leader, enter &lt;Space&gt; in the Leader field below, then click Save keymaps. Press Space, r, d for recently done turns; Space, r, t for everything ordered by your last message; Space, r, c for captains only; Space, r, v for the Ctrl O / Ctrl I view stack; Space, r, n for notifications. Space, a marks a thread, Space, h opens the marks list and Space, 1–4 jumps. Space w h/j/k/l moves between windows; Space w w cycles them. These leader sequences run in Normal mode. Command K on Mac (Ctrl Shift K on Linux) is a separate quick opener. Typing jk in composer Insert returns to Normal; configure it in Reply: enter composer normal.</p>
+     <p>Use letters (gt), &lt;leader&gt;rd, &lt;Space&gt;, &lt;Enter&gt;, &lt;C-w&gt;h. C = Ctrl, A = Alt, M = Meta (Mac), S = Shift, D = platform primary. Separate alternatives with |. Empty means unmapped. Escape cancels; Tab and native editing shortcuts are reserved.</p></details>
+     <p id="keymaps-location" class="muted"></p>
+-    <p><button id="open-config" type="button">Open config</button> <button id="reload-config" type="button">Reload config</button></p>
+-    <p class="muted">Edit JSON and save to apply. Invalid files keep the last valid settings. If the file changes during a UI edit, the file wins; review and retry. Reset defaults changes only keymaps; Reset pane sizes changes only sizes.</p>
++    <p><button id="edit-config" type="button">Edit settings file</button> <button id="open-config" type="button">Open config</button> <button id="reload-config" type="button">Reload config</button></p>
++    <p class="muted">Edit settings file opens it here with Vim keys. Open config opens it in your own editor. Save to apply. Invalid files keep the last valid settings. If the file changes during a UI edit, the file wins; review and retry. Reset defaults changes only keymaps; Reset pane sizes changes only sizes.</p>
+     <fieldset id="layout-settings"><legend>View layout</legend><label><input id="centered-reading" type="checkbox" checked> Centered reading width</label><p class="muted">Adds modest shared gutters to the conversation heading, messages and reply on wide panes. Narrow panes use available space. Reply grows with your draft; dragging sets its saved minimum height.</p><button id="reset-layout" type="button">Reset pane sizes</button><span id="layout-status" role="status"></span></fieldset>
+     <form id="keymaps-form">
+       <div class="keymaps-options"><label>Leader<input id="map-leader" required></label><label>Sequence timeout (ms)<input id="map-timeout" type="number" min="250" max="3000" required></label></div>
+@@ -278,12 +289,12 @@
+   <dialog id="usage" aria-labelledby="usage-title">
+     <header><h2 id="usage-title">Usage</h2><span id="usage-status" role="status"></span><button id="refresh-usage" type="button">Refresh</button><button id="close-usage" type="button">Close</button></header>
+     <div id="usage-board" tabindex="0" role="region" aria-label="Usage gauges"></div>
+-    <footer>Limits and credits show what is left; RAM and disk show what is used. j/k scroll · r refresh · Esc close</footer>
++    <footer>Limits and credits show what is left; RAM and disk show what is used. <span id="usage-keys"></span> · Esc close</footer>
+   </dialog>
+   <dialog id="changelog" aria-labelledby="changelog-title">
+     <header><h2 id="changelog-title">Changelog · local commit time</h2><span id="changelog-status" role="status"></span><button id="close-changelog" type="button">Close</button></header>
+     <div id="changelog-list" role="listbox" tabindex="0" aria-label="Changes, newest first"></div>
+-    <footer>j/k move · Enter open commit · y copy hash · Esc close</footer>
++    <footer><span id="changelog-keys"></span> · Esc close</footer>
+   </dialog>
+   <dialog id="create-picker" aria-labelledby="create-picker-title">
+     <header class="workspace-winbar"><h2 id="create-picker-title"></h2><span id="create-picker-count" role="status"></span></header>
+diff --git a/apps/desktop/keyboard.js b/apps/desktop/keyboard.js
+index 61dc37a..fd98888 100644
+--- a/apps/desktop/keyboard.js
++++ b/apps/desktop/keyboard.js
+@@ -14,6 +14,7 @@ const keyHandlers = {
+   toggleSidebar:()=>toggleSidebar(),
+   changelog:()=>changelogView.open(),
+   usage:()=>usageView.open(),
++  settingsFile:()=>settingsFile.open(),
+   appSettings:()=>$('open-settings').click(),connection:()=>$('connect').click(),
+   reloadThread:()=>reloadThread(),
+   toggleToolActivity:()=>toggleToolActivity(),chatLayout:()=>nextChatLayout(),readerWidth:()=>toggleReaderWidth(),
+@@ -94,6 +95,26 @@ function syncComposerBindings() {
+   ComposerEngine.setInsertEscapes(keyBindings.filter(binding=>binding.id==='normal' && binding.keys.every(key=>key.length===1)).map(binding=>binding.keys.join('')),keyConfig.timeout);
+ }
+ function visibleAction(id,config) {return !(id.startsWith('draft') || ['navigator','conversation'].includes(id)) || Object.hasOwn(config.mappings,id);}
++const viewSequence = {keys:[], scope:'', timer:null};
++function viewKey(event, scopes) {
++  if (event.isComposing || event.keyCode === 229 || ['Control','Shift','Alt','Meta'].includes(event.key)) return null;
++  const token = Keymaps.eventKey(event), scope = scopes.join(' ');
++  const pending = viewSequence.scope === scope ? viewSequence.keys : [];
++  clearTimeout(viewSequence.timer); viewSequence.keys = []; viewSequence.scope = scope;
++  for (const keys of pending.length ? [[...pending, token], [token]] : [[token]]) {
++    const matches = keyBindings.filter(binding => scopes.includes(binding.scope) && keys.every((key, index) => binding.keys[index] === key));
++    if (!matches.length) continue;
++    const exact = matches.find(binding => binding.keys.length === keys.length);
++    if (exact) return exact.id;
++    viewSequence.keys = keys;
++    viewSequence.timer = setTimeout(() => { viewSequence.keys = []; }, keyConfig.timeout);
++    return 'pending';
++  }
++  return null;
++}
++function viewHint(entries) {
++  return entries.map(([ids, text]) => [ids.map(id => primaryMappingLabel(id)).filter(Boolean).join('/'), text]).filter(([keys]) => keys).map(entry => entry.join(' ')).join(' · ');
++}
+ function clearKeySequence() {
+   keySequence = [];
+   keyCount = '';
+@@ -134,7 +155,7 @@ function renderKeyHints() {
+     $(id).title = label + keyHint(action);
+   }
+   $('find').title = 'Search captains and threads' + keyHint('centralSearch');
+-  for (const [id, action] of [['new-thread-menu-button','newThread'], ['new-captain-menu-button','newCaptain'], ['open-notifications','notifications'], ['open-usage','usage'], ['open-settings','appSettings'], ['connect','connection'], ['help','help'], ['hide-sidebar','toggleSidebar']]) {
++  for (const [id, action] of [['new-thread-menu-button','newThread'], ['new-captain-menu-button','newCaptain'], ['open-notifications','notifications'], ['open-usage','usage'], ['open-settings','appSettings'], ['settings-edit-file','settingsFile'], ['edit-config','settingsFile'], ['connect','connection'], ['help','help'], ['hide-sidebar','toggleSidebar']]) {
+     $(id).title = Keymaps.actions[action][0] + keyHint(action);
+     $(id).dataset.key = primaryMappingLabel(action);
+   }
+@@ -146,6 +167,9 @@ function renderKeyHints() {
+   $('chat-copy').title = 'Copy selection' + keyHint('yankSystem');
+   $('active-keys').textContent = ['switchPane','reply','help'].map(id => (mappingLabel(id) || 'unmapped') + ' ' + Keymaps.actions[id][0].toLowerCase()).join(' · ');
+   pickerHints();
++  $('usage-keys').textContent = viewHint([[['usageDown','usageUp'],'scroll'],[['usageRefresh'],'refresh']]);
++  $('changelog-keys').textContent = viewHint([[['changelogDown','changelogUp'],'move'],[['changelogOpen'],'open commit'],[['chatYank'],'copy hash']]);
++  workActivity.hints(); workActivity.attention?.hints();
+   globalThis.CommandDiscovery?.refresh();
+   globalThis.TreeActions?.hints();
+   $('active-shortcuts').replaceChildren(...Object.entries(Keymaps.actions).filter(([id])=>visibleAction(id,keyConfig)).flatMap(([id, [label, scope]]) => {
+@@ -196,7 +220,10 @@ async function saveKeymaps(config,revision=userSettings.revision) {
+ $('keymaps-form').onsubmit = async event => {
+   event.preventDefault();
+   const mappings = {};
+-  for (const input of $('keymaps-rows').querySelectorAll('input')) mappings[input.dataset.action] = input.value.trim() ? input.value.split('|').map(value => value.trim()) : [];
++  for (const input of $('keymaps-rows').querySelectorAll('input')) {
++    const id = input.dataset.action, keys = input.value.trim() ? input.value.split('|').map(value => value.trim()) : [], same = value => JSON.stringify(value) === JSON.stringify(keys);
++    if (!same(Keymaps.fallback(id, keyMac)) || same((keyRepairConfig ?? keyConfig).mappings[id])) mappings[id] = keys;
++  }
+   await saveKeymaps({version:3, leader:$('map-leader').value, timeout:Number($('map-timeout').value), mappings},keyEditRevision);
+ };
+ $('reset-keymaps').onclick = async () => { if (await saveKeymaps(Keymaps.defaults(keyMac),keyEditRevision)) editKeymaps(); };
+@@ -276,6 +303,7 @@ document.addEventListener('keydown', event => {
+   if(localFind.key(event))return;
+   const target = event.target;
+   let {dialog,inComposer,scope} = effectiveScope(target);
++  if(settingsFile.editor.host.contains(target)) {clearKeySequence();return;}
+   if(dialog===referenceDialog && dialog) {
+     const token=Keymaps.eventKey(event);
+     const binding=keyBindings.find(b=>['back','forward'].includes(b.id)&&b.keys.length===1&&b.keys[0]===token);
+diff --git a/apps/desktop/keymaps-smoke.cjs b/apps/desktop/keymaps-smoke.cjs
+index c710951..e9ce647 100644
+--- a/apps/desktop/keymaps-smoke.cjs
++++ b/apps/desktop/keymaps-smoke.cjs
+@@ -1,4 +1,5 @@
+ const {_electron} = require('./test-support.cjs');
++const {parse:parseConfig} = require('./config-text.cjs');
+ const assert = require('node:assert/strict');
+ const fs = require('node:fs/promises');
+ const os = require('node:os');
+@@ -88,10 +89,10 @@ const path = require('node:path');
+     assert.equal(await page.evaluate(() => keyConfig.mappings.reply[0]),'e');
+     assert.equal(await page.evaluate(() => draft.value),'');
+     const configFile = await page.evaluate(async () => (await desk.keymaps()).path);
+-    const saved = JSON.parse(await fs.readFile(configFile,'utf8'));
++    const saved = parseConfig(await fs.readFile(configFile,'utf8'));
+     assert.ok(!JSON.stringify(saved).includes('not-a-secret'));
+     await assert.rejects(page.evaluate(() => desk.saveKeymaps({version:1,leader:'x',timeout:900,mappings:{reply:['j']}})));
+-    assert.deepEqual(JSON.parse(await fs.readFile(configFile,'utf8')),saved);
++    assert.deepEqual(parseConfig(await fs.readFile(configFile,'utf8')),saved);
+     await settings();
+     await page.locator('#keymaps-rows input').evaluateAll(inputs => inputs.forEach(input => {input.value = '';}));
+     await save(); await close();
+@@ -125,7 +126,7 @@ const path = require('node:path');
+     await page.waitForFunction(leader=>keyConfig.leader===leader,saved.keymaps.leader);
+     await page.locator('#reset-keymaps').click();
+     await page.getByText('Saved. Active now and after restart.',{exact:true}).waitFor();
+-    JSON.parse(await fs.readFile(configFile,'utf8'));
++    parseConfig(await fs.readFile(configFile,'utf8'));
+     console.log('PASS: settings, leader, remap/unmap, conflicts, native/IME/repeat/text/dialog safety, prefix cancellation/timeout, dynamic help, reload/restart, scoped file recovery, reset and narrow layout');
+   } finally { await app?.close(); await fs.rm(profile,{recursive:true,force:true}); }
+ })().catch(error => { console.error(error); process.exitCode = 1; });
+diff --git a/apps/desktop/keymaps.js b/apps/desktop/keymaps.js
+index faba3b2..1ac5f84 100644
+--- a/apps/desktop/keymaps.js
++++ b/apps/desktop/keymaps.js
+@@ -16,6 +16,7 @@
+     readerWidth: ['Limit reader width: on / off', 'navigation', ['<leader>vw']],
+     changelog: ['Changelog', 'navigation', ['<leader>vc']],
+     usage: ['Usage: subscriptions, cloud and devices', 'navigation', ['<leader>vu']],
++    settingsFile: ['Settings file: edit with Vim keys', 'navigation', ['<leader>vf']],
+     appSettings: ['Settings: theme, font, spacing, chat layout and sounds', 'navigation', ['<leader>vs']],
+     connection: ['Connection: Mock or Live, and API key', 'navigation', []],
+     yankSystem: ['Yank to system clipboard', 'navigation', ['<leader>y']],
+@@ -165,6 +166,52 @@
+     chatLoadOlder:['Chat: load earlier page','chat',['[m']],
+     chatLoadNewer:['Chat: load newer page','chat',[']m']]
+   });
++  Object.assign(actions,{
++    fieldDown:['New draft: next option','createFields',['j','<Down>']],
++    fieldUp:['New draft: previous option','createFields',['k','<Up>']],
++    fieldOpen:['New draft: change option','createFields',['l']],
++    fieldReset:['New draft: reset option','createFields',['x']],
++    taskLeft:['Task board: previous column','taskBoard',['h','<Left>']],
++    taskRight:['Task board: next column','taskBoard',['l','<Right>']],
++    taskDown:['Task board: next thread','taskBoard',['j','<Down>']],
++    taskUp:['Task board: previous thread','taskBoard',['k','<Up>']],
++    taskFirst:['Task board: first thread','taskBoard',['g','<Home>']],
++    taskLast:['Task board: last thread','taskBoard',['G','<End>']],
++    taskHalfDown:['Task board: half-page down','taskBoard',['<C-d>']],
++    taskHalfUp:['Task board: half-page up','taskBoard',['<C-u>']],
++    taskFirstColumn:['Task board: first column','taskBoard',['0']],
++    taskLastColumn:['Task board: last column','taskBoard',['$']],
++    taskMoveLeft:['Task board: move thread to previous column','taskBoard',['H','<S-Left>']],
++    taskMoveRight:['Task board: move thread to next column','taskBoard',['L','<S-Right>']],
++    taskMoveDown:['Task board: move thread down','taskBoard',['J','<S-Down>']],
++    taskMoveUp:['Task board: move thread up','taskBoard',['K','<S-Up>']],
++    taskUndo:['Task board: undo','taskBoard',['u']],
++    taskAddColumn:['Task board: add column','taskBoard',['a']],
++    taskRenameColumn:['Task board: rename column','taskBoard',['r']],
++    taskRemoveColumn:['Task board: remove column','taskBoard',['D']],
++    taskOpen:['Task board: open thread','taskBoard',['<Enter>']],
++    taskClose:['Task board: close','taskBoard',['q']],
++    attentionPreviousLens:['Attention list: previous lens','attentionList',['h','<Left>']],
++    attentionNextLens:['Attention list: next lens','attentionList',['l','<Right>']],
++    attentionDown:['Attention list: next row','attentionList',['j','<Down>']],
++    attentionUp:['Attention list: previous row','attentionList',['k','<Up>']],
++    attentionFirst:['Attention list: first row','attentionList',['<Home>']],
++    attentionLast:['Attention list: last row','attentionList',['<End>']],
++    attentionScrollLeft:['Attention list: scroll left','attentionList',['<S-Left>']],
++    attentionScrollRight:['Attention list: scroll right','attentionList',['<S-Right>']],
++    attentionOpen:['Attention list: open','attentionList',['<Enter>']],
++    usageDown:['Usage: scroll down','usage',['j','<Down>']],
++    usageUp:['Usage: scroll up','usage',['k','<Up>']],
++    usageFirst:['Usage: top','usage',['g','<Home>']],
++    usageLast:['Usage: bottom','usage',['G','<End>']],
++    usageRefresh:['Usage: refresh','usage',['r']],
++    changelogDown:['Changelog: next change','changelog',['j','<Down>']],
++    changelogUp:['Changelog: previous change','changelog',['k','<Up>']],
++    changelogFirst:['Changelog: first change','changelog',['g','<Home>']],
++    changelogLast:['Changelog: last change','changelog',['G','<End>']],
++    changelogOpen:['Changelog: open commit','changelog',['<Enter>']]
++  });
++  const views = ['createFields','taskBoard','attentionList','usage','changelog'];
+   actions.chatFirst[0]='Chat: first loaded character';actions.chatLast[0]='Chat: last loaded character';
+   const named = {Space:' ', Esc:'Escape', Enter:'Enter', Left:'ArrowLeft', Right:'ArrowRight', Up:'ArrowUp', Down:'ArrowDown', Backspace:'Backspace', Delete:'Delete', Home:'Home', End:'End', PageUp:'PageUp', PageDown:'PageDown'};
+   const defaults = mac => ({version:3, leader:'<Space>', timeout:900, mappings:{...(mac ? {send:['<C-Enter>', '<M-Enter>']} : {})}});
+@@ -190,13 +237,14 @@
+   }
+   function activeScopes(scope) {
+     if(scope==='localMatch')return ['localMatch','localWindow'];
+-    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','crew','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','crew','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse','pickerPreview'].includes(scope) ? ['global'] : [])];
++    return [scope, ...(scope==='pickerBrowse'?['picker']:[]), ...(scope==='createOptions'?['createNormal']:[]), ...(['navigator','chat','crew','composerNormal','createNormal','createOptions'].includes(scope) ? ['navigation'] : []), ...(['navigator','chat','crew','chatControl','composerNormal','createNormal','createOptions','composer','composerWindow','separator','attention'].includes(scope) ? ['windows'] : []), ...(!['picker','pickerBrowse','pickerPreview',...views].includes(scope) ? ['global'] : [])];
+   }
+-  function overlaps(a, b) {
+-    return ['navigator','chat','crew','composerNormal','createNormal','composer','picker','pickerBrowse','pickerPreview','text','localMatch'].some(scope => {
+-      const active = activeScopes(scope); return active.includes(a) && active.includes(b);
+-    });
++  const overlapping = new Set();
++  for (const scope of ['navigator','chat','crew','composerNormal','createNormal','composer','picker','pickerBrowse','pickerPreview','text','localMatch',...views]) {
++    const active = activeScopes(scope);
++    for (const a of active) for (const b of active) overlapping.add(a + ' ' + b);
+   }
++  const overlaps = (a, b) => overlapping.has(a + ' ' + b);
+   const shadows = (a, b) => [a,b].includes('reply') && [a,b].some(id => ['newThreadHere','newCaptainHere'].includes(id));
+   function parse(text, leader, mac, windowScope = false) {
+     if (typeof text !== 'string' || !text || text.length > 120) throw Error('Use a nonempty sequence of at most 120 characters.');
+@@ -230,7 +278,7 @@
+     if (!config.mappings || Array.isArray(config.mappings) || typeof config.mappings !== 'object') throw Error('Mappings must be an object.');
+     for (const id of Object.keys(config.mappings)) if (!Object.hasOwn(actions, id)) throw Error('Unknown action: ' + id);
+     const bindings = [];
+-    const soft = id => (id.startsWith('chatFold') || ['crewFold','chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp','pickerPreviewFocus','notifications','notificationOpen','notificationClear'].includes(id)) && !Object.hasOwn(config.mappings, id);
++    const soft = id => (id.startsWith('chatFold') || ['settingsFile','crewFold','chatMenu','outbox','yankSystem','chatPaste','pickerHelp','pickerBrowseHelp','pickerPreviewFocus','notifications','notificationOpen','notificationClear'].includes(id)) && !Object.hasOwn(config.mappings, id);
+     for (const [id, [label, scope]] of Object.entries(actions)) {
+       const values = Object.hasOwn(config.mappings, id) ? config.mappings[id] : fallback(id,mac);
+       if (!Array.isArray(values) || values.length > 8) throw Error(label + ': expected up to eight sequences (empty array unmaps).');
+@@ -283,7 +331,7 @@
+     return bindings.filter(binding=>binding.keys.length>sequence.length && sequence.every((key,index)=>binding.keys[index]===key));
+   }
+   function continuationGroups(bindings, sequence) {
+-    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',notifications:'Recent',notificationOpen:'Recent',notificationClear:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',usage:'View',appSettings:'View',connection:'View'};
++    const names={centralSearch:'Find / commands',commands:'Find / commands',newThread:'Thread',reloadThread:'Thread',newCaptain:'Thread',createProject:'Draft options',createCaptain:'Draft options',createModel:'Draft options',createSize:'Draft options',conversationModel:'Thread',switchPane:'Windows',markRead:'Read state',markUnread:'Read state',threads:'Recent',captains:'Recent',views:'Recent',running:'Recent',results:'Recent',notifications:'Recent',notificationOpen:'Recent',notificationClear:'Recent',chatFold:'Conversation',chatFoldOpen:'Conversation',chatFoldClose:'Conversation',chatFoldOpenAll:'Conversation',chatFoldCloseAll:'Conversation',chatFollow:'Conversation',outbox:'Conversation',toggleToolActivity:'View',chatLayout:'View',readerWidth:'View',changelog:'View',usage:'View',settingsFile:'View',appSettings:'View',connection:'View'};
+     const groups=new Map();
+     for(const binding of continuations(bindings,sequence)){
+       const key=binding.keys[sequence.length];
+diff --git a/apps/desktop/new-thread.js b/apps/desktop/new-thread.js
+index 68428ef..8e87d7b 100644
+--- a/apps/desktop/new-thread.js
++++ b/apps/desktop/new-thread.js
+@@ -349,22 +349,23 @@ for(const name of ['editor-mode-change','editor-context-change'])createHost.addE
+ for(const name of ['input','select'])createHost.addEventListener(name,()=>keyboardMode());
+ createHost.addEventListener('limit',()=>say('The limit is 30000 characters. Paste canceled.'));
+ $('create-fields').addEventListener('keydown',event=>{
+-  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return;
++  if(event.defaultPrevented)return;
+   const buttons=[...$('create-fields').children],index=buttons.indexOf(document.activeElement);
+   if(index<0)return;
+   const id=buttons[index].dataset.field;
+-  if(['j','ArrowDown'].includes(event.key)){if(index===buttons.length-1)newThread.focus();else buttons[index+1].focus();}
+-  else if(['k','ArrowUp'].includes(event.key))buttons[Math.max(0,index-1)].focus();
+-  else if(event.key==='l')newThread.pick(id);
+-  else if(event.key==='x')newThread.reset(id);
+-  else if(event.key==='Escape')newThread.focus();
+-  else return;
++  const action=event.key==='Escape'?'leave':viewKey(event,['createFields']);
++  if(!action)return;
++  if(action==='fieldDown'){if(index===buttons.length-1)newThread.focus();else buttons[index+1].focus();}
++  else if(action==='fieldUp')buttons[Math.max(0,index-1)].focus();
++  else if(action==='fieldOpen')newThread.pick(id);
++  else if(action==='fieldReset')newThread.reset(id);
++  else if(action==='leave')newThread.focus();
+   event.preventDefault();
+ });
+ $('create-query').oninput=()=>newThread.drawPicker(true);
+ $('create-query').addEventListener('keydown',event=>{
+   if(event.isComposing)return;
+-  const token=Keymaps.eventKey(event),action=keyBindings.find(b=>b.scope==='picker'&&b.keys.length===1&&b.keys[0]===token)?.id;
++  const action=viewKey(event,['picker']);
+   const step={pickerNext:1,pickerPrevious:-1,pickerHalfDown:6,pickerHalfUp:-6}[action];
+   if(!step&&action!=='pickerOpen')return;
+   event.preventDefault();
+diff --git a/apps/desktop/notifications.js b/apps/desktop/notifications.js
+index f6348af..1b457f9 100644
+--- a/apps/desktop/notifications.js
++++ b/apps/desktop/notifications.js
+@@ -1,6 +1,7 @@
+ const notifications = {
+   log:new NotificationState.Log(), key:'', toasts:[], limit:4, excerptWait:1500,
+   settings:{'notification-banners':'jetstream.notification-banners', 'notification-crew':'jetstream.notification-crew'},
++  names:{'notification-banners':'banners', 'notification-crew':'crewBanners'},
+   enabled(id) { return readStored(this.settings[id]) !== 'false'; },
+   allowed(threadId) { return this.enabled('notification-banners') && (this.enabled('notification-crew') || !threadId || !knownContext(threadId)?.parentId); },
+   applySettings() {
+@@ -115,11 +116,21 @@ notifications.host = $('notifications');
+ notifications.host.onpointerenter = () => { for (const toast of notifications.toasts) clearTimeout(toast.timer); };
+ notifications.host.onpointerleave = () => { for (const toast of notifications.toasts) notifications.start(toast); };
+ $('open-notifications').onclick = () => showPicker('notifications');
+-for (const [id, key] of Object.entries(notifications.settings)) $(id).onchange = event => { store(key, String(event.target.checked)); notifications.applySettings(); };
++for (const [id, key] of Object.entries(notifications.settings)) $(id).onchange = event => { store(key, String(event.target.checked)); notifications.applySettings(); savePreference('notifications', notifications.names[id], event.target.checked); };
++notifications.preferences = {
++  stored:() => Object.fromEntries(Object.entries(notifications.settings).filter(([, key]) => readStored(key) !== null).map(([id, key]) => [notifications.names[id], readStored(key) !== 'false'])),
++  apply(values) {
++    for (const [id, key] of Object.entries(notifications.settings)) {
++      const value = values[notifications.names[id]];
++      if (value === undefined) { try { localStorage.removeItem(key); } catch {} } else store(key, String(value));
++    }
++    notifications.applySettings();
++  },
++  status(text) { $('notification-status').textContent = text; }
++};
+ notifications.applySettings();
+ window.addEventListener('focus', () => { if (thread && notifications.watching(thread.id)) notifications.visit(thread.id); });
+ window.addEventListener('storage', event => {
+-  if (event.key === null || Object.values(notifications.settings).includes(event.key)) notifications.applySettings();
+   if (!notifications.key || event.key !== notifications.key) return;
+   notifications.log.merge(event.newValue);
+   const fresh = new Set(notifications.log.items.filter(item => !item.seen).map(item => item.threadId));
+diff --git a/apps/desktop/package-lock.json b/apps/desktop/package-lock.json
+index 48ff516..c1e2fa5 100644
+--- a/apps/desktop/package-lock.json
++++ b/apps/desktop/package-lock.json
+@@ -15,6 +15,7 @@
+         "@replit/codemirror-vim": "6.4.0",
+         "dompurify": "3.4.18",
+         "ipaddr.js": "2.2.0",
++        "jsonc-parser": "3.3.1",
+         "marked": "18.2.1",
+         "mermaid": "12.3.0"
+       },
+@@ -2043,6 +2044,12 @@
+       "dev": true,
+       "license": "ISC"
+     },
++    "node_modules/jsonc-parser": {
++      "version": "3.3.1",
++      "resolved": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-3.3.1.tgz",
++      "integrity": "sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==",
++      "license": "MIT"
++    },
+     "node_modules/junk": {
+       "version": "4.0.1",
+       "resolved": "https://registry.npmjs.org/junk/-/junk-4.0.1.tgz",
+diff --git a/apps/desktop/package.json b/apps/desktop/package.json
+index a2d2cb7..2c05aa1 100644
+--- a/apps/desktop/package.json
++++ b/apps/desktop/package.json
+@@ -19,9 +19,9 @@
+     "dev": "node dev-launch.cjs",
+     "dev-smoke": "node dev-smoke.cjs",
+     "dev-test": "node --test dev-watch.test.cjs dev-runtime.test.cjs",
+-    "config-test": "node --test user-config.test.cjs",
++    "config-test": "node --test user-config.test.cjs config-text.test.cjs",
+     "config-smoke": "node config-smoke.cjs",
+-    "test": "node --test agent-phase.test.cjs user-config.test.cjs bare-references.test.cjs api.test.cjs media.test.cjs keymaps.test.cjs motions.test.cjs workspace.test.cjs transcript.test.cjs navigation.test.cjs connection.test.cjs navigation-ux.test.cjs stream.test.cjs zoom.test.cjs unread.test.cjs central-search.test.cjs layout-state.test.cjs reference-targets.test.cjs activity-state.test.cjs keyboard-routing.test.cjs chat-geometry.test.cjs conversation-settings.test.cjs product-identity.test.cjs provider.test.cjs provider-limits.test.cjs workspace-shell.test.cjs command-discovery.test.cjs conversation-buffer.test.cjs attention-state.test.cjs workspace-discovery-groups.test.cjs new-thread.test.cjs changelog.test.cjs usage-state.test.cjs tree-actions.test.cjs recent-views.test.cjs desk-operations.test.cjs link-index.test.cjs sounds.test.cjs mac-update.test.cjs notification-state.test.cjs task-board.test.cjs",
++    "test": "node --test agent-phase.test.cjs user-config.test.cjs config-text.test.cjs bare-references.test.cjs api.test.cjs media.test.cjs keymaps.test.cjs motions.test.cjs workspace.test.cjs transcript.test.cjs navigation.test.cjs connection.test.cjs navigation-ux.test.cjs stream.test.cjs zoom.test.cjs unread.test.cjs central-search.test.cjs layout-state.test.cjs reference-targets.test.cjs activity-state.test.cjs keyboard-routing.test.cjs chat-geometry.test.cjs conversation-settings.test.cjs product-identity.test.cjs provider.test.cjs provider-limits.test.cjs workspace-shell.test.cjs command-discovery.test.cjs conversation-buffer.test.cjs attention-state.test.cjs workspace-discovery-groups.test.cjs new-thread.test.cjs changelog.test.cjs usage-state.test.cjs tree-actions.test.cjs recent-views.test.cjs desk-operations.test.cjs link-index.test.cjs sounds.test.cjs mac-update.test.cjs notification-state.test.cjs task-board.test.cjs",
+     "workspace-smoke": "node workspace-integration-smoke.cjs",
+     "keyboard-routing-smoke": "node keyboard-routing-smoke.cjs",
+     "wrapped-chat-smoke": "node wrapped-chat-smoke.cjs",
+@@ -78,6 +78,7 @@
+     "reader-width-smoke": "node web/reader-width-smoke.cjs",
+     "bars-smoke": "node web/bars-smoke.cjs",
+     "text-spacing-smoke": "node web/text-spacing-smoke.cjs",
++    "settings-file-smoke": "node web/settings-file-smoke.cjs",
+     "fonts-smoke": "node web/fonts-smoke.cjs"
+   },
+   "devDependencies": {
+@@ -93,6 +94,7 @@
+     "@replit/codemirror-vim": "6.4.0",
+     "dompurify": "3.4.18",
+     "ipaddr.js": "2.2.0",
++    "jsonc-parser": "3.3.1",
+     "marked": "18.2.1",
+     "mermaid": "12.3.0"
+   }
+diff --git a/apps/desktop/picker.js b/apps/desktop/picker.js
+index 5dad6fe..4933686 100644
+--- a/apps/desktop/picker.js
++++ b/apps/desktop/picker.js
+@@ -50,8 +50,7 @@ function closePickerHelp() {
+ $('picker-help-toggle').onclick = openPickerHelp;
+ $('picker-return').onclick = closePickerHelp;
+ $('picker-tabs').onkeydown = event => {
+-  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+-  const direction = {ArrowDown:1,j:1,ArrowUp:-1,k:-1}[event.key];
++  const direction = {pickerNext:1, pickerBrowseNext:1, pickerPrevious:-1, pickerBrowsePrevious:-1}[viewKey(event, ['picker', 'pickerBrowse'])];
+   if (!direction) return;
+   event.preventDefault();
+   const buttons = [...$('picker-tabs').querySelectorAll('button:enabled')];
+diff --git a/apps/desktop/preferences.js b/apps/desktop/preferences.js
+new file mode 100644
+index 0000000..8bd0907
+--- /dev/null
++++ b/apps/desktop/preferences.js
+@@ -0,0 +1,56 @@
++(function (root) {
++  const themes = [
++    ['deep-orbit', 'Deep Orbit', 'Electric blue · Black'],
++    ['orbit', 'Orbit', 'Electric blue · Obsidian'],
++    ['light-orbit', 'Light Orbit', 'Electric blue · Slate'],
++    ['oled', 'OLED', 'Mint · True black'],
++    ['tokyo-night', 'Tokyo Night', 'Blue · Midnight'],
++    ['classic', 'Classic', 'Sage · Charcoal']
++  ];
++  const fonts = [
++    ['jetbrains-mono', 'JetBrains Mono', 'Wide · Tall lowercase'],
++    ['iosevka-term', 'Iosevka Term', 'Narrow · More text per line'],
++    ['iosevka-roomy', 'Iosevka Roomy', 'Iosevka · More room per letter'],
++    ['system', 'System', 'Default on this device']
++  ];
++  const chatLayouts = [
++    ['compact', 'Compact', 'Dense rows with names in a side column'],
++    ['bubbles', 'Bubbles', 'Yours on the right, replies on the left'],
++    ['cards', 'Cards', 'A box for each message, work in between'],
++    ['page', 'Page', 'Yours as headings, replies as body text']
++  ];
++  const letterSpacings = [
++    ['narrow', 'Narrow', 'Closer together'],
++    ['standard', 'Standard', 'As drawn'],
++    ['wide', 'Wide', 'More room']
++  ];
++  const ids = options => options.map(([id]) => id);
++  const appearance = {
++    theme:{label:'Theme', values:ids(themes), fallback:'orbit'},
++    font:{label:'Font', values:ids(fonts), fallback:'iosevka-roomy'},
++    letterSpacing:{label:'Letter spacing', values:ids(letterSpacings), fallback:'standard'},
++    lineHeight:{label:'Line height in percent', min:80, max:140, fallback:100},
++    chatLayout:{label:'Chat layout', values:ids(chatLayouts), fallback:'bubbles'},
++    limitReaderWidth:{label:'Center the chat and reply on wide windows', values:[true, false], fallback:true},
++    readerWidth:{label:'Maximum reader width in characters', min:60, max:160, fallback:100},
++    workingSpinner:{label:'Working spinner', values:['full-square', 'wingtip'], fallback:'full-square'}
++  };
++  const notifications = {
++    banners:{label:'Show a banner when a chat finishes, fails or needs you', values:[true, false], fallback:true},
++    crewBanners:{label:'Also show banners for threads that belong to a captain', values:[true, false], fallback:true}
++  };
++  const choices = field => field.values ? field.values.join(', ') : field.min + ' to ' + field.max;
++  const accepts = (field, value) => field.values ? field.values.includes(value) : Number.isInteger(value) && value >= field.min && value <= field.max;
++  function config(value, fields = appearance) {
++    if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('expected an object.');
++    for (const [key, item] of Object.entries(value)) {
++      if (!Object.hasOwn(fields, key)) throw Error(key + ' is not a setting. Use ' + Object.keys(fields).join(', ') + '.');
++      if (!accepts(fields[key], item)) throw Error(key + ' must be ' + (fields[key].values ? 'one of ' : '') + choices(fields[key]) + '.');
++    }
++    return {...value};
++  }
++  const valid = (value, fields = appearance) => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).filter(([key, item]) => Object.hasOwn(fields, key) && accepts(fields[key], item)));
++  const api = {themes, fonts, chatLayouts, letterSpacings, appearance, notifications, choices, config, valid};
++  if (typeof module !== 'undefined') module.exports = api;
++  else root.Preferences = api;
++})(globalThis);
+diff --git a/apps/desktop/preload.cjs b/apps/desktop/preload.cjs
+index dc7e125..ae579a9 100644
+--- a/apps/desktop/preload.cjs
++++ b/apps/desktop/preload.cjs
+@@ -106,7 +106,7 @@ methods.push('threadReceipt','threadReadState');
+ methods.push('threadAction','messageAction');
+ methods.push('dev');
+ methods.push('conversationMetadata','capacity','providerLimits','usage','hostStats');
+-methods.push('userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity');
++methods.push('userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig');
+ methods.push('providerInfo');
+ methods.push('changelog');
+ methods.push('taskBoard','saveTaskBoard');
+diff --git a/apps/desktop/recent-smoke.cjs b/apps/desktop/recent-smoke.cjs
+index 85a50b2..ae68a49 100644
+--- a/apps/desktop/recent-smoke.cjs
++++ b/apps/desktop/recent-smoke.cjs
+@@ -1,4 +1,5 @@
+ const {_electron} = require('./test-support.cjs');
++const {parse:parseConfig} = require('./config-text.cjs');
+ const assert = require('node:assert/strict');
+ const fs = require('node:fs/promises');
+ const os = require('node:os');
+@@ -121,7 +122,7 @@ const path = require('node:path');
+     const legacyFile=path.join(profile,'keymaps.json');
+     await fs.writeFile(legacyFile,JSON.stringify(legacy)); await launch();
+     assert.equal(await page.evaluate(() => keyConfig.mappings.reply[0]),'e');
+-    assert.equal(JSON.parse(await fs.readFile(configFile,'utf8')).keymaps.version,3);
++    assert.equal(parseConfig(await fs.readFile(configFile,'utf8')).keymaps.version,3);
+     assert.equal(JSON.parse(await fs.readFile(legacyFile,'utf8')).version,1);
+     await normal(); await page.keyboard.type(',rd'); await page.locator('#picker[open]').waitFor(); await page.keyboard.press('Escape');
+     await app.close(); app = null;
+diff --git a/apps/desktop/settings-file.css b/apps/desktop/settings-file.css
+new file mode 100644
+index 0000000..ae8dbcf
+--- /dev/null
++++ b/apps/desktop/settings-file.css
+@@ -0,0 +1,17 @@
++#settings-file { width: min(1080px, 94vw); max-width: none; height: min(860px, 90vh); max-height: none; padding: 0; overflow: hidden; background: var(--hl-normal); }
++#settings-file[open] { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto auto; }
++#settings-file > header { position: static; display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line); }
++#settings-file h2 { margin: 0; }
++#settings-file-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
++#settings-file-editor { min-height: 0; overflow: hidden; }
++#settings-file-editor .cm-editor { height: 100%; }
++#settings-file-editor .cm-scroller { min-height: 0; max-height: none; height: 100%; }
++#settings-file-editor .cm-gutters { background: transparent; border: 0; color: var(--hl-nontext); padding-left: 10px; }
++#settings-file-editor .cm-line { padding: 0 14px 0 7px; }
++#settings-file-editor .settings-comment { color: var(--hl-comment, #97a5b0); }
++#settings-file-editor .settings-heading { color: var(--hl-info); }
++#settings-file-status { min-height: var(--ui-line, 21px); padding: 6px 14px 0; border-top: 1px solid var(--line); color: var(--ink); overflow-wrap: anywhere; }
++#settings-file > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 14px 10px; }
++#settings-file-mode { min-width: 11ch; color: var(--hl-info); }
++#settings-file-hint { flex: 1; min-width: 0; color: var(--muted); }
++@media(max-width:680px) { #settings-file-hint { order: 1; flex-basis: 100%; } }
+diff --git a/apps/desktop/settings-file.js b/apps/desktop/settings-file.js
+new file mode 100644
+index 0000000..95e7502
+--- /dev/null
++++ b/apps/desktop/settings-file.js
+@@ -0,0 +1,113 @@
++const settingsFile = {
++  editor:new ComposerEngine.Controller($('settings-file-editor'), () => settingsFile.draw(), {
++    inputId:'settings-file-input', label:() => 'Settings file', placeholder:() => '', lineNumbers:true, settings:true, limit:65536
++  }),
++  saved:'', revision:null, busy:false,
++  text() { return this.editor.host.value; },
++  dirty() { return this.text() !== this.saved; },
++  say(text) { $('settings-file-status').textContent = text; },
++  async open() {
++    clearKeySequence();
++    for (const id of ['app-settings', 'keymaps-settings']) if ($(id).open) $(id).close();
++    if (this.busy || document.querySelector('dialog[open]')) return;
++    this.busy = true;
++    try {
++      const state = await desk.configText();
++      if (document.querySelector('dialog[open]')) return;
++      this.saved = state.text; this.revision = state.revision;
++      this.editor.remove('settings');
++      this.editor.host.disabled = false;
++      this.dialog.showModal();
++      this.editor.switchTo('settings', state.text);
++      this.editor.normal();
++      this.editor.view.dispatch({selection:{anchor:0}});
++      $('settings-file-path').textContent = state.path;
++      this.say(state.error);
++      if (state.error) this.jump(state.error);
++      this.draw();
++    } finally { this.busy = false; }
++  },
++  draw() {
++    if (!this.dialog.open || !this.editor.view) return;
++    const dirty = this.dirty();
++    $('settings-file-mode').textContent = this.editor.mode().toUpperCase() + (dirty ? ' [+]' : '');
++    $('settings-file-discard').hidden = !dirty;
++  },
++  jump(message) {
++    const line = Number(/line (\d+):/.exec(message)?.[1]);
++    if (!line) return;
++    const doc = this.editor.view.state.doc;
++    this.editor.view.dispatch({selection:{anchor:doc.line(Math.min(line, doc.lines)).from}, scrollIntoView:true});
++  },
++  async save({force = false, close = false} = {}) {
++    if (this.busy) return;
++    this.busy = true;
++    const text = this.text();
++    try {
++      if (force) this.revision = (await desk.configText()).revision;
++      const state = await desk.saveConfigText(text, this.revision);
++      this.saved = text; this.revision = state.revision;
++      applyUserConfig(state);
++      this.say('Saved and applied.');
++      if (close && !this.dirty()) this.dialog.close();
++    } catch (error) {
++      const stale = /changed (on disk|during save)/.test(error.message);
++      this.say(stale ? 'Not saved. The file changed outside this editor. :w! overwrites it, :e! loads it.' : 'Not saved. ' + error.message);
++      if (!stale) this.jump(error.message);
++    } finally { this.busy = false; this.draw(); }
++  },
++  close(force = false) {
++    if (force || !this.dirty()) { this.dialog.close(); return; }
++    this.say('Unsaved changes. :w saves, :q! discards.');
++    this.editor.host.focus();
++  },
++  async load(force = false) {
++    const state = await desk.configText();
++    if (!this.dialog.open) return;
++    if (this.text() === state.text) { this.saved = state.text; this.revision = state.revision; }
++    else if (force || !this.dirty()) {
++      const {selection, scroll} = this.editor.snapshot(), anchor = Math.min(selection.ranges[selection.main].head, state.text.length);
++      this.saved = state.text; this.revision = state.revision;
++      this.editor.host.value = state.text;
++      this.editor.view.dispatch({selection:{anchor}});
++      this.editor.view.scrollDOM.scrollTop = scroll;
++      this.say(state.error || 'Loaded the latest file.');
++    } else this.say('The file changed outside this editor. :w! overwrites it, :e! loads it.');
++    this.draw();
++  },
++  changed(state) { if (this.dialog.open && !this.busy && state.revision !== this.revision) this.load().catch(fail); },
++  async complete() {
++    try {
++      const before = this.text(), text = await desk.completeConfig(before);
++      if (text === before) { this.say('Every setting is already listed.'); return; }
++      this.editor.edit(text);
++      this.say('Added the missing defaults as comments. :w saves, u undoes.');
++    } catch (error) { this.say(error.message); this.jump(error.message); }
++    this.editor.host.focus();
++  }
++};
++settingsFile.dialog = $('settings-file');
++for (const name of ['editor-mode-change', 'select']) settingsFile.editor.host.addEventListener(name, () => settingsFile.draw());
++settingsFile.editor.host.addEventListener('limit', () => settingsFile.say('The file can hold 64 KiB. Change canceled.'));
++settingsFile.editor.host.addEventListener('editor-command', event => {
++  event.preventDefault();
++  const {name, bang} = event.detail;
++  setTimeout(() => {
++    if (name === 'write') settingsFile.save({force:bang});
++    else if (name === 'quit') settingsFile.close(bang);
++    else if (name === 'edit') {
++      if (bang || !settingsFile.dirty()) settingsFile.load(true).catch(fail);
++      else settingsFile.say('Unsaved changes. :e! discards them and loads the file.');
++    } else settingsFile.save({force:bang, close:true});
++  });
++});
++settingsFile.dialog.addEventListener('keydown', event => {
++  if (event.key === 'Escape' && settingsFile.editor.host.contains(event.target)) event.preventDefault();
++});
++settingsFile.dialog.addEventListener('cancel', event => { event.preventDefault(); if (!settingsFile.editor.focused()) settingsFile.close(); });
++settingsFile.dialog.addEventListener('close', () => { if (!settingsFile.dialog.open) settingsFile.editor.remove('settings'); });
++$('settings-file-save').onclick = () => { settingsFile.save(); settingsFile.editor.host.focus(); };
++$('settings-file-complete').onclick = () => settingsFile.complete();
++$('settings-file-discard').onclick = () => settingsFile.close(true);
++$('settings-file-close').onclick = () => settingsFile.close();
++$('edit-config').onclick = () => settingsFile.open().catch(fail);
+diff --git a/apps/desktop/sounds.js b/apps/desktop/sounds.js
+index a61eb69..e83526c 100644
+--- a/apps/desktop/sounds.js
++++ b/apps/desktop/sounds.js
+@@ -41,6 +41,13 @@
+   const storedVolume = () => { try { return parseVolume(localStorage.getItem(volumeKey)); } catch { return 100; } };
+   const players = new Map(), gains = new Map();
+   let choices = stored(), volume = storedVolume(), context;
++  function cache(values) {
++    const {volume:level, ...selections} = values;
++    try {
++      if (level === undefined) localStorage.removeItem(volumeKey); else localStorage.setItem(volumeKey, String(level));
++      if (Object.keys(selections).length) localStorage.setItem(key, JSON.stringify(selections)); else localStorage.removeItem(key);
++    } catch {}
++  }
+   function setLevel(player) {
+     const level = volume / 100;
+     player.volume = level;
+@@ -96,8 +103,8 @@
+   const showVolume = () => { slider.value = volume; level.textContent = volume + '%'; slider.setAttribute('aria-valuetext', volume + '%'); };
+   slider.oninput = () => { volume = Number(slider.value); showVolume(); };
+   slider.onchange = () => {
+-    try { localStorage.setItem(volumeKey, String(volume)); }
+-    catch { status.textContent = 'Storage unavailable. Volume applies to this tab only.'; }
++    cache({...choices, volume});
++    savePreference('sounds', 'volume', volume);
+     const sample = Object.keys(actions).map(action => selected(choices, action)).find(id => id !== 'none') ?? 'tap';
+     playSound(sample).catch(error => { status.textContent = 'Could not play this sound: ' + error.message; });
+   };
+@@ -112,8 +119,8 @@
+     const render = () => { select.value = selected(choices, action); preview.disabled = select.value === 'none'; };
+     select.onchange = () => {
+       choices = {...choices, [action]:select.value};
+-      try { localStorage.setItem(key, JSON.stringify(choices)); }
+-      catch { status.textContent = 'Storage unavailable. Sounds apply to this tab only.'; }
++      cache({...api.stored(), ...choices});
++      savePreference('sounds', action, select.value);
+       render();
+     };
+     preview.onclick = () => playSound(select.value).catch(error => { status.textContent = 'Could not play this sound: ' + error.message; });
+@@ -121,10 +128,16 @@
+     document.getElementById('sound-actions').append(row);
+     return render;
+   });
+-  window.addEventListener('storage', event => {
+-    if (event.key === volumeKey || event.key === null) { volume = parseVolume(event.newValue); showVolume(); }
+-    if (event.key !== key && event.key !== null) return;
+-    choices = parse(event.newValue);
++  api.stored = () => {
++    let level = null;
++    try { level = localStorage.getItem(volumeKey); } catch {}
++    return {...stored(), ...(level === null ? {} : {volume:parseVolume(level)})};
++  };
++  api.apply = values => {
++    cache(values);
++    ({volume = 100, ...choices} = values);
++    showVolume();
+     for (const render of rows) render();
+-  });
++  };
++  api.status = text => { status.textContent = text; };
+ })(globalThis);
+diff --git a/apps/desktop/tree-actions.js b/apps/desktop/tree-actions.js
+index 7bdf331..3cae3ab 100644
+--- a/apps/desktop/tree-actions.js
++++ b/apps/desktop/tree-actions.js
+@@ -15,11 +15,10 @@ const treeMenu = {
+   inside(event) { const box = this.dialog.getBoundingClientRect(); return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom; },
+   key(event) {
+     if (event.isComposing || event.keyCode === 229) return;
+-    const control = event.ctrlKey && !event.metaKey && !event.altKey;
+-    const step = event.key === 'ArrowDown' || control && event.key === 'n' ? 1 : event.key === 'ArrowUp' || control && event.key === 'p' ? -1 : 0;
+-    if (!step && event.key !== 'Enter') return;
++    const action = viewKey(event, ['picker']), step = {pickerNext:1, pickerPrevious:-1}[action];
++    if (!step && action !== 'pickerOpen') return;
+     event.preventDefault();
+-    if (event.key === 'Enter') { if (!event.repeat) this.commit(); return; }
++    if (action === 'pickerOpen') { if (!event.repeat) this.commit(); return; }
+     if (this.rows.length) { this.index = (this.index + step + this.rows.length) % this.rows.length; this.render(); }
+   },
+   commit() {
+@@ -68,7 +67,7 @@ const treeMenu = {
+     const query = $('tree-menu-query');
+     query.value = edit ?? ''; query.placeholder = placeholder; query.setAttribute('aria-label', placeholder); query.maxLength = 200;
+     $('tree-menu-list').hidden = this.edit;
+-    $('tree-menu-keys').textContent = this.edit ? 'Enter save · Esc cancel' : '↑↓ move · Enter run · Esc close';
++    $('tree-menu-keys').textContent = this.edit ? 'Enter save · Esc cancel' : [viewHint([[['pickerNext', 'pickerPrevious'], 'move'], [['pickerOpen'], 'run']]), 'Esc close'].filter(Boolean).join(' · ');
+     this.render();
+     const box = $('navigator').getBoundingClientRect(), top = at?.top ?? anchor?.getBoundingClientRect().top ?? box.top;
+     this.dialog.showModal();
+diff --git a/apps/desktop/usage-view.js b/apps/desktop/usage-view.js
+index 0c92e67..99eacc8 100644
+--- a/apps/desktop/usage-view.js
++++ b/apps/desktop/usage-view.js
+@@ -52,11 +52,11 @@ const usageView = {
+     this.board.scrollTop = scroll;
+   },
+   key(event) {
+-    if (event.target !== this.board || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+-    const step = {j:60, ArrowDown:60, k:-60, ArrowUp:-60, g:-Infinity, Home:-Infinity, G:Infinity, End:Infinity}[event.key];
++    if (event.target !== this.board) return;
++    const action = viewKey(event, ['usage']), step = {usageDown:60, usageUp:-60, usageFirst:-Infinity, usageLast:Infinity}[action];
++    if (!action) return;
+     if (step !== undefined) this.board.scrollTop = Math.max(0, Math.min(this.board.scrollHeight, this.board.scrollTop + step));
+-    else if (event.key === 'r') { if (!event.repeat) this.refresh(); }
+-    else return;
++    else if (action === 'usageRefresh' && !event.repeat) this.refresh();
+     event.preventDefault();
+   }
+ };
+diff --git a/apps/desktop/user-config.cjs b/apps/desktop/user-config.cjs
+index e3edf99..9a57643 100644
+--- a/apps/desktop/user-config.cjs
++++ b/apps/desktop/user-config.cjs
+@@ -4,29 +4,27 @@ const os = require('node:os');
+ const {createHash, randomUUID} = require('node:crypto');
+ const Keymaps = require('./keymaps.js');
+ const Layout = require('./layout-state.js');
++const Preferences = require('./preferences.js');
++const ConfigText = require('./config-text.cjs');
+ 
+-const defaults = mac => ({version:1, keymaps:Keymaps.defaults(mac), layout:Layout.defaults(), showToolActivity:true});
++const defaults = mac => ({version:1, ...Object.fromEntries(Object.keys(ConfigText.sections).map(section => [section, {}])), keymaps:Keymaps.defaults(mac), layout:Layout.defaults(), showToolActivity:true});
+ const plain = value => value && typeof value === 'object' && !Array.isArray(value);
+-function parseJSON(bytes) {
+-  try { return JSON.parse(bytes); }
+-  catch(error) {
+-    const position = Number(/position (\d+)/.exec(error.message)?.[1] ?? bytes.length);
+-    const line = bytes.slice(0, position).split('\n').length;
+-    throw Error('line ' + line + ': invalid JSON. Fix the syntax, then save or Reload config.');
+-  }
+-}
+ function validate(value, mac) {
+   if (!plain(value) || value.version !== 1) throw Error('version: expected config version 1.');
+   function inspect(object, prefix = '') {
+     for (const [key, item] of Object.entries(object)) {
+       const location = prefix + key;
+       if (/secret|token|password|credential|api.?key|profile|history|model|plugin|exec|include|draft|session|conversation|messages|threads|provider|account|user.?data|__proto__|constructor|prototype/i.test(key) || /^(auth|authentication|authorization)$/i.test(key)) throw Error(location + ': private or unsafe fields are not allowed.');
+-      if (!prefix && ['keymaps','layout'].includes(key)) continue;
++      if (!prefix && [...Object.keys(ConfigText.sections),'keymaps','layout'].includes(key)) continue;
+       if (item && typeof item === 'object') inspect(item, location + '.');
+     }
+   }
+   inspect(value);
+   const config = {...defaults(mac), ...value};
++  for (const [section, fields] of Object.entries(ConfigText.sections)) {
++    try { config[section] = Preferences.config(config[section], fields); } catch(error) { throw Error(section + ': ' + error.message); }
++  }
++  if (plain(config.keymaps)) config.keymaps = {...Keymaps.defaults(mac), ...config.keymaps};
+   try { Keymaps.compile(config.keymaps, mac); } catch(error) { throw Error('keymaps: ' + error.message); }
+   try { config.layout = Layout.config(config.layout); } catch(error) { throw Error('layout: ' + error.message); }
+   if (typeof config.showToolActivity !== 'boolean') throw Error('showToolActivity: expected true or false.');
+@@ -52,7 +50,7 @@ function configPath({args = [], packaged = false, dev = false, profile, home = o
+ class UserConfig {
+   constructor({file, legacyDirectory, mac = process.platform === 'darwin', emit = () => {}}) {
+     this.file = file; this.legacyDirectory = legacyDirectory; this.mac = mac; this.emit = emit;
+-    this.config = defaults(mac); this.diskRevision = 'missing'; this.generation = 0; this.revision = '0:missing'; this.error = '';
++    this.config = defaults(mac); this.diskRevision = 'missing'; this.generation = 0; this.revision = '0:missing'; this.error = ''; this.unmigrated = false;
+   }
+   bytes() {
+     try {
+@@ -66,9 +64,9 @@ class UserConfig {
+     } catch(error) { if (error.code === 'ENOENT') return null; throw error; }
+   }
+   digest(bytes) { return bytes === null ? 'missing' : createHash('sha256').update(bytes).digest('hex'); }
+-  snapshot() { return structuredClone({config:this.config, revision:this.revision, error:this.error, path:this.file, mac:this.mac, repairKeymaps:this.repairKeymaps??null}); }
++  snapshot() { return structuredClone({config:this.config, revision:this.revision, error:this.error, path:this.file, mac:this.mac, repairKeymaps:this.repairKeymaps??null, unmigrated:this.unmigrated}); }
+   parse(bytes) {
+-    return validate(parseJSON(bytes), this.mac);
++    return validate(ConfigText.parse(bytes), this.mac);
+   }
+   load(notify = true) {
+     let bytes;
+@@ -79,7 +77,8 @@ class UserConfig {
+       this.diskRevision = digest;
+       this.revision = this.generation + ':' + digest;
+       if (bytes === null) throw Error('File is missing. Restore it or save a new config, then Reload config.');
+-      const config = this.parse(bytes);
++      const document = ConfigText.parse(bytes), config = validate(document, this.mac);
++      this.unmigrated = Boolean(this.created) || !Object.keys(ConfigText.sections).some(section => section in document);
+       this.config = config; this.error = ''; this.repairKeymaps = null;
+     } catch(error) { this.error = this.file + ': ' + error.message + ' Last valid settings remain active.'; }
+     const result = this.snapshot();
+@@ -94,7 +93,7 @@ class UserConfig {
+       const file = path.join(this.legacyDirectory, name);
+       try {
+         if (fs.statSync(file).size > 32768) throw Error('Legacy file exceeds 32 KiB.');
+-        const saved = parseJSON(fs.readFileSync(file,'utf8'));
++        const saved = ConfigText.parse(fs.readFileSync(file,'utf8'));
+         config[section] = section === 'keymaps' ? Keymaps.migrate(saved, this.mac) : Layout.config(saved);
+       } catch(error) {
+         if (error.code === 'ENOENT') continue;
+@@ -111,11 +110,12 @@ class UserConfig {
+       fs.mkdirSync(path.dirname(this.file), {recursive:true, mode:0o700});
+       if (this.bytes() === null) {
+         this.migratePending=true;
+-        const bytes = JSON.stringify(this.legacy(), null, 2) + '\n';
++        const bytes = this.render(this.legacy());
+         const temporary=this.file+'.'+randomUUID()+'.tmp';
+         try {
+           fs.writeFileSync(temporary,bytes,{flag:'wx',mode:0o600});
+           fs.linkSync(temporary,this.file);
++          this.created=true;
+         } catch(error) { if (error.code !== 'EEXIST') throw error; this.migratePending=false; }
+         finally { try { fs.unlinkSync(temporary); } catch {} }
+       }
+@@ -131,15 +131,51 @@ class UserConfig {
+     } catch(error) { this.error = this.file + ': ' + error.message + ' Use Reload config after fixing file access.'; }
+     return this.snapshot();
+   }
+-  update(section, value, revision) {
+-    if (!['keymaps','layout','showToolActivity'].includes(section)) throw Error('Unsupported config section.');
++  render(config) { return ConfigText.render(config, this.mac); }
++  current(revision) {
+     const bytes = this.bytes();
+     if (this.diskRevision !== this.digest(bytes) || revision !== this.revision) {
+       this.load(); throw Error('Config changed on disk. Review the reloaded settings and retry your change.');
+     }
++    return bytes;
++  }
++  update(section, value, revision) {
++    if (![...Object.keys(ConfigText.sections),'keymaps','layout','showToolActivity'].includes(section)) throw Error('Unsupported config section.');
++    const bytes = this.current(revision);
+     const document = bytes === null ? this.config : this.parse(bytes);
+     const config = validate({...document, [section]:value}, this.mac);
+-    const serialized = JSON.stringify(config, null, 2) + '\n';
++    return this.write(bytes, bytes === null ? this.render(config) : ConfigText.update(bytes, section, config[section], this.mac));
++  }
++  text() {
++    const bytes = this.bytes(), state = this.load(false);
++    return {...state, text:bytes ?? this.render(this.config)};
++  }
++  saveText(text, revision) {
++    if (typeof text !== 'string') throw Error('Invalid settings text.');
++    const bytes = this.current(revision);
++    this.parse(text);
++    return this.write(bytes, text);
++  }
++  complete(text) {
++    if (typeof text !== 'string' || text.length > 65536) throw Error('Invalid settings text.');
++    return ConfigText.complete(text, this.mac);
++  }
++  migratePreferences(value) {
++    const bytes = this.bytes();
++    if (this.digest(bytes) !== this.diskRevision) return this.load();
++    if (this.error || !this.unmigrated) return this.snapshot();
++    this.created = false;
++    const moved = Object.fromEntries(Object.entries(ConfigText.sections).map(([section, fields]) => [section, {...Preferences.valid(value?.[section], fields), ...this.config[section]}]));
++    if (!ConfigText.hasComments(bytes)) {
++      fs.writeFileSync(this.file + '.bak', bytes, {mode:0o600});
++      return this.write(bytes, this.render({...this.config, ...moved}));
++    }
++    let text = bytes;
++    for (const [section, values] of Object.entries(moved)) text = ConfigText.update(text, section, values, this.mac);
++    return text === bytes ? this.load() : this.write(bytes, text);
++  }
++  write(bytes, serialized) {
++    this.parse(serialized);
+     if (Buffer.byteLength(serialized) > 65536) throw Error('Config exceeds 64 KiB.');
+     const temporary = this.file + '.' + randomUUID() + '.tmp';
+     try {
+diff --git a/apps/desktop/user-settings.js b/apps/desktop/user-settings.js
+index e5d22aa..3d3ff8d 100644
+--- a/apps/desktop/user-settings.js
++++ b/apps/desktop/user-settings.js
+@@ -1,4 +1,59 @@
+-const userSettings={revision:null,ready:false};
++const preferenceViews={appearance:Appearance,notifications:notifications.preferences,sounds:Sounds};
++function storedPreferences() {return Object.fromEntries(Object.entries(preferenceViews).map(([section,view])=>[section,view.stored()]));}
++const userSettings={revision:null,ready:false,config:storedPreferences()};
++userSettings.loaded=new Promise(resolve=>{userSettings.markLoaded=resolve;});
++const pendingKey='jetstream.settings-pending';
++const preferences={pending:Object.fromEntries(Object.keys(preferenceViews).map(section=>[section,{}])),saving:false};
++function keepPending() {
++  const waiting=Object.values(preferences.pending).some(values=>Object.keys(values).length);
++  try {if(waiting)localStorage.setItem(pendingKey,JSON.stringify(preferences.pending));else localStorage.removeItem(pendingKey);} catch {}
++}
++function savePreference(section,name,value) {
++  preferences.pending[section][name]=value;keepPending();
++  if(!preferences.saving)void flushPreferences();
++}
++function showPreferences() {
++  for(const [section,view] of Object.entries(preferenceViews))view.apply({...userSettings.config[section],...preferences.pending[section]});
++}
++async function writePreferences(section,values,retry=true) {
++  try {return await desk.saveConfig(section,{...userSettings.config[section],...values},userSettings.revision);}
++  catch(error) {
++    const state=await desk.userConfig();applyUserConfig(state);
++    if(state.error||!retry)throw error;
++    return writePreferences(section,values,false);
++  }
++}
++async function flushPreferences() {
++  preferences.saving=true;
++  await userSettings.loaded;
++  for(;;) {
++    const section=Object.keys(preferences.pending).find(name=>Object.keys(preferences.pending[name]).length);
++    if(!section)break;
++    const pending=preferences.pending[section],view=preferenceViews[section],values={...pending};
++    try {
++      const state=await writePreferences(section,values);
++      for(const [name,value] of Object.entries(values))if(pending[name]===value)delete pending[name];
++      keepPending();
++      applyUserConfig(state);showPreferences();view.status('Saved in the settings file.');
++    } catch(error) {
++      for(const name of Object.keys(pending))delete pending[name];
++      keepPending();
++      showPreferences();view.status('Not saved. '+error.message);say('Setting not saved. '+error.message);
++    }
++  }
++  preferences.saving=false;
++}
++const migratedKey='jetstream.settings-in-file';
++function migratePreferences(state) {
++  let done=false;
++  try {done=localStorage.getItem(migratedKey)==='1';} catch {}
++  if(!state.unmigrated||done||userSettings.migrating)return false;
++  userSettings.migrating=desk.migratePreferences(storedPreferences()).then(result=>{
++    try {localStorage.setItem(migratedKey,'1');} catch {}
++    applyUserConfig(result,true);
++  }).catch(error=>{userSettings.markLoaded();fail(error);});
++  return true;
++}
+ function applyUserConfig(state,force=false) {
+   if(userSettings.ready&&Number.parseInt(state.revision)<Number.parseInt(userSettings.revision))return;
+   const changed=state.revision!==userSettings.revision;
+@@ -6,6 +61,7 @@ function applyUserConfig(state,force=false) {
+   $('keymaps-location').textContent='Settings file: '+state.path;
+   $('keymaps-error').textContent=state.error;
+   keyConfigIssue=state.error;
++  settingsFile.changed(state);
+   if(!changed&&userSettings.ready&&!force) {renderKeyHints();return;}
+   if(layoutView.editRevision!=null) {
+     $('layout-status').textContent='Config changed on disk; pending resize cancelled. Review and retry.';
+@@ -21,6 +77,10 @@ function applyUserConfig(state,force=false) {
+   layoutView.config={...state.config.layout};layoutView.ready=true;layoutView.apply();
+   setToolActivity(state.config.showToolActivity);
+   userSettings.ready=true;
++  if(!migratePreferences(state)&&(!userSettings.migrating||!state.unmigrated)) {
++    if(!state.error) {userSettings.config=state.config;showPreferences();}
++    userSettings.markLoaded();
++  }
+   renderKeyHints();
+   if(state.error)say(state.error);
+ }
+@@ -30,6 +90,11 @@ $('reload-config').onclick=()=>desk.reloadConfig().then(state=>{
+   if(!state.error) {editKeymaps();$('keymaps-error').textContent='Config reloaded.';}
+ }).catch(fail);
+ desk.onConfig(applyUserConfig);
++try {
++  const saved=JSON.parse(localStorage.getItem(pendingKey)||'{}');
++  for(const [section,values] of Object.entries(preferences.pending))Object.assign(values,saved[section]);
++} catch {}
++void flushPreferences();
+ let legacyToolActivity=null;
+ try {const value=localStorage.getItem('showToolActivity');if(value==='true'||value==='false')legacyToolActivity=value==='true';}catch{}
+ desk.migrateToolActivity(legacyToolActivity).then(applyUserConfig).catch(async error=>{applyUserConfig(await desk.userConfig());fail(error);});
+diff --git a/apps/desktop/web/chat-layout-smoke.cjs b/apps/desktop/web/chat-layout-smoke.cjs
+index 2f8e7c0..fcabe7e 100644
+--- a/apps/desktop/web/chat-layout-smoke.cjs
++++ b/apps/desktop/web/chat-layout-smoke.cjs
+@@ -28,7 +28,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-chat-layout-'));
+     });
+     await load();
+     assert.equal(await layout(), 'bubbles', 'bubbles are the default');
+-    await page.evaluate(() => localStorage.setItem('jetstream.chatLayout', 'compact')); await load(); assert.equal(await layout(), 'compact');
++    await page.evaluate(() => document.querySelector('#chat-layout-options input[value="compact"]').click()); await page.waitForFunction(() => !preferences.saving); await load(); assert.equal(await layout(), 'compact');
+     await place('Follow-up 6');
+     for (const name of ['bubbles', 'cards', 'page']) {
+       const before = await cursor();
+diff --git a/apps/desktop/web/desk.js b/apps/desktop/web/desk.js
+index 2eb7d08..0b209ed 100644
+--- a/apps/desktop/web/desk.js
++++ b/apps/desktop/web/desk.js
+@@ -212,7 +212,7 @@
+     const link = document.createElement('a'); link.href = result.download; link.download = result.name; document.body.append(link); link.click(); link.remove();
+     return {saved:true};
+   };
+-  const methods = ['changelog','workspaceConfig','saveWorkspaceConfig','taskBoard','saveTaskBoard','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','messageAction','dev','conversationMetadata','capacity','providerLimits','usage','hostStats','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','providerInfo','creationOptions','createCaptain'];
++  const methods = ['changelog','workspaceConfig','saveWorkspaceConfig','taskBoard','saveTaskBoard','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','messageAction','dev','conversationMetadata','capacity','providerLimits','usage','hostStats','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig','providerInfo','creationOptions','createCaptain'];
+   const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, media,
+     provider:{...Object.fromEntries(Object.entries(providerMethods).map(([name, operation]) => [name, providerInvoke(operation)])), onStream:listen('stream')},
+     onStream:listen('stream'), onConfig:listen('config'), onZoom:listen('zoom'), onDev:listen('dev'), web};
+diff --git a/apps/desktop/web/fonts-smoke.cjs b/apps/desktop/web/fonts-smoke.cjs
+index 9a4b562..296f4bf 100644
+--- a/apps/desktop/web/fonts-smoke.cjs
++++ b/apps/desktop/web/fonts-smoke.cjs
+@@ -1,5 +1,5 @@
+ 'use strict';
+-const {_electron, chromium} = require('playwright-core');
++const {_electron, chromium} = require('../test-support.cjs');
+ const assert = require('node:assert/strict');
+ const {spawn} = require('node:child_process');
+ const fs = require('node:fs');
+@@ -75,10 +75,10 @@ async function check(name, page, restart) {
+   assert.equal(await page.evaluate(() => getComputedStyle(document.body).fontFamily.split(',')[0]), 'ui-monospace');
+   await page.evaluate(() => localStorage.setItem('jetstream.font', 'missing'));
+   page = await restart(); watch(); await ready(page);
+-  assert.equal((await state())[0], initial, name + ': an unknown saved font falls back to the default');
++  assert.equal((await state())[0], 'system', name + ': the settings file wins over an unknown font in browser storage');
+   if (name === 'web') {
+     const other = await page.context().newPage(); await other.goto(base); await ready(other);
+-    await other.evaluate(() => localStorage.setItem('jetstream.font', 'iosevka-term'));
++    await other.evaluate(() => document.querySelector('#font-options input[value="iosevka-term"]').click());
+     await page.waitForFunction(() => document.documentElement.dataset.font === 'iosevka-term' && document.querySelector('#font-options :checked').value === 'iosevka-term');
+     await other.close();
+     await openSettings(); await page.setViewportSize({width:390, height:760});
+diff --git a/apps/desktop/web/reader-width-smoke.cjs b/apps/desktop/web/reader-width-smoke.cjs
+index 83a3860..9d63a12 100644
+--- a/apps/desktop/web/reader-width-smoke.cjs
++++ b/apps/desktop/web/reader-width-smoke.cjs
+@@ -54,7 +54,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-reader-width-'));
+     };
+     await load();
+     limited(await measure(), 100, 'the default, bubbles');
+-    await page.evaluate(() => localStorage.setItem('jetstream.chatLayout', 'compact')); await load();
++    await page.evaluate(() => document.querySelector('#chat-layout-options input[value="compact"]').click()); await page.waitForFunction(() => !preferences.saving); await load();
+     await page.evaluate(() => $('conversation').focus()); await toggle(); await load();
+     const full = await measure();
+     assert.ok(full.reply.right - full.reply.left > 120 * full.ch, 'turning it off survives a reload');
+@@ -85,8 +85,9 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-reader-width-'));
+     await page.setViewportSize({width:1800, height:900}); await settle();
+     assert.deepEqual((await measure()).reply, full.reply, 'turning it off restores the full width');
+     await page.evaluate(() => { localStorage.setItem('jetstream.limitReaderWidth', 'true'); localStorage.setItem('jetstream.readerWidth', '9000'); });
+-    await load(); limited(await measure(), 100, 'an invalid saved width');
++    await load(); assert.deepEqual((await measure()).reply, full.reply, 'the settings file wins over stale browser storage');
++    await page.evaluate(() => toggleReaderWidth()); await settle(); limited(await measure(), 60, 'the width saved in the settings file');
+     assert.deepEqual(errors, []);
+-    console.log('PASS reader width: default, toggle, alignment in every chat layout, reading place, following, settings, reload, narrow windows and invalid values');
++    console.log('PASS reader width: default, toggle, alignment in every chat layout, reading place, following, settings, reload, narrow windows and stale browser storage');
+   } finally { await browser.close(); host.kill(); fs.rmSync(data, {recursive:true, force:true}); }
+ })().catch(error => { console.error(error); process.exit(1); });
+diff --git a/apps/desktop/web/server.cjs b/apps/desktop/web/server.cjs
+index 32179b5..ab0bf8a 100644
+--- a/apps/desktop/web/server.cjs
++++ b/apps/desktop/web/server.cjs
+@@ -46,7 +46,7 @@ const desk = createDesk({
+     dev:() => { throw Error('Dev reload is a desktop feature. The web client reloads from the server.'); },
+     status:() => ({...shared.status(), web:{version, watch:live}}),
+     zoomState:() => ({percent:100, error:''}),
+-    openConfig:() => { throw Error('The web client cannot open host files. Edit ' + userConfig.file + ' on the server, then Reload config.'); },
++    openConfig:() => { throw Error('The web client cannot open host files in another editor. Use Edit settings file, or edit ' + userConfig.file + ' on the server.'); },
+     copyText:() => { throw Error('Copy runs in the browser.'); },
+     openLink:() => { throw Error('Links open in the browser.'); },
+     connect:(candidate, remember = false) => { requireLive(); return shared.connect(candidate, Boolean(remember)); },
+diff --git a/apps/desktop/web/settings-file-smoke.cjs b/apps/desktop/web/settings-file-smoke.cjs
+new file mode 100644
+index 0000000..d3bfea4
+--- /dev/null
++++ b/apps/desktop/web/settings-file-smoke.cjs
+@@ -0,0 +1,147 @@
++'use strict';
++const {_electron, chromium} = require('../test-support.cjs');
++const assert = require('node:assert/strict');
++const {spawn} = require('node:child_process');
++const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
++const {parse} = require('../config-text.cjs');
++
++const root = path.resolve(__dirname, '..');
++const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(file => fs.existsSync(file));
++const port = 7000 + Math.floor(Math.random() * 200), base = 'http://127.0.0.1:' + port + '/', shots = process.argv[2];
++const ready = page => page.waitForFunction(() => typeof keyReady !== 'undefined' && keyReady && thread && userSettings.ready && !navigating && document.querySelectorAll('#entries article').length);
++
++async function check(name, page, file, restart) {
++  const errors = [], read = () => fs.readFileSync(file, 'utf8'), config = () => parse(read());
++  const watch = () => { page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message)); };
++  const status = text => page.waitForFunction(text => $('settings-file-status').textContent.includes(text), text).catch(async () => assert.fail(name + ': expected "' + text + '", got "' + await page.locator('#settings-file-status').textContent() + '" at ' + await page.evaluate(() => { const view = settingsFile.editor.view; return view?.state.doc.lineAt(view.state.selection.main.head).text + ' · ' + settingsFile.editor.mode(); })));
++  const theme = value => page.waitForFunction(value => document.documentElement.dataset.theme === value, value);
++  const shot = async label => { if (shots) { fs.mkdirSync(shots, {recursive:true}); await page.screenshot({path:path.join(shots, 'settings-file-' + label + '-' + name + '.png')}); } };
++  const goTo = async text => { await page.keyboard.type('gg/' + text); await page.keyboard.press('Enter'); };
++  const ex = async command => { await page.keyboard.type(':' + command); await page.keyboard.press('Enter'); };
++  const focusChat = () => page.evaluate(() => { document.querySelector('dialog[open]')?.close(); $('conversation').focus(); });
++  const openFile = async () => { await focusChat(); await page.keyboard.type(' vf'); await page.locator('#settings-file[open]').waitFor(); await page.waitForFunction(() => settingsFile.editor.focused()); };
++
++  watch(); await ready(page);
++  await theme('light-orbit');
++  assert.equal(config().appearance.theme, 'light-orbit', name + ': the theme saved on the device moves into the file');
++
++  await openFile();
++  assert.equal(await page.evaluate(() => settingsFile.text()), read());
++  assert.equal(await page.locator('#settings-file-mode').textContent(), 'NORMAL');
++  await shot('open');
++  await goTo('"reply":'); await page.keyboard.type('gcc'); await page.keyboard.type('f[ci[');
++  assert.equal(await page.evaluate(() => settingsFile.editor.mode()), 'insert');
++  await page.keyboard.type('"e", "<leader>i"'); await page.keyboard.type('jk');
++  assert.equal(await page.evaluate(() => settingsFile.editor.mode()), 'normal', 'the configured Insert escape works in the file');
++  await page.keyboard.press('Escape');
++  assert.equal(await page.evaluate(() => $('settings-file').open), true, 'Escape belongs to Vim');
++  await goTo('"usageRefresh":'); await page.keyboard.type('gccf[llci"R'); await page.keyboard.press('Escape');
++  await goTo('"changelogDown":'); await page.keyboard.type('gccf[llci"zj'); await page.keyboard.press('Escape');
++  await page.keyboard.press('Control+[');
++  assert.match(await page.locator('#settings-file-mode').textContent(), /\[\+\]/);
++  await ex('q'); await status('Unsaved changes');
++  await ex('w'); await status('Saved and applied');
++  await shot('saved');
++  assert.deepEqual([config().keymaps.mappings.reply, config().keymaps.mappings.usageRefresh, config().keymaps.mappings.changelogDown], [['e', '<leader>i'], ['R'], ['zj', '<Down>']]);
++  assert.equal(await page.evaluate(() => mappingLabel('reply')), 'e / Space i');
++
++  await goTo('"theme":'); await page.keyboard.type('f:f"lci"neon'); await page.keyboard.press('Escape');
++  const before = read();
++  await ex('w'); await status('theme must be one of');
++  assert.equal(read(), before, name + ': a mistake is not saved');
++  await shot('error');
++  await page.keyboard.type('u'); await ex('wq'); await page.waitForFunction(() => !$('settings-file').open);
++
++  await page.evaluate(() => $('conversation').focus());
++  await page.keyboard.press('e'); assert.equal(await page.evaluate(() => composer.mode()), 'insert', name + ': the new key works');
++  await page.evaluate(() => normalDraft()); await focusChat();
++  await page.keyboard.type(' vu'); await page.locator('#usage[open]').waitFor();
++  assert.match(await page.locator('#usage footer').textContent(), /R refresh/);
++  const requests = () => page.evaluate(() => usageView.request), count = await requests();
++  await page.keyboard.press('r'); assert.equal(await requests(), count);
++  await page.keyboard.press('R'); assert.equal(await requests(), count + 1);
++  await focusChat(); await page.keyboard.type(' vc'); await page.locator('#changelog[open] .changelog-row').nth(1).waitFor();
++  await page.keyboard.type('j'); assert.equal(await page.evaluate(() => changelogView.index), 0);
++  await page.keyboard.type('zj'); assert.equal(await page.evaluate(() => changelogView.index), 1, 'views take key sequences');
++  await page.keyboard.press('k'); assert.equal(await page.evaluate(() => changelogView.index), 0);
++
++  await focusChat(); await page.keyboard.type(' vs'); await page.locator('#app-settings[open]').waitFor();
++  await page.locator('#theme-options input[value="oled"]').check();
++  await page.locator('#sound-mark').selectOption('none');
++  await page.locator('#limit-reader').uncheck();
++  await page.locator('#notification-crew').uncheck();
++  await page.waitForFunction(() => !preferences.saving);
++  assert.deepEqual([config().appearance.theme, config().appearance.limitReaderWidth, config().sounds.mark, config().notifications.crewBanners], ['oled', false, 'none', false], name + ': the Settings page writes the file');
++  assert.ok(read().includes('// Theme: deep-orbit') && read().includes('"reply": ["e", "<leader>i"],  // Focus reply'), 'page edits keep comments');
++  fs.writeFileSync(file, read().replace('"theme": "oled"', '"theme": "classic"').replace('// "volume": 100', '"volume": 30').replace('"crewBanners": false', '"crewBanners": true'));
++  await theme('classic');
++  await page.waitForFunction(() => $('sound-volume').value === '30' && $('notification-crew').checked && document.querySelector('#theme-options :checked').value === 'classic');
++  await page.locator('#theme-options input[value="tokyo-night"]').check(); await page.waitForFunction(() => !preferences.saving);
++  assert.equal(config().sounds.volume, 30, 'a page edit keeps outside edits');
++
++  await page.locator('#settings-edit-file').click(); await page.locator('#settings-file[open]').waitFor();
++  assert.match(await page.evaluate(() => settingsFile.text()), /"theme": "tokyo-night"/);
++  fs.writeFileSync(file, read().replace('"theme": "tokyo-night"', '"theme": "orbit"'));
++  await status('Loaded the latest file'); assert.match(await page.evaluate(() => settingsFile.text()), /"theme": "orbit"/);
++  await page.keyboard.type('ggO// my note'); await page.keyboard.press('Escape');
++  fs.writeFileSync(file, read().replace('"theme": "orbit"', '"theme": "oled"'));
++  await status('changed outside'); await theme('oled');
++  await ex('w'); await status('Not saved'); assert.ok(!read().includes('my note'));
++  await ex('w!'); await status('Saved and applied'); assert.ok(read().startsWith('// my note')); await theme('orbit');
++  fs.writeFileSync(file, '{ broken'); await status('invalid JSON');
++  await ex('q!'); await page.waitForFunction(() => !$('settings-file').open);
++  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'orbit', 'a broken file keeps the last valid settings');
++  await openFile(); assert.equal(await page.evaluate(() => settingsFile.text()), '{ broken');
++  await page.keyboard.type('ggVGc{ "version": 1, "appearance": {"theme": "classic"} }'); await page.keyboard.press('Escape');
++  await page.locator('#settings-file-complete').click(); await status('Added the missing defaults');
++  await page.locator('#settings-file-save').click(); await status('Saved and applied'); await theme('classic');
++  assert.deepEqual(config().appearance, {theme:'classic'}); assert.ok(read().includes('// "reply": ["i", "o", "a"],'));
++  await page.locator('#settings-file-close').click();
++
++  page = await restart(); watch(); await ready(page); await theme('classic');
++  assert.equal(await page.evaluate(() => mappingLabel('reply')), 'i / o / a');
++  if (name === 'web') {
++    const other = await page.context().newPage(); await other.goto(base); await ready(other);
++    await other.evaluate(() => document.querySelector('#theme-options input[value="oled"]').click());
++    await theme('oled'); await other.close();
++    await page.setViewportSize({width:390, height:760}); await openFile();
++    assert.equal(await page.evaluate(() => $('settings-file').scrollWidth <= $('settings-file').clientWidth), true, 'the editor fits a narrow window');
++    await shot('narrow');
++  }
++  assert.deepEqual(errors, []);
++}
++(async () => {
++  assert(executablePath, 'Set CHROMIUM_PATH to a Chromium binary.');
++  const [macData, webData, webProfile] = ['mac', 'web', 'browser'].map(name => fs.mkdtempSync(path.join(os.tmpdir(), 'jetstream-settings-file-' + name + '-')));
++  const old = JSON.stringify({version:1, keymaps:{version:3, leader:'<Space>', timeout:900, mappings:{}}});
++  for (const directory of [macData, webData]) fs.writeFileSync(path.join(directory, 'config.json'), old);
++  const host = spawn(process.execPath, [path.join(root, 'web/server.cjs'), '--port=' + port, '--data=' + webData, '--demo'], {stdio:['ignore', 'ignore', 'inherit'], env:{...process.env, CAPY_API_KEY:''}});
++  const seed = () => { if (!localStorage.getItem('jetstream.settings-in-file')) localStorage.setItem('jetstream.theme', 'light-orbit'); };
++  let app, browser;
++  try {
++    const launchApp = async () => {
++      app = await _electron.launch({cwd:root, args:['.', '--demo', '--disable-gpu', '--user-data-dir=' + macData]});
++      return app.firstWindow();
++    };
++    const first = await launchApp(); await ready(first); await first.waitForFunction(() => localStorage.getItem('jetstream.settings-in-file'));
++    await first.evaluate(() => { localStorage.clear(); localStorage.setItem('jetstream.theme', 'light-orbit'); });
++    await app.close(); fs.writeFileSync(path.join(macData, 'config.json'), old);
++    await check('mac', await launchApp(), path.join(macData, 'config.json'), async () => { await app.close(); return launchApp(); });
++    await app.close(); app = null;
++    for (let tries = 0; ; tries++) {
++      try { if ((await fetch(base + 'healthz')).ok) break; } catch {}
++      assert(tries < 100, 'Web host did not start.');
++      await new Promise(resolve => setTimeout(resolve, 100));
++    }
++    const launchWeb = async () => {
++      browser = await chromium.launchPersistentContext(webProfile, {executablePath, args:['--no-sandbox'], viewport:{width:1180, height:820}});
++      await browser.addInitScript(seed);
++      const page = browser.pages()[0]; await page.goto(base); return page;
++    };
++    await check('web', await launchWeb(), path.join(webData, 'config.json'), async () => { await browser.close(); return launchWeb(); });
++    console.log('PASS settings file on Mac and web: device choices move in, Vim editing, comment toggle, live apply, mistakes, page sync, outside edits, repair, missing defaults and restart');
++  } finally {
++    await browser?.close(); await app?.close(); host.kill();
++    for (const directory of [macData, webData, webProfile]) fs.rmSync(directory, {recursive:true, force:true});
++  }
++})().catch(error => { console.error(error); process.exitCode = 1; });
+diff --git a/apps/desktop/web/sounds-smoke.cjs b/apps/desktop/web/sounds-smoke.cjs
+index 5a399a3..9f4c288 100644
+--- a/apps/desktop/web/sounds-smoke.cjs
++++ b/apps/desktop/web/sounds-smoke.cjs
+@@ -188,10 +188,10 @@ async function checkMenus(name, page, {press, heard, ids}) {
+   await page.evaluate(() => { for (const [action, value] of [['markSwitch', 'none'], ['menuOpen', 'none']]) { $('sound-' + action).value = value; $('sound-' + action).onchange(); } });
+   await press('Space h'); await loaded(); await heard([], 'None is silent when opening'); await key('Control+PageDown'); await loaded(); await heard([], 'None is silent between menus');
+   await key('Control+PageUp'); await loaded(); await page.evaluate(() => { selected = pins.findIndex(id => id !== thread.id); }); await key('Enter'); await heard(['settle'], 'a choice whose own sound is None plays Settle');
+-  await page.evaluate(() => { localStorage.removeItem(Sounds.key); window.dispatchEvent(new StorageEvent('storage', {key:Sounds.key, newValue:null})); });
++  await page.evaluate(() => { for (const [action, {sound}] of Object.entries(Sounds.actions)) { $('sound-' + action).value = sound; $('sound-' + action).onchange(); } });
+   await page.evaluate(() => { $('sound-menuClose').value = 'none'; $('sound-menuClose').onchange(); });
+   await press('Space h'); await loaded(); await key('Escape'); await heard(['lift'], 'None is silent when closing');
+-  await page.evaluate(() => { localStorage.removeItem(Sounds.key); window.dispatchEvent(new StorageEvent('storage', {key:Sounds.key, newValue:null})); });
++  await page.evaluate(() => { for (const [action, {sound}] of Object.entries(Sounds.actions)) { $('sound-' + action).value = sound; $('sound-' + action).onchange(); } });
+ }
+ async function checkStartup(name, page) {
+   await page.addInitScript(() => { window.startupSounds = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function() { startupSounds.push(this.src); return play.call(this); }; });
+@@ -221,7 +221,7 @@ async function checkLockedVolume(context) {
+   const host = spawn(process.execPath, [path.join(__dirname, 'server.cjs'), '--port=' + port, '--data=' + webData, '--demo'], {stdio:['ignore', 'ignore', 'inherit'], env:{...process.env, CAPY_API_KEY:''}});
+   let app, browser;
+   try {
+-    const launchApp = async () => { app = await _electron.launch({cwd:root, args:['.', '--demo', '--disable-gpu', '--user-data-dir=' + macData]}); return app.firstWindow(); };
++    const launchApp = async () => { app = await _electron.launch({cwd:root, env:{...process.env, HOME:macData}, args:['.', '--demo', '--disable-gpu', '--user-data-dir=' + macData]}); return app.firstWindow(); };
+     await check('mac', await launchApp(), async () => { await app.close(); return launchApp(); });
+     await app.close(); app = null;
+ 
+diff --git a/apps/desktop/web/text-spacing-smoke.cjs b/apps/desktop/web/text-spacing-smoke.cjs
+index fe72e99..b824185 100644
+--- a/apps/desktop/web/text-spacing-smoke.cjs
++++ b/apps/desktop/web/text-spacing-smoke.cjs
+@@ -2,7 +2,7 @@
+ const assert = require('node:assert/strict');
+ const {spawn} = require('node:child_process');
+ const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+-const {_electron, chromium} = require('playwright-core');
++const {_electron, chromium} = require('../test-support.cjs');
+ 
+ const root = path.resolve(__dirname, '..');
+ const executablePath = process.env.CHROMIUM_PATH || ['/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(file => fs.existsSync(file));
+diff --git a/apps/desktop/web/web-smoke.cjs b/apps/desktop/web/web-smoke.cjs
+index a1a9177..2d354b1 100644
+--- a/apps/desktop/web/web-smoke.cjs
++++ b/apps/desktop/web/web-smoke.cjs
+@@ -172,7 +172,7 @@ async function latency(page, key, changed) {
+     results.ipadCmdReturnSent = true;
+     const saved = await ipad.evaluate(() => desk.saveConfig('keymaps', keyConfig, userSettings.revision).then(state => state.config.keymaps.mappings.send));
+     assert.deepEqual(saved, ['<C-Enter>', '<M-Enter>', '<C-s>', '<M-s>'], 'Apple clients can save keymaps; the host keeps its portable default');
+-    assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8')).keymaps.mappings.send, undefined);
++    assert.equal(require('../config-text.cjs').parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8')).keymaps.mappings.send, undefined);
+     const cdp = await ipad.context().newCDPSession(ipad);
+     const iosKey = async (modifiers, code, text) => {
+       await ipad.keyboard.type(text);
+diff --git a/apps/desktop/windows-smoke.cjs b/apps/desktop/windows-smoke.cjs
+index a550a6a..e1e9691 100644
+--- a/apps/desktop/windows-smoke.cjs
++++ b/apps/desktop/windows-smoke.cjs
+@@ -1,4 +1,5 @@
+ const {_electron}=require('./test-support.cjs');
++const {parse:parseConfig} = require('./config-text.cjs');
+ const assert=require('node:assert/strict');
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+ (async()=>{
+@@ -77,7 +78,7 @@ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:pa
+     assert.deepEqual(await restarted.evaluate(()=>({version:keyConfig.version,reply:keyConfig.mappings.reply,error:keyConfigIssue})),{version:3,reply:['e'],error:''});
+     await restarted.locator('#conversation').focus();await restarted.keyboard.type(' wj');assert.equal(await restarted.evaluate(()=>composer.mode()),'insert');await restarted.keyboard.press('Escape');await restarted.keyboard.type('ijk');
+     assert.deepEqual(await restarted.evaluate(()=>({pane,mode:composer.mode(),text:draft.value})),{pane:'composer',mode:'normal',text:''});
+-    assert.equal(JSON.parse(await fs.readFile(configFile,'utf8')).keymaps.version,3);
++    assert.equal(parseConfig(await fs.readFile(configFile,'utf8')).keymaps.version,3);
+     assert.equal(JSON.parse(await fs.readFile(legacyFile,'utf8')).version,2,'migration leaves the legacy file intact');
+     console.log('PASS: separate reply window, spatial leader/Ctrl-W/Ctrl-hjkl navigation and boundaries, Insert safety, jk escape/undo/literal prefixes/timeout/paste, remaps, prompts/dialog/IME scope, narrow hidden rendering');
+   } finally {await app?.close();await fs.rm(profile,{recursive:true,force:true});}
+diff --git a/changelog/2026-12-27-settings-file.md b/changelog/2026-12-27-settings-file.md
+new file mode 100644
+index 0000000..9c0bb51
+--- /dev/null
++++ b/changelog/2026-12-27-settings-file.md
+@@ -0,0 +1 @@
++Edit every setting and key in one commented settings file with Vim keys. Press Space v f.

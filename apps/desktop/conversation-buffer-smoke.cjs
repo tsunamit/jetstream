@@ -116,7 +116,7 @@ const fs = require('node:fs/promises'), os = require('node:os'), path = require(
       globalThis.nativeBefore = {text:getSelection().toString(),scroll:transcript.scrollTop};
     });
     await push('assistant', {callId:'writing',text:' More simulated chunks.'});
-    await page.waitForFunction(() => document.querySelector('[data-preview="writing"] pre').textContent.includes('More simulated'));
+    await page.waitForFunction(() => document.querySelector('[data-preview="writing"] .markdown').textContent.includes('More simulated'));
     assert.deepEqual(await page.evaluate(() => ({text:getSelection().toString(),scroll:transcript.scrollTop})), await page.evaluate(() => nativeBefore));
     if (process.argv[2]) {
       await fs.mkdir(process.argv[2], {recursive:true});

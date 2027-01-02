@@ -211,23 +211,26 @@
       if (fold.open) api.setFold(fold, false);
       else if (run) api.setRun(run, false);
     },
-    moveMessage(delta) { api.pause(); adapter?.moveMessage(delta); },
+    moveMessage(delta) { adapter?.moveMessage(delta); },
+    navigated() {
+      if (distance() > 2 || adapter.selected()) api.pause();
+      else api.follow();
+    },
     pause() { if (adapter?.id()) { current().following = false; record(); } },
     scrolled() {
       if (!adapter?.id() || !adapter.viewport.clientHeight) return;
       const previous = seen?.id === adapter.id() && seen.scope === scope() ? seen : null;
       record();
-      if (!previous || seen.top === previous.top) return;
-      const gap = distance();
-      if (gap <= 2 || gap < 40 && seen.top > previous.top) {
+      if (!previous || seen.top === previous.top && seen.height === previous.height && seen.client === previous.client) return;
+      if (distance() <= 2 && !adapter.selected()) {
         current().following = true;
-        if (!adapter.selected() && current().pending.size) { current().pending.clear(); api.status(); }
+        if (current().pending.size) { current().pending.clear(); api.status(); }
       } else if (seen.top < previous.top && seen.height === previous.height && seen.client === previous.client) current().following = false;
     },
     tail() {
       if (!adapter?.id() || !adapter.viewport.clientHeight || !current().following) return;
       if (!adapter.selected()) toTail();
-      else if (distance() >= 40) current().following = false;
+      else if (distance() > 2) current().following = false;
     },
     canFollow() {
       api.scrolled();
@@ -259,7 +262,7 @@
         } else {
           restore();
           record();
-          if (!older && adapter.selected() && distance() >= 40) current().following = false;
+          if (!older && adapter.selected() && distance() > 2) current().following = false;
           if (!older) for (const node of adapter.entries.children) {
             const key = identity(node);
             if (key && before.get(key) !== (node.entryValue || node.textContent)) current().pending.add(key);
@@ -267,6 +270,16 @@
         }
         api.status();
       };
+    },
+    stream(node, update) {
+      const following = api.canFollow();
+      update();
+      if (!adapter?.id()) return;
+      adapter.invalidate();
+      api.tail();
+      if (following) return;
+      current().pending.add(identity(node));
+      api.status();
     },
     status() {
       const output = root.document?.getElementById('new-output');

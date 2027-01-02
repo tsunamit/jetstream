@@ -27,12 +27,31 @@
     return {from:boundary(length,edge.outside,-1,p=>sameRow(target,rect(p))).inside,
       to:boundary(length,edge.outside,1,p=>sameRow(target,rect(p))).inside,rect:target};
   }
+  function reveal(rect,bounds,direction=1) {
+    const height=rect.bottom-rect.top,view=bounds.bottom-bounds.top;
+    if(!(height>0)||rect.top>=bounds.top&&rect.bottom<=bounds.bottom)return 0;
+    if(height<=view)return rect.top-bounds.top-Math.min(view/3,view-height);
+    if(Math.min(rect.bottom,bounds.bottom)-Math.max(rect.top,bounds.top)>=view/2)return 0;
+    return direction>0?rect.top-bounds.top:rect.bottom-bounds.bottom;
+  }
+  function pan(rect,bounds,direction) {
+    const view=bounds.bottom-bounds.top;
+    if(rect.bottom-rect.top<=view||rect.bottom<=bounds.top||rect.top>=bounds.bottom)return 0;
+    const hidden=direction>0?rect.bottom-bounds.bottom:bounds.top-rect.top;
+    return hidden>1?direction*Math.min(hidden,view/2):0;
+  }
   class Controller {
     constructor(host) {this.host=host;this.segments=new WeakMap();this.reset();}
     reset() {this.x=null;this.position=null;}
+    pan(projection,position,direction) {
+      const piece=projection.pieces.find(p=>p.start<=position&&p.end>position);
+      const distance=piece?.object?pan(piece.node.getBoundingClientRect(),this.host.getBoundingClientRect(),direction):0;
+      this.host.scrollTop+=distance;
+      return distance!==0;
+    }
     move(projection,position,direction) {
       const {pieces}=projection;
-      if(!pieces.length)return position;
+      if(!pieces.length||!this.host.clientHeight)return position;
       const length=pieces.at(-1).end;
       const pieceAt=p=>{
         let low=0,high=pieces.length-1;
@@ -40,8 +59,7 @@
         return pieces[low];
       };
       const cache=new Map();
-      const rectAt=p=>{
-        p=Math.max(0,Math.min(length-1,p));
+      const measure=p=>{
         if(cache.has(p))return cache.get(p);
         const piece=pieceAt(p);
         let offset=Math.max(0,p-piece.start),rect;
@@ -57,23 +75,33 @@
         const value={top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right,position:piece.start+offset};
         cache.set(p,value);return value;
       };
+      const rendered=rect=>rect.bottom>rect.top;
+      const rectAt=p=>{
+        p=Math.max(0,Math.min(length-1,p));
+        const rect=measure(p);
+        if(rendered(rect))return rect;
+        for(let next=p+1;next<length;next++)if(rendered(measure(next)))return measure(next);
+        for(let previous=p-1;previous>=0;previous--)if(rendered(measure(previous)))return measure(previous);
+        return rect;
+      };
       const current=rectAt(position);
       if(this.position!==position||this.x===null)this.x=(current.left+current.right)/2;
       const row=adjacent(length,position,direction,rectAt);
       if(!row)return position;
       let target=row.rect;
       const bounds=this.host.getBoundingClientRect();
-      if(target.top<bounds.top||target.bottom>bounds.bottom) {
-        this.host.scrollTop+=target.top-bounds.top-bounds.height/3;
+      const distance=reveal(target,bounds,direction);
+      if(distance) {
+        this.host.scrollTop+=distance;
         cache.clear();target=rectAt(row.from);
       }
-      let best=rectAt(row.from),distance=Math.abs((best.left+best.right)/2-this.x);
+      let best=rectAt(row.from),nearest=Math.abs((best.left+best.right)/2-this.x);
       const choose=p=>{
         if(p<row.from||p>row.to)return;
         const rect=rectAt(p);
         if(!sameRow(rect,target))return;
         const next=Math.abs((rect.left+rect.right)/2-this.x);
-        if(next<distance){best=rect;distance=next;}
+        if(next<nearest){best=rect;nearest=next;}
       };
       let low=row.from,high=row.to;
       while(low<high){const mid=(low+high)>>1;const rect=rectAt(mid);choose(mid);if((rect.left+rect.right)/2<this.x)low=mid+1;else high=mid;}
@@ -95,6 +123,6 @@
       return best.position;
     }
   }
-  const api={adjacent,Controller};
+  const api={adjacent,reveal,pan,Controller};
   if(typeof module!=='undefined')module.exports=api;else root.ChatGeometry=api;
 })(globalThis);

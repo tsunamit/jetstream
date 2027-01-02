@@ -52,13 +52,20 @@ function rasterType(bytes) {
   throw new Error('This file is not a supported raster image.');
 }
 
+function videoType(bytes) {
+  if (bytes.subarray(4,8).toString('latin1') === 'ftyp') return 'video/mp4';
+  if (bytes.subarray(0,4).equals(Buffer.from([26,69,223,163]))) return 'video/webm';
+  throw new Error('This file is not a supported clip.');
+}
+
 function saveName(name) {
   const safe = String(name || 'attachment').replace(/[^a-zA-Z0-9._ -]/g, '_').replace(/^\.+/, '').slice(-120);
-  if (!/\.(txt|md|csv|json|log|html?|pdf|docx|xlsx|pptx|png|jpe?g|gif|webp|zip|wav|mp3|m4a|aac|ogg|flac|mp4|mov|webm)$/i.test(safe)) throw new Error('This file type cannot be saved in this preview.');
+  if (!/\.(txt|md|markdown|csv|json|log|html?|pdf|docx|xlsx|pptx|png|jpe?g|gif|webp|zip|wav|mp3|m4a|aac|ogg|flac|mp4|mov|webm)$/i.test(safe)) throw new Error('This file type cannot be saved in this preview.');
   return safe;
 }
 const isHTML = file => /^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || '');
 const isAudio = file => /^audio\/[a-z0-9.+-]+$/i.test(file.mediaType || '');
+const isVideo = file => /^video\/(mp4|webm|quicktime)\s*(;|$)/i.test(file.mediaType || '');
 class Previews {
   constructor() { this.cache = new Map(); this.pending = new Map(); this.active = 0; this.queue = []; this.bytes = 0; this.reset(); }
   reset(clear = false) {
@@ -98,4 +105,4 @@ class Previews {
     }
   }
 }
-module.exports = {download, rasterType, safeURL, saveName, isHTML, isAudio, Previews};
+module.exports = {MAX_BYTES, download, rasterType, videoType, safeURL, saveName, isHTML, isAudio, isVideo, Previews};

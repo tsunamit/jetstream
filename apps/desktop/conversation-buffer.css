@@ -119,6 +119,34 @@ body[data-layout] :is(#entries,.preview-entries) > article[data-role="user"] + a
   border: 1px solid var(--hl-border,#353e48);
 }
 #conversation > #transcript { grid-row: 3; grid-column: 1; }
+#start-mark:not([hidden]) {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--hl-select);
+  opacity: .4;
+  animation: start-mark .2s .3s backwards;
+}
+#start-mark svg { max-width: 60%; height: auto; }
+@keyframes start-mark { from { opacity: 0; } }
+.start-mark-flow { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #start-mark > svg { display: none; }
+  .start-mark-flow {
+    display: block;
+    width: 232px;
+    max-width: 60%;
+    aspect-ratio: 58 / 37;
+    overflow: hidden;
+  }
+  #start-mark .start-mark-flow > svg {
+    display: block;
+    width: 100%;
+    max-width: none;
+    animation: start-mark-flow 2.4s steps(48) infinite;
+  }
+}
+@keyframes start-mark-flow { to { transform: translateY(-100%); } }
 :is(#entries,.preview-entries) .message-menu {
   padding: 0 1ch;
   border: 0;

@@ -15,7 +15,7 @@ const scopes = {
   navigator:'Thread tree', chat:'Chat', crew:'Subthreads', composer:'Reply, Insert mode', composerNormal:'Reply, Normal mode (Vim owns these keys until you map them)',
   createNormal:'New draft, Normal mode', createFields:'New draft, options row',
   picker:'Picker', pickerBrowse:'Picker, browsing results', pickerPreview:'Picker, preview',
-  taskBoard:'Task board', attentionList:'Attention list', usage:'Usage', changelog:'Changelog',
+  taskBoard:'Task board', attentionList:'Attention list', usage:'Usage', changelog:'Changelog', pullList:'Pull requests, list', pullDiff:'Pull requests, diff views',
   localWindow:'Find in this window', localMatch:'Find in this window, after a search'
 };
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);

@@ -110,6 +110,7 @@ methods.push('userConfig','reloadConfig','saveConfig','openConfig','migrateToolA
 methods.push('providerInfo');
 methods.push('agentList','answerApproval');
 methods.push('changelog');
+methods.push('pullRequests','pullRequestDiff');
 methods.push('taskBoard','saveTaskBoard');
 methods.push('creationOptions','createCaptain');
 methods.push('notifyPermission','notify');
@@ -121,7 +122,7 @@ const invoke = name => async (...args) => {
   if(name==='providerInfo'&&!providerContext)providerContext=result.value;
   return result.value;
 };
-const providerMethods = {info:'providerInfo',workspace:'workspace',workspaceSettings:'workspaceConfig',saveWorkspaceSettings:'saveWorkspaceConfig',taskBoard:'taskBoard',saveTaskBoard:'saveTaskBoard',projects:'projects',conversations:'threads',content:'messages',send:'send',models:'models',creationOptions:'creationOptions',createConversation:'createThread',createCaptain:'createCaptain',metadata:'conversationMetadata',capacity:'capacity',usage:'usage',readState:'threadReadState',markRead:'threadReceipt',manage:'threadAction',messageAction:'messageAction',reference:'referenceContext',resolveLink:'resolveLink',agents:'agentList',answer:'answerApproval',activity:'activity',stream:'stream',ack:'streamAck',cancelContent:'cancelMessages'};
+const providerMethods = {info:'providerInfo',workspace:'workspace',workspaceSettings:'workspaceConfig',saveWorkspaceSettings:'saveWorkspaceConfig',taskBoard:'taskBoard',saveTaskBoard:'saveTaskBoard',projects:'projects',conversations:'threads',content:'messages',send:'send',models:'models',creationOptions:'creationOptions',createConversation:'createThread',createCaptain:'createCaptain',metadata:'conversationMetadata',capacity:'capacity',usage:'usage',readState:'threadReadState',markRead:'threadReceipt',manage:'threadAction',messageAction:'messageAction',reference:'referenceContext',resolveLink:'resolveLink',agents:'agentList',answer:'answerApproval',pulls:'pullRequests',pullDiff:'pullRequestDiff',activity:'activity',stream:'stream',ack:'streamAck',cancelContent:'cancelMessages'};
 const onStream = callback => {
   if (typeof callback !== 'function') throw Error('Invalid stream listener.');
   const listener = (_event, batch) => callback(batch);

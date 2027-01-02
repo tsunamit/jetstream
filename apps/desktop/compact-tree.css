@@ -17,7 +17,7 @@
   gap:3px; border:0;
 }
 #threads .thread-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#threads .tree-work-slot { display:flex; flex:0 0 16px; justify-content:center; color:var(--mint); }
+#threads .tree-work-slot { position:relative; display:flex; flex:0 0 16px; margin-inline-end:3px; justify-content:center; color:var(--mint); }
 #threads [data-kind=project] { color:var(--hl-select); }
 #threads [data-kind=captain] { color:var(--hl-info); }
 #threads [aria-expanded] .thread-name { line-height:var(--row-height)!important; }
@@ -34,7 +34,8 @@
 #threads [data-kind=captain] .thread-meta[data-count]::after { order:1; }
 #threads .tree-pin { order:-1; }
 #threads .unread-label { display:flex; align-items:center; }
-#threads .working + .unread-label .unread-dot { display:none; }
+#threads .tree-work-slot .working + .unread-label { position:absolute; top:-2px; right:-1px; }
+#threads .tree-work-slot .working + .unread-label .unread-dot { width:5px; height:5px; }
 #threads .attention-indicator svg { display:block; width:16px; height:16px; fill:none; stroke:currentColor; }
 #threads button:focus .unread-label { color:var(--hl-comment); }
 #navigator #threads .tree-row[aria-level]::before,

@@ -16,8 +16,55 @@
   });
   const fullSquareEnds=fullSquare.map((_,i)=>(i+1)*INTERVAL);
   const wingtipEnds=[240,330,390,440,490,560,660,790,890,980,1070,1200];
-  const animation=style=>style==='wingtip'?wingtip:fullSquare;
-  let current=fullSquare,frames=0;
+  const cursor='M8 3h2v1h2v1h1v1h2v1h1v2h-1v1h-2v1h-1v1h-2v1H8v-2h1V9h1V7H9V5H8z';
+  const sparkColors=['#1558ac','#198ad6','#31d1ef','#b3fff9','#749cff'];
+  const pulse=[0,1,1,0,-1,0,1,0,-1,-1,0,0,1,1,0,-1];
+  const sparkTrail=pulse.map((_,tick)=>{
+    const paths=['','','','',cursor];
+    const wave=d=>pulse[(tick-d+pulse.length)%pulse.length];
+    for(let d=0;d<=8;d++){
+      const pixel=(y,color)=>{paths[color]+=`M${8-d} ${y}h1v1h-1z`;};
+      const hot=wave(d+4);
+      for(let side=0;side<2;side++){
+        const y=7+side,sign=side?1:-1,spread=sign*wave(d);
+        if(d<=7+spread)pixel(y,d<=2+hot?3:d<=4+hot?2:d<=6?1:0);
+        if(d>=1&&d<=3+spread)pixel(y+sign,d<3?2:1);
+        const spark=(tick+side*4)%8;
+        if(d===spark+3)pixel(y+sign*(spark>2?3:2),spark<=1?2:spark<4?1:0);
+      }
+    }
+    return paths;
+  });
+  const sparkEnds=sparkTrail.map((_,i)=>(i+1)*100);
+  const trailRows=[6,7,8,9];
+  const embers=[
+    [[2,3], [0,7], [4], [0,4,5]],
+    [[1,2,6], [6], [3], [3,4]],
+    [[0,1,5], [5], [2], [2,3]],
+    [[0,4], [4,8], [1], [1,2,6]],
+    [[3,6], [7,8], [0,3], [0,1,5]],
+    [[2,5], [6,7], [2], [0,4]],
+    [[1,4], [5,6], [1], [3,6]],
+    [[0,3], [4,5], [0], [2,5]],
+    [[2,6], [3,4], [8], [1,4]],
+    [[1,5,6], [2,3], [7], [0,3]],
+    [[0,4,5], [1,2], [6], [2,6]],
+    [[3,4], [0,1,8], [5], [1,5,6]]
+  ].map(frame=>{
+    let path=cursor;
+    frame.forEach((pixels,row)=>{
+      for(const x of pixels)path+=`M${x} ${trailRows[row]}h1v1h-1z`;
+    });
+    return [path];
+  });
+  const emberEnds=embers.map((_,i)=>(i+1)*110);
+  const animations={
+    'spark-trail':{sequence:sparkTrail,ends:sparkEnds,colors:sparkColors},
+    embers:{sequence:embers,ends:emberEnds,colors:['currentColor']},
+    wingtip:{sequence:wingtip,ends:wingtipEnds},
+    'full-square':{sequence:fullSquare,ends:fullSquareEnds}
+  };
+  let current=animations['spark-trail'],frames=0;
   const stats={frames:()=>frames,hosts:()=>hosts.size,running:()=>[...hosts.values()].some(record=>record.timer)};
   function offsetFor(key){
     let hash=2166136261;
@@ -25,18 +72,38 @@
     return hash>>>0;
   }
   function render(record,elapsed){
-    const {host,dots}=record;
-    const sequence=record.preview||current;
-    const ends=sequence===wingtip?wingtipEnds:fullSquareEnds;
+    const {host,svg}=record;
+    const {sequence,ends,colors}=record.preview||current;
     const phase=elapsed%ends.at(-1);
     const index=ends.findIndex(end=>phase<end);
     const delay=ends[index]-phase;
     const frame=sequence[index];
     if(record.frame===frame)return delay;
     host.dataset.frame=index;
-    frame.forEach((opacity,i)=>{
-      if(record.frame?.[i]!==opacity)dots[i].setAttribute('opacity',opacity);
-    });
+    if(colors){
+      if(record.paths?.length!==colors.length){
+        record.paths=colors.map(color=>{
+          const path=document.createElementNS(svg.namespaceURI,'path');
+          path.setAttribute('shape-rendering','crispEdges');
+          path.setAttribute('fill',color);
+          return path;
+        });
+        record.dots=null;
+        svg.replaceChildren(...record.paths);
+      }
+      frame.forEach((path,i)=>{
+        if(record.frame?.[i]!==path)record.paths[i].setAttribute('d',path);
+      });
+    }else{
+      if(!record.dots){
+        record.dots=makeDots(svg);
+        record.paths=null;
+        svg.replaceChildren(...record.dots);
+      }
+      frame.forEach((opacity,i)=>{
+        if(record.frame?.[i]!==opacity)record.dots[i].setAttribute('opacity',opacity);
+      });
+    }
     record.frame=frame;
     frames++;
     return delay;
@@ -63,7 +130,7 @@
     }
   });
   function setStyle(style){
-    current=animation(style);
+    current=animations[style]||animations['spark-trail'];
     for(const record of hosts.values()){
       if(record.preview)continue;
       if(record.timer){
@@ -72,11 +139,8 @@
       }else render(record,0);
     }
   }
-  function mount(host,key='agent-phase',preview){
-    if(hosts.has(host))return;
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 16 16');
-    const dots=fullSquare[0].map((_,i)=>{
+  function makeDots(svg){
+    return fullSquare[0].map((_,i)=>{
       const dot=document.createElementNS(svg.namespaceURI,'rect');
       dot.setAttribute('x',1.2+5*(i%3));
       dot.setAttribute('y',1.2+5*Math.floor(i/3));
@@ -84,9 +148,13 @@
       dot.setAttribute('height',3.6);
       return dot;
     });
-    svg.append(...dots);
+  }
+  function mount(host,key='agent-phase',preview){
+    if(hosts.has(host))return;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 16 16');
     host.replaceChildren(svg);
-    const record={host,dots,preview:preview&&animation(preview),offset:offsetFor(key),visible:false,timer:0};
+    const record={host,svg,preview:animations[preview],offset:offsetFor(key),visible:false,timer:0};
     hosts.set(host,record);
     render(record,motion.matches?0:performance.now()+record.offset);
     observer.observe(host);

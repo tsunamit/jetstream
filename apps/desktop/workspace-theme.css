@@ -73,6 +73,7 @@
   #status-connection, .markdown pre, .markdown tbody tr:nth-child(even), #workspace-message { background: var(--panel); }
   .markdown th, .code-toolbar, .markdown code, article[data-role="user"] { background: var(--hl-winbar-nc); }
   .markdown pre code { background: none; color: var(--hl-success); }
+  .markdown pre code.hljs { color: var(--ink); }
   .markdown th, .markdown code, #thread-code { color: var(--hl-code); }
   .markdown blockquote { border-color: var(--hl-warn); color: var(--ink); }
   .markdown strong, .markdown li::marker, #status-connection { color: var(--hl-success); }
@@ -168,6 +169,16 @@ article header { margin-bottom: 0; color: var(--hl-comment); }
 .markdown .code-block,.markdown .attachment { margin-block: 7px; }
 .markdown pre { padding: 7px 14px; background: #1c2229; }
 .markdown blockquote { border-left: 1px solid var(--hl-nontext); padding: 7px 14px; background: transparent; }
+:is(.markdown .hljs, .pulls-code) {
+  .hljs-comment, .hljs-quote, .hljs-meta { color: var(--hl-comment); }
+  .hljs-keyword, .hljs-selector-tag, .hljs-section, .hljs-variable.language_ { color: var(--hl-info); }
+  .hljs-string, .hljs-regexp, .hljs-addition { color: var(--hl-success,var(--hl-select)); }
+  .hljs-number, .hljs-literal, .hljs-symbol, .hljs-variable.constant_ { color: var(--hl-warn); }
+  .hljs-title, .hljs-name, .hljs-type, .hljs-built_in { color: var(--hl-code,var(--hl-select)); }
+  .hljs-attr, .hljs-attribute, .hljs-selector-class, .hljs-selector-id { color: var(--hl-marker,var(--hl-info)); }
+  .hljs-deletion { color: var(--hl-error); }
+  .hljs-subst { color: inherit; }
+}
 .code-toolbar { min-height: var(--bar-height); padding: 2px 14px; }
 .code-toolbar button { padding-block: 0; }
 #statusline { min-height: var(--bar-height); max-height: 25vh; height: auto; background: var(--hl-statusline); color: var(--hl-fg); }

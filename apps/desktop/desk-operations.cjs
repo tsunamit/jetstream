@@ -5,9 +5,14 @@ const {ProviderSession, ProviderError, opaque} = require('./provider.cjs');
 const {withAgents} = require('./provider-agents.cjs');
 const {AgentHost} = require('./agent-host.cjs');
 const {demo} = require('./demo.cjs');
-const {download, isHTML, isAudio, Previews} = require('./media.cjs');
+const {isMarkdown} = require('./reference-targets.js');
+const {MAX_BYTES, download, videoType, isHTML, isAudio, isVideo, Previews} = require('./media.cjs');
 const changelog = require('./changelog.cjs');
 const {LinkIndex} = require('./link-index.cjs');
+const {CodeHosts, problems} = require('./code-host.cjs');
+const {githubHost} = require('./code-host-github.cjs');
+const {sampleHost} = require('./demo-pulls.cjs');
+const {Pulls} = require('./pulls.cjs');
 const WorkTree = require('./sidebar-state.js');
 const TaskBoard = require('./task-board.js');
 const Workspace = require('./workspace.cjs');
@@ -15,16 +20,17 @@ const ConversationSettings = require('./conversation-settings.js');
 
 const writes = ['send','messageAction','createThread','createCaptain','threadReceipt','threadAction'];
 const connectionSafe = ['status','changelog','hostStats','keymaps','saveKeymaps','copyText','notifyPermission','notify','zoomState','layoutState','saveLayout','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig'];
-const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','not-found','rate-limited'];
+const errorCodes = ['unsupported','stale','invalid','unauthorized','forbidden','not-found','rate-limited',...Object.keys(problems)];
 const linkSyncEvery = 30 * 60000, linkRetryAfter = 60000;
 const redact = message => message.replace(/capy_[A-Za-z0-9_-]+/g, '[redacted]');
 
-function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider, agents = new AgentHost({directory:path.join(directory, 'agents')})}) {
+function createDesk({directory, restart, publish, saveFile, platform, onChange = () => {}, createAdapter = capyProvider, agents = new AgentHost({directory:path.join(directory, 'agents')}), codeHosts = [githubHost(), sampleHost()]}) {
   const provider = new ProviderSession();
   const previews = new Previews();
   const fixture = demo();
   const attachments = new Map(), creates = new Map(), sends = new Map(), sessionDrafts = new Map();
-  let connection, userConfig, workspaceRead, links;
+  const hosts = new CodeHosts(codeHosts);
+  let connection, userConfig, workspaceRead, links, pulls;
   let readController = new AbortController(), transcriptController = new AbortController();
   let configWrite = Promise.resolve();
 
@@ -94,6 +100,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     const adapter = createAdapter({key:connection.key, mock:connection.demo, fixture, signal:() => readController.signal, transcriptSignal:() => transcriptController.signal, emit});
     provider.use(connection.demo ? adapter : withAgents(adapter, agents, emit), Workspace.scope(connection.key, connection.demo));
     links = new LinkIndex(path.join(directory, 'links-' + provider.scope + '.json'));
+    pulls = new Pulls({provider:(...args) => provider.call(...args), hosts});
     creates.clear(); sends.clear(); attachments.clear();
     return connection.status();
   }
@@ -117,6 +124,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       if (mock) {
         if (fileId === 'demo-image') return fs.readFile(path.join(__dirname, 'assets/release-preview.png'));
         if (fileId === 'demo-checklist') return Buffer.from('Release checklist\n1. Open the packaged app\n2. Run the smoke tests\n3. Confirm rollback steps\n');
+        if (fileId === 'demo-markdown') return Buffer.from('# Release checklist\n\nRun these checks **before publishing** the new build.\n\n| Check | What to verify |\n| --- | --- |\n| Packaged app | Open the app and start a thread. |\n| Smoke tests | Run `npm run smoke`. |\n| Rollback | Confirm the previous build is available. |\n\n## If a check fails\n\nStop the release. Keep the last known-good build until all three checks pass.\n');
         throw Error('Sample attachment unavailable.');
       }
       const ticket = await provider.call('attachment', id, fileId, signal);
@@ -140,6 +148,15 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
     providerLimits: service => require('./provider-limits.cjs').limits(service),
     referenceContext: (kind, id) => provider.call('context', kind, id),
     resolveLink,
+    pullRequests: (id, options = {}) => {
+      if (!opaque(id)) throw Error('Invalid conversation ID.');
+      if (!options || Object.entries(options).some(([key, value]) => !['all','refresh'].includes(key) || typeof value !== 'boolean')) throw Error('Invalid pull request options.');
+      return pulls.list(id, options);
+    },
+    pullRequestDiff: id => {
+      if (!opaque(id)) throw Error('Invalid pull request ID.');
+      return pulls.diff(id);
+    },
     threadReadState: async id => {
       if (!opaque(id)) throw Error('Invalid conversation ID.');
       const result = await provider.call('readState', id);
@@ -234,9 +251,20 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       for (const item of page.items) remember(id, item.attachments);
       return page;
     },
-    media: async (id, fileId, action) => {
-      if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','document','audio','save'].includes(action)) throw Error('Invalid media request.');
+    media: async (id, fileId, action, edits) => {
+      if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','document','markdown','audio','video','save'].includes(action)) throw Error('Invalid media request.');
       const {file, load} = attachment(id, fileId);
+      if (action === 'markdown' || action === 'save' && edits !== undefined) {
+        if (!isMarkdown(file)) throw Error('This file is not Markdown.');
+        if (action === 'save') {
+          if (typeof edits !== 'string' || edits.length > 200000) throw Error('Invalid Markdown copy.');
+          const name = (file.name || 'attachment').replace(/\.(md|markdown)$/i,'') + '-copy.md';
+          return saveFile({id, fileId, file:{...file,name}, load:async()=>Buffer.from(edits), edited:true});
+        }
+        const text = new TextDecoder('utf-8',{fatal:true}).decode(await load());
+        if (text.length > 200000) throw Error('Over 200,000 characters. Save the original to read it in full.');
+        return {text};
+      }
       if (action === 'save') return saveFile({id, fileId, file, load});
       if (action === 'document') {
         if (!isHTML(file)) throw Error('This file is not an HTML page.');
@@ -245,6 +273,12 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       if (action === 'audio') {
         if (!isAudio(file)) throw Error('This file is not audio.');
         return {data:'data:' + file.mediaType + ';base64,' + (await load()).toString('base64')};
+      }
+      if (action === 'video') {
+        if (!isVideo(file)) throw Error('This file is not a clip.');
+        if (file.sizeBytes > MAX_BYTES) throw Error('Clips over 12 MiB cannot play here.');
+        const bytes = await load();
+        return {data:'data:' + videoType(bytes) + ';base64,' + bytes.toString('base64')};
       }
       if (!/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType)) throw Error('This file is not a supported raster image.');
       return previews.get(JSON.stringify([connection.generation, id, file]), action === 'auto-preview', load);

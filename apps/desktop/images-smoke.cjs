@@ -49,7 +49,29 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
     assert.equal(await page.locator('#entries img').count(),0,'Stale results cannot paint a destination that was left');
     await page.evaluate(()=>{liveStream.record.live.clear();liveStream.needsCommit=true;liveStream.record.accept({event:'boundary',data:{messageId:'image-answer'}});liveStream.record.accept({event:'transcript',data:{id:'stream-image',source:'assistant',text:'![Stream preview](demo:release-preview)',attachments:[{file:{fileId:'demo-image',sourcePath:'demo:release-preview',name:'release-preview.png',mediaType:'image/png'}}]}});liveStream.schedule();});
     await page.locator('[data-message-id="stream-image"] .image-button[data-loaded]').waitFor();
-    console.log('PASS automatic actual attachment previews, exact inline refs, no duplicate attachment card, semantic Enter/Esc overlay, Visual/scroll/history preservation, stale navigation discard and streaming image commit');
+    await show('Two images: ![First](capy-file:demo-image) ![Second](demo:release-preview)\n\n1. Outer item\n   - Nested item\n\n2. Next item\n\n```mermaid\ngraph TD\nA-->B\nB-->C\nC-->D\nD-->E\nE-->F\nF-->G\nG-->H\nH-->I\n```\n\nAfter the diagram.\n\n'+Array.from({length:12},(_,i)=>'Closing line '+i).join('\n\n'));
+    await page.setViewportSize({width:1140,height:640});
+    await page.waitForFunction(()=>document.querySelectorAll('[data-message-id="image-answer"] .image-button[data-loaded]').length===2&&document.querySelector('[data-message-id="image-answer"] .diagram svg'));
+    await page.locator('#conversation').focus();
+    await page.evaluate(()=>{chatPosition=0;chatAnchor=null;transcript.scrollTop=0;paintChat();});
+    const stop=()=>page.evaluate(()=>{
+      const projection=chatText(),piece=projection.pieces.find(p=>p.start<=chatPosition&&p.end>chatPosition),view=transcript.getBoundingClientRect();
+      const rect=(piece.object?piece.node:chatRanges(projection,chatPosition,chatPosition+1)[0]).getBoundingClientRect();
+      return {position:chatPosition,diagram:Boolean(piece.object&&piece.node.matches('.diagram')),top:rect.top-view.top+transcript.scrollTop,height:rect.height,from:transcript.scrollTop,view:view.height};
+    });
+    const walk=async key=>{const stops=[await stop()];for(let i=0;i<80;i++){await page.keyboard.press(key);const next=await stop(),last=stops.at(-1);if(next.position===last.position&&next.from===last.from)break;stops.push(next);}return stops;};
+    for(const [key,sign] of [['j',1],['k',-1]]) {
+      const stops=await walk(key);
+      assert.ok(stops.every(s=>s.height>0),key+' only stops on visible content');
+      stops.slice(1).forEach((s,i)=>assert.ok((s.top-stops[i].top)*sign>-1&&(s.from-stops[i].from)*sign>-1,key+' never moves backwards '+JSON.stringify([stops[i],s])));
+      const diagram=stops.filter(s=>s.diagram);
+      assert.ok(diagram[0].height>diagram[0].view,'The diagram is taller than the conversation');
+      let seen=sign>0?diagram[0].top:diagram[0].top+diagram[0].height;
+      for(const s of diagram){const start=s.from,end=s.from+s.view;assert.ok(start<=seen+1&&end>=seen-1,key+' leaves no gap in a tall diagram');seen=sign>0?end:start;}
+      assert.ok(sign>0?seen>=diagram[0].top+diagram[0].height-2:seen<=diagram[0].top+2,key+' shows the whole diagram');
+    }
+    assert.equal((await stop()).position,0,'k returns to the first line');
+    console.log('PASS j/k past images, blank nodes and tall diagrams, automatic actual attachment previews, exact inline refs, no duplicate attachment card, semantic Enter/Esc overlay, Visual/scroll/history preservation, stale navigation discard and streaming image commit');
     async function capture(name){if(!process.argv[2])return;await fs.mkdir(process.argv[2],{recursive:true});const png=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString('base64'));await fs.writeFile(path.join(process.argv[2],name),Buffer.from(png,'base64'));}
   }finally{await app?.close();await fs.rm(profile,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -131,9 +131,39 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 :is(#entries,.preview-entries) [data-reference].reference-candidate { color:var(--muted, #a2a7ab); text-decoration-style:dotted; }
 .reference-unavailable { display:block; color:var(--muted, #a2a7ab); }
 .reference-viewer { max-width:min(960px,90vw); }
+.markdown-viewer[open] { display:flex; flex-direction:column; height:84dvh; overflow:hidden; gap:14px; padding:16px; }
+.markdown-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.markdown-tools h2 { flex:1 1 200px; font-size:1em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.markdown-tools button { margin:0; }
+.markdown-viewer > :is(.markdown,#markdown-editor) { flex:1; min-height:0; width:100%; overflow:auto; background:var(--bg); line-height:1.65; border:1px solid var(--line); }
+.markdown-viewer > .markdown { padding:clamp(12px,3vw,36px); }
+.markdown-tools > span { color:var(--hl-info); }
+#markdown-editor .cm-editor { height:100%; }
+#markdown-editor .cm-scroller { min-height:0; max-height:none; height:100%; }
+#markdown-editor .cm-gutters { background:transparent; border:0; color:var(--hl-nontext); padding-left:10px; }
+#markdown-editor .cm-line { padding:0 14px 0 7px; }
+.markdown-viewer .markdown h1 { font-size:1.55em !important; }
+.markdown-viewer .markdown h2 { font-size:1.25em !important; }
+.markdown-viewer > p { margin:0; color:var(--muted); font-size:.9em; }
+.markdown-viewer button[hidden] { display:none; }
 .reference-viewer.page-viewer[open] { width:min(1280px,96vw); max-width:none; height:92vh; max-height:none; display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+.reference-viewer.diagram-viewer[open] { width:min(1600px,96vw); max-width:none; max-height:94vh; }
+.diagram-viewer .diagram { height:72vh; box-sizing:border-box; margin-top:12px; }
+.diagram-viewer .diagram svg { min-height:0; }
+.diagram-zoom { display:flex; flex-wrap:wrap; gap:8px; }
+.diagram-zoom button { margin:0; }
+.diagram svg .edgeLabel rect { opacity:1 !important; }
+#entries .diagram:has(svg) { cursor:zoom-in; }
 .page-viewer > h2, .page-viewer > p { margin:0; }
 .reference-viewer audio { display:block; width:100%; margin-top:12px; }
+.reference-viewer video { display:block; max-width:100%; max-height:70vh; margin-top:12px; }
+.attachment > .clip { flex:1 1 100%; }
+.attachment > .image-button[data-loaded] { background:transparent !important; text-align:left; }
+.clip-poster > span { position:relative; display:inline-block; max-width:100%; vertical-align:top; }
+.clip-poster canvas { display:block; max-width:100%; max-height:220px; }
+.clip-poster > span::after { content:'▶'; position:absolute; inset:50% auto auto 50%; translate:-50% -50%; padding:6px 12px; background:#000a; color:#fff; }
+.attachment.playing > :is(.clip-poster,.clip-play) { display:none; }
+.clip video { display:block; max-width:100%; max-height:420px; }
 .page-viewer > p:empty { display:none; }
 .page-viewer iframe { flex:1; min-height:0; width:100%; border:0; background:#fff; }
 .reference-viewer pre { white-space:pre-wrap; text-align:left; max-height:65vh; overflow:auto; }

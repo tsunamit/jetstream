@@ -51,6 +51,12 @@
     else if (items.length && !at) next.columns[target].items.push(id);
     return trim(next, visible);
   }
+  function assign(board, visible, ids, column) {
+    const next = copy(board), moving = new Set(ids);
+    for (const entry of next.columns) entry.items = entry.items.filter(id => !moving.has(id));
+    if (column) next.columns[column].items.push(...ids);
+    return trim(next, visible);
+  }
   function trim(board, visible) {
     if (count(board) <= maxItems) return board;
     const shown = new Set(visible.flat().map(item => item.id));
@@ -74,7 +80,7 @@
     next.columns.splice(index, 1);
     return next;
   }
-  const api = {defaults, config, groups, reorder, relabel, addColumn, renameColumn, removeColumn, maxBytes};
+  const api = {defaults, config, groups, reorder, relabel, assign, addColumn, renameColumn, removeColumn, maxBytes};
   if (typeof module !== 'undefined') module.exports = api;
   else root.TaskBoard = api;
 })(globalThis);

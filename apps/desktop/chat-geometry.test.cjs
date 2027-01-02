@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {adjacent}=require('./chat-geometry.js');
+const {adjacent,reveal,pan}=require('./chat-geometry.js');
 test('visual rows search neighboring geometry, not logical paragraphs, with logarithmic probes',()=>{
  let probes=0;
  const rect=p=>{probes++;return {top:Math.floor(p/40)*20,bottom:Math.floor(p/40)*20+18,left:p%40*8,right:p%40*8+8};};
@@ -12,4 +12,23 @@ test('visual rows search neighboring geometry, not logical paragraphs, with loga
  assert.equal(adjacent(80,40,1,rect),null);
  assert.equal(adjacent(80,0,-1,rect),null);
  assert.equal(adjacent(0,0,1,rect),null);
+});
+test('revealing a row keeps it whole and leaves a readable tall object in place',()=>{
+ const view={top:100,bottom:400};
+ assert.equal(reveal({top:120,bottom:140},view),0);
+ assert.equal(reveal({top:500,bottom:520},view),300);
+ assert.equal(reveal({top:350,bottom:600},view),200,'An object that fits is shown whole');
+ assert.equal(reveal({top:380,bottom:1000},view,1),280);
+ assert.equal(reveal({top:-600,bottom:120},view,-1),-280);
+ assert.equal(reveal({top:200,bottom:1000},view,1),0);
+ assert.equal(reveal({top:0,bottom:0},view),0,'Text without a box never scrolls');
+});
+test('a tall object scrolls by half a view until its edge shows',()=>{
+ const view={top:100,bottom:400};
+ assert.equal(pan({top:100,bottom:800},view,1),150);
+ assert.equal(pan({top:-200,bottom:500},view,1),100);
+ assert.equal(pan({top:-300,bottom:400},view,1),0);
+ assert.equal(pan({top:-300,bottom:400},view,-1),-150);
+ assert.equal(pan({top:350,bottom:600},view,1),0);
+ assert.equal(pan({top:500,bottom:1200},view,1),0);
 });

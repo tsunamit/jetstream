@@ -59,7 +59,7 @@ async function openCodeReference(code) {
 }
 function referenceLabel(node) {
   const target=referenceNodes.get(node);
-  return target ? target.kind+': '+(target.label || target.id || 'reference') : node.matches('.diagram')?'diagram source':'image';
+  return target ? target.kind+': '+(target.label || target.id || 'reference') : node.matches('.diagram')?'diagram':'image';
 }
 function closeReferenceView() {
   const dialog = referenceDialog;
@@ -80,6 +80,35 @@ function bindReference(node, target) {
   };
   node.onkeydown = event => {if(event.key==='Enter'){event.preventDefault();event.stopPropagation();openReference(target).catch(fail);}};
   return node;
+}
+function showDiagram(dialog,source) {
+  const view=source.cloneNode(true),svg=view.querySelector('svg'),{width,height}=svg.viewBox.baseVal;
+  const controls=document.createElement('div');controls.className='diagram-zoom';
+  let scale=1;
+  const resize=next=>{
+    const x=(view.scrollLeft+view.clientWidth/2)/view.scrollWidth,y=(view.scrollTop+view.clientHeight/2)/view.scrollHeight;
+    scale=Math.min(8,Math.max(.1,next));
+    svg.style.width=width*scale+'px';svg.style.height=height*scale+'px';
+    view.scrollLeft=x*view.scrollWidth-view.clientWidth/2;view.scrollTop=y*view.scrollHeight-view.clientHeight/2;
+  };
+  const fit=()=>resize(Math.min(2,(view.clientWidth-36)/width,(view.clientHeight-36)/height));
+  const actions={'+':()=>resize(scale*1.25),'-':()=>resize(scale/1.25),'0':fit};
+  for(const [key,label] of [['-','Zoom out · −'],['0','Fit · 0'],['+','Zoom in · +']]) {
+    const node=document.createElement('button');node.type='button';node.textContent=label;node.onclick=actions[key];controls.append(node);
+  }
+  svg.style.maxWidth='none';
+  view.setAttribute('aria-label','Diagram · + and - zoom, 0 fits, h j k l or arrow keys move');
+  const moves={h:[-1,0],l:[1,0],k:[0,-1],j:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  dialog.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.target.closest('pre'))return;
+    const key=event.key==='='?'+':event.key,move=moves[key];
+    if(!move&&!actions[key])return;
+    event.preventDefault();
+    if(move)view.scrollBy(move[0]*64,move[1]*64);else actions[key]();
+  });
+  dialog.classList.add('diagram-viewer');
+  dialog.append(controls,view);
+  fit();view.focus();
 }
 function showPage(dialog,status,html,label) {
   const frame=document.createElement('iframe');
@@ -106,6 +135,126 @@ function showPage(dialog,status,html,label) {
   dialog.classList.add('page-viewer');
   dialog.append(frame);
 }
+function showMarkdown({dialog, heading, close, status, save, target, valid, text}) {
+  const toolbar=document.createElement('div'), toggle=document.createElement('button');
+  const preview=document.createElement('div'), editor=document.createElement('div');
+  const mode=document.createElement('span');
+  const discard=document.createElement('button');
+  toolbar.className='markdown-tools';
+  preview.className='markdown';
+  preview.tabIndex=0;
+  editor.id='markdown-editor';
+  editor.hidden=discard.hidden=true;
+  const vim=new ComposerEngine.Controller(editor,()=>{
+    discard.hidden=true;
+    status.textContent='';
+    draw();
+  },{inputId:'markdown-input',label:()=>'Markdown source',placeholder:()=>'',lineNumbers:true,limit:200000});
+  const source=()=>vim.view?editor.value:text;
+  let saved=text;
+  function draw() {
+    mode.textContent=(editor.hidden?'PREVIEW':vim.mode().toUpperCase())+(source()!==saved?' [+]':'');
+    if(!status.textContent)status.textContent=editor.hidden?'j/k scroll · / search source · e edit · i insert · q close':':preview render · :w save a copy · :wq save and close · :q close';
+  }
+  editor.addEventListener('editor-mode-change',draw);
+  editor.addEventListener('limit',()=>{status.textContent='200,000 character limit. Change canceled.';});
+  dialog.addEventListener('close',()=>vim.remove('markdown'),{once:true});
+  const render=()=>{
+    try {
+      preview.replaceChildren(richText.markdownFragment(source()));
+      return true;
+    } catch(error) {
+      status.textContent='Could not preview Markdown. '+error.message;
+      return false;
+    }
+  };
+  if(!render())return;
+  toggle.textContent='Edit';
+  toggle.onclick=()=>{
+    if(!editor.hidden && !render())return;
+    preview.hidden=editor.hidden;
+    editor.hidden=!preview.hidden;
+    toggle.textContent=editor.hidden?'Edit':'Preview';
+    if(editor.hidden)preview.focus();
+    else {
+      if(!vim.view){
+        editor.disabled=false;
+        vim.switchTo('markdown',text);
+      }
+      vim.normal();
+      vim.measure(true);
+    }
+    status.textContent='';
+    draw();
+  };
+  save.textContent='Save a copy…';
+  const write=async(quit=false)=>{
+    if(save.disabled)return;
+    const copy=source();
+    save.disabled=true;
+    try {
+      const result=await desk.media(target.threadId,target.fileId,'save',copy);
+      if(!valid())return;
+      if(result.canceled){status.textContent='Save canceled.';return;}
+      saved=copy;
+      discard.hidden=true;
+      status.textContent=source()!==saved?'Unsaved changes':result.downloaded?'Download started.':'Copy saved.';
+      draw();
+      if(quit && source()===saved)leave();
+    }catch(error){status.textContent='Could not save a copy. '+error.message;}
+    finally{save.disabled=false;}
+  };
+  save.onclick=()=>write();
+  discard.textContent='Discard changes';
+  const leave=close.onclick;
+  discard.onclick=leave;
+  close.onclick=()=>{
+    if(source()===saved)return leave();
+    status.textContent='Unsaved changes. :w saves a copy · :q! discards.';
+    discard.hidden=false;
+  };
+  editor.addEventListener('editor-command',event=>{
+    event.preventDefault();
+    const {name,bang}=event.detail;
+    setTimeout(()=>{
+      if(!valid())return;
+      if(name==='preview')toggle.click();
+      else if(name==='quit')bang?leave():close.click();
+      else if(name==='xit' && source()===saved)leave();
+      else write(name!=='write');
+    });
+  });
+  let pendingG=false;
+  preview.onkeydown=event=>{
+    if(event.metaKey||event.altKey||event.isComposing)return;
+    const key=event.ctrlKey?'Ctrl-'+event.key:event.key;
+    const gg=pendingG && key==='g';
+    pendingG=key==='g'&&!gg;
+    if(gg)preview.scrollTop=0;
+    else if(key==='G')preview.scrollTop=preview.scrollHeight;
+    else if(key==='j'||key==='k')preview.scrollTop+=(key==='j'?1:-1)*parseFloat(getComputedStyle(preview).lineHeight);
+    else if(key==='Ctrl-d'||key==='Ctrl-u')preview.scrollTop+=(key==='Ctrl-d'?1:-1)*preview.clientHeight/2;
+    else if(key==='q')close.click();
+    else if(['e','i','/',':'].includes(key)){
+      toggle.click();
+      if(key==='i')vim.insert();
+      else if(key!=='e')vim.key(key);
+    }
+    else if(!pendingG)return;
+    event.preventDefault();
+  };
+  dialog.oncancel=event=>{event.preventDefault();if(!vim.focused())close.click();};
+  dialog.onkeydown=event=>{
+    if(event.key==='Escape'&&editor.contains(event.target))event.preventDefault();
+    if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save.click();}
+  };
+  close.textContent='Close';
+  dialog.classList.add('markdown-viewer');
+  toolbar.append(mode,heading,toggle,save,close);
+  dialog.replaceChildren(toolbar,preview,editor,status,discard);
+  draw();
+  preview.focus();
+}
 async function showReferenceView(target, preview = false) {
   const restore=preview ? globalThis.imagePreviewReturn?.() : null;
   closeReferenceView();
@@ -130,7 +279,8 @@ async function showReferenceView(target, preview = false) {
   const valid = () => referenceDialog===dialog && request===navigationRequest && thread?.id===target.threadId && !changingConnection;
   if (target.kind === 'diagram') {
     const card=[...$('entries').children].find(node=>node.dataset.messageId===target.messageId);
-    const code=card?.querySelectorAll('.code-block')[target.index]?.querySelector('pre code');
+    const block=card?.querySelectorAll('.code-block')[target.index],code=block?.querySelector('pre code'),diagram=block?.querySelector('.diagram');
+    if(diagram?.querySelector('svg')){showDiagram(dialog,diagram);dialog.append(status);}
     status.textContent=code ? 'Diagram source · read-only' : 'Source is no longer loaded.';
     if(code){const pre=document.createElement('pre');pre.textContent=code.textContent;richText.scrollable(pre,'Diagram source · scroll with arrow keys');dialog.append(pre);}
     return;
@@ -138,6 +288,14 @@ async function showReferenceView(target, preview = false) {
   const save=document.createElement('button');save.type='button';save.textContent='Save file…';
   save.onclick=async()=>{save.disabled=true;try{const result=await desk.media(target.threadId,target.fileId,'save');if(valid())status.textContent=result.canceled?'Save canceled.':'Saved.';}catch(error){if(valid())status.textContent='Could not save this file. '+error.message;}finally{save.disabled=false;}};
   dialog.append(save);
+  if (target.markdown) {
+    status.textContent='Loading Markdown…';
+    try {
+      const {text}=await desk.media(target.threadId,target.fileId,'markdown');
+      if(valid())showMarkdown({dialog,heading,close,status,save,target,valid,text});
+    } catch(error) {if(valid())status.textContent='Could not open Markdown. '+error.message;}
+    return;
+  }
   if (target.html) {
     status.textContent='Loading page…';
     try {
@@ -156,6 +314,16 @@ async function showReferenceView(target, preview = false) {
       dialog.append(audio);status.textContent='';
       audio.play().catch(()=>{});
     } catch(error) {if(valid())status.textContent='Could not play this file. '+error.message;}
+    return;
+  }
+  if (target.video) {
+    status.textContent='Loading clip…';
+    try {
+      const video=await window.openClip(target.threadId,target.fileId,{valid});
+      if(!video)return;
+      dialog.append(video);status.textContent='';video.focus();
+      video.play().catch(()=>{});
+    } catch(error) {if(valid())status.textContent='Could not play this clip. '+error.message;}
     return;
   }
   if (!target.image) {status.textContent='This file cannot be navigated internally. Use Save file to open it in another app.';return;}
@@ -222,7 +390,7 @@ function openCurrentReference() {
   if(node.matches('.image-button')){node.click();return;}
   if(node.matches('.diagram')) {
     const card=node.closest('article');
-    return openReference({kind:'diagram',threadId:thread.id,messageId:card.dataset.messageId,index:[...card.querySelectorAll('.code-block')].indexOf(node.closest('.code-block')),label:'Diagram source'});
+    return openReference({kind:'diagram',threadId:thread.id,messageId:card.dataset.messageId,index:[...card.querySelectorAll('.code-block')].indexOf(node.closest('.code-block')),label:'Diagram'});
   }
 }
 globalThis.referenceNavigation={bind:bindReference,open:openReference,rows:referenceRows,codes:referenceCodeContext,register:(node,target)=>referenceNodes.set(node,target),preview:target=>showReferenceView(target,true)};

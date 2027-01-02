@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Jetstream</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="activity.css">
@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="chat-layout.css">
   <link rel="stylesheet" href="changelog.css">
   <link rel="stylesheet" href="usage.css">
+  <link rel="stylesheet" href="pull-requests.css">
   <link rel="stylesheet" href="notifications.css">
   <link rel="stylesheet" href="approvals.css">
   <link rel="stylesheet" href="settings-file.css">
@@ -46,6 +47,7 @@
   <script defer src="attention-list.js"></script>
   <script defer src="navigation.js"></script>
   <script defer src="reload-view.js"></script>
+  <script defer src="start-mark.js"></script>
   <script defer src="renderer.js"></script>
   <script defer src="conversation-settings.js"></script>
   <script defer src="conversation-controls.js"></script>
@@ -68,6 +70,8 @@
   <script defer src="local-find-view.js"></script>
   <script defer src="activity-view.js"></script>
   <script defer src="changelog-view.js"></script>
+  <script defer src="diff-model.js"></script>
+  <script defer src="pull-requests.js"></script>
   <script defer src="usage-state.js"></script>
   <script defer src="usage-view.js"></script>
   <script defer src="crew-pane.js"></script>
@@ -81,7 +85,7 @@
   <div id="window-titlebar" aria-hidden="true">Jetstream</div>
   <main>
     <aside id="navigator" tabindex="0" aria-label="Navigator">
-      <div class="workspace-winbar" id="tree-winbar"><details id="workspace-actions"><summary title="Workspace menu" aria-label="Workspace menu">☰</summary><div class="actions"><button id="new-thread-menu-button" type="button">New thread</button><button id="new-captain-menu-button" type="button">New Captain</button><button id="open-notifications" type="button">Notifications</button><button id="open-usage" type="button">Usage</button><button id="open-settings" type="button" aria-haspopup="dialog">Settings</button><button id="connect" type="button" aria-haspopup="dialog">Connection</button><button id="help" type="button">Shortcuts</button><button id="hide-sidebar" type="button">Hide sidebar</button></div></details><select id="projects" aria-label="Project" disabled></select><button id="find" type="button">Find</button><button id="toggle-tree-options" type="button" title="Tree options, filters and marks" aria-label="Tree options, filters and marks" aria-expanded="false" aria-controls="tree-controls pins activity-links work-tree-button">⋯</button></div>
+      <div class="workspace-winbar" id="tree-winbar"><details id="workspace-actions"><summary title="Workspace menu" aria-label="Workspace menu">☰</summary><div class="actions"><button id="new-thread-menu-button" type="button">New thread</button><button id="new-captain-menu-button" type="button">New Captain</button><button id="open-notifications" type="button">Notifications</button><button id="open-pulls" type="button">Pull requests</button><button id="open-usage" type="button">Usage</button><button id="open-settings" type="button" aria-haspopup="dialog">Settings</button><button id="connect" type="button" aria-haspopup="dialog">Connection</button><button id="help" type="button">Shortcuts</button><button id="hide-sidebar" type="button">Hide sidebar</button></div></details><select id="projects" aria-label="Project" disabled></select><button id="find" type="button">Find</button><button id="toggle-tree-options" type="button" title="Tree options, filters and marks" aria-label="Tree options, filters and marks" aria-expanded="false" aria-controls="tree-controls pins activity-links work-tree-button">⋯</button></div>
       <div class="tree-toolbar"><button id="new-thread-button">New thread</button><button id="work-tree-button">Work tree</button></div>
       <div id="filter-state"><span id="filter-summary"></span><button id="clear-filters" type="button" hidden>Clear filters</button></div>
       <div id="tree-controls" hidden></div>
@@ -106,6 +110,7 @@
       <div id="transcript" tabindex="0" aria-label="Transcript">
         <button id="earlier" hidden>Earlier messages</button>
         <div id="entries"></div>
+        <div id="start-mark" aria-hidden="true" hidden><svg viewBox="0 0 58 33" width="232" height="132" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="M38 24L38 23L33 23L33 22L38 22L38 21L32 21L32 20L38 20L38 19L30 19L30 18L38 18L38 17L28 17L28 16L38 16L38 15L0 15L0 14L40 14L40 15L41 15L41 16L42 16L42 17L46 17L46 16L48 16L48 15L49 15L49 14L50 14L50 13L51 13L51 12L52 12L52 10L53 10L53 9L54 9L54 7L55 7L55 6L58 6L58 19L57 19L57 21L56 21L56 22L55 22L55 23L54 23L54 25L53 25L53 26L52 26L52 28L51 28L51 29L50 29L50 30L49 30L49 31L48 31L48 32L46 32L46 33L42 33L42 32L41 32L41 31L40 31L40 30L39 30L39 29L38 29L38 27L36 27L36 26L38 26L38 25L35 25L35 24ZM13 26L13 27L3 27L3 26ZM32 4L32 5L9 5L9 4ZM19 0L28 0L28 1L19 1ZM19 18L19 19L5 19L5 18ZM36 10L36 11L10 11L10 10ZM38 12L38 13L1 13L1 12ZM15 24L15 25L3 25L3 24ZM21 16L21 17L5 17L5 16ZM35 8L35 9L12 9L12 8ZM16 22L16 23L9 23L9 22ZM30 2L30 3L17 3L17 2ZM33 6L33 7L8 7L8 6ZM9 20L17 20L17 21L9 21ZM12 28L12 29L8 29L8 28Z"/></svg></div>
       </div>
       <div id="agent-phase" aria-label="Agent activity" hidden>
         <span class="work-indicator" aria-hidden="true"></span><span id="agent-phase-label" role="status"></span><span id="agent-phase-elapsed"></span><span id="agent-phase-detail"></span><span id="agent-phase-note"></span>
@@ -173,6 +178,8 @@
       <fieldset>
         <legend>Working spinner</legend>
         <div id="spinner-options">
+          <label><input type="radio" name="spinner" value="spark-trail"><strong>Spark Trail</strong><span class="work-indicator" aria-hidden="true"></span></label>
+          <label><input type="radio" name="spinner" value="embers"><strong>Embers</strong><span class="work-indicator" aria-hidden="true"></span></label>
           <label><input type="radio" name="spinner" value="full-square"><strong>Full square</strong><span class="work-indicator" aria-hidden="true"></span></label>
           <label><input type="radio" name="spinner" value="wingtip"><strong>Wingtip</strong><span class="work-indicator" aria-hidden="true"></span></label>
         </div>
@@ -191,6 +198,7 @@
       </div>
       <div class="setting-row">
         <label for="notification-system">System notifications<small>When Jetstream isn’t focused. Saved on this device only.</small><small id="notification-system-status" role="status"></small></label>
+        <button id="notification-test" type="button" hidden>Send test</button>
         <input id="notification-system" type="checkbox">
       </div>
       <p id="notification-status" class="muted" role="status">Saved in the settings file.</p>
@@ -297,6 +305,16 @@
     <header><h2 id="usage-title">Usage</h2><span id="usage-status" role="status"></span><button id="refresh-usage" type="button">Refresh</button><button id="close-usage" type="button">Close</button></header>
     <div id="usage-board" tabindex="0" role="region" aria-label="Usage gauges"></div>
     <footer>Limits and credits show what is left; RAM and disk show what is used. <span id="usage-keys"></span> · Esc close</footer>
+  </dialog>
+  <dialog id="pulls" aria-labelledby="pulls-title">
+    <header><h2 id="pulls-title">Pull requests</h2><span id="pulls-status" role="status"></span><span id="pulls-views" role="group" aria-label="Diff view" hidden></span><button id="close-pulls" type="button">Close</button></header>
+    <div id="pulls-list" tabindex="0" role="listbox" aria-label="Open pull requests"></div>
+    <div id="pulls-diff" hidden>
+      <div id="pulls-files-pane"><div class="pulls-bar" id="pulls-files-bar"></div><div id="pulls-files" tabindex="0" role="listbox" aria-label="Changed files"></div></div>
+      <div id="pulls-board-pane"><div class="pulls-bar" id="pulls-board-bar"></div><div id="pulls-board" class="pulls-code" tabindex="0" role="listbox" aria-label="Diff"></div></div>
+    </div>
+    <div id="pulls-help" role="region" aria-label="Keys" hidden></div>
+    <footer><span id="pulls-mode"></span><form id="pulls-search" hidden><label>/<input id="pulls-query" type="search" maxlength="200" autocomplete="off" spellcheck="false" aria-label="Find in this view"></label></form><span id="pulls-message" role="status"></span><span id="pulls-keys"></span><span id="pulls-position"></span></footer>
   </dialog>
   <dialog id="changelog" aria-labelledby="changelog-title">
     <header><h2 id="changelog-title">Changelog · local commit time</h2><span id="changelog-status" role="status"></span><button id="close-changelog" type="button">Close</button></header>

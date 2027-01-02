@@ -1,0 +1,298 @@
+diff --git a/apps/desktop/demo.cjs b/apps/desktop/demo.cjs
+index 2e64de6..f5dcf96 100644
+--- a/apps/desktop/demo.cjs
++++ b/apps/desktop/demo.cjs
+@@ -35,7 +35,8 @@ const entries = [
+     '*Sample data, fully offline.* [API documentation](https://docs.capy.ai/api-reference/overview) is available in live mode.'
+   ].join('\n\n'), attachments:[
+     {file:{fileId:'demo-image',name:'release-preview.png',mediaType:'image/png',sizeBytes:40000,sourcePath:'demo:release-preview'},title:'Release checklist preview'},
+-    {file:{fileId:'demo-checklist',name:'release-checklist.txt',mediaType:'text/plain',sizeBytes:90},title:'Release checklist · text copy'}
++    {file:{fileId:'demo-checklist',name:'release-checklist.txt',mediaType:'text/plain',sizeBytes:90},title:'Release checklist · text copy'},
++    {file:{fileId:'demo-markdown',name:'release-checklist.md',mediaType:'text/markdown'}}
+   ] }
+ ];
+ 
+diff --git a/apps/desktop/desk-operations.cjs b/apps/desktop/desk-operations.cjs
+index d08b0e4..71ae647 100644
+--- a/apps/desktop/desk-operations.cjs
++++ b/apps/desktop/desk-operations.cjs
+@@ -3,6 +3,7 @@ const path = require('node:path');
+ const {capyProvider} = require('./provider-capy.cjs');
+ const {ProviderSession, ProviderError, opaque} = require('./provider.cjs');
+ const {demo} = require('./demo.cjs');
++const {isMarkdown} = require('./reference-targets.js');
+ const {MAX_BYTES, download, videoType, isHTML, isAudio, isVideo, Previews} = require('./media.cjs');
+ const changelog = require('./changelog.cjs');
+ const {LinkIndex} = require('./link-index.cjs');
+@@ -115,6 +116,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
+       if (mock) {
+         if (fileId === 'demo-image') return fs.readFile(path.join(__dirname, 'assets/release-preview.png'));
+         if (fileId === 'demo-checklist') return Buffer.from('Release checklist\n1. Open the packaged app\n2. Run the smoke tests\n3. Confirm rollback steps\n');
++        if (fileId === 'demo-markdown') return Buffer.from('# Release checklist\n\nRun these checks **before publishing** the new build.\n\n| Check | What to verify |\n| --- | --- |\n| Packaged app | Open the app and start a thread. |\n| Smoke tests | Run `npm run smoke`. |\n| Rollback | Confirm the previous build is available. |\n\n## If a check fails\n\nStop the release. Keep the last known-good build until all three checks pass.\n');
+         throw Error('Sample attachment unavailable.');
+       }
+       const ticket = await provider.call('attachment', id, fileId, signal);
+@@ -230,9 +232,20 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
+       for (const item of page.items) remember(id, item.attachments);
+       return page;
+     },
+-    media: async (id, fileId, action) => {
+-      if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','document','audio','video','save'].includes(action)) throw Error('Invalid media request.');
++    media: async (id, fileId, action, edits) => {
++      if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','document','markdown','audio','video','save'].includes(action)) throw Error('Invalid media request.');
+       const {file, load} = attachment(id, fileId);
++      if (action === 'markdown' || action === 'save' && edits !== undefined) {
++        if (!isMarkdown(file)) throw Error('This file is not Markdown.');
++        if (action === 'save') {
++          if (typeof edits !== 'string' || edits.length > 200000) throw Error('Invalid Markdown copy.');
++          const name = (file.name || 'attachment').replace(/\.(md|markdown)$/i,'') + '-copy.md';
++          return saveFile({id, fileId, file:{...file,name}, load:async()=>Buffer.from(edits), edited:true});
++        }
++        const text = new TextDecoder('utf-8',{fatal:true}).decode(await load());
++        if (text.length > 200000) throw Error('Over 200,000 characters. Save the original to read it in full.');
++        return {text};
++      }
+       if (action === 'save') return saveFile({id, fileId, file, load});
+       if (action === 'document') {
+         if (!isHTML(file)) throw Error('This file is not an HTML page.');
+diff --git a/apps/desktop/keyboard.js b/apps/desktop/keyboard.js
+index fd98888..e443bcb 100644
+--- a/apps/desktop/keyboard.js
++++ b/apps/desktop/keyboard.js
+@@ -307,7 +307,7 @@ document.addEventListener('keydown', event => {
+   if(dialog===referenceDialog && dialog) {
+     const token=Keymaps.eventKey(event);
+     const binding=keyBindings.find(b=>['back','forward'].includes(b.id)&&b.keys.length===1&&b.keys[0]===token);
+-    if(binding){event.preventDefault();runKeyAction(binding.id);return;}
++    if(binding){event.preventDefault();if(dialog.classList.contains('markdown-viewer')){if(binding.id==='back')dialog.requestClose();return;}runKeyAction(binding.id);return;}
+   }
+   if(event.key==='Escape'&&layoutView.drag){event.preventDefault();layoutView.finish(true);clearKeySequence();return;}
+   if(scope==='separator'){layoutView.key(event);if(event.defaultPrevented){clearKeySequence();return;}}
+diff --git a/apps/desktop/media.cjs b/apps/desktop/media.cjs
+index c89b54a..74488c0 100644
+--- a/apps/desktop/media.cjs
++++ b/apps/desktop/media.cjs
+@@ -60,7 +60,7 @@ function videoType(bytes) {
+ 
+ function saveName(name) {
+   const safe = String(name || 'attachment').replace(/[^a-zA-Z0-9._ -]/g, '_').replace(/^\.+/, '').slice(-120);
+-  if (!/\.(txt|md|csv|json|log|html?|pdf|docx|xlsx|pptx|png|jpe?g|gif|webp|zip|wav|mp3|m4a|aac|ogg|flac|mp4|mov|webm)$/i.test(safe)) throw new Error('This file type cannot be saved in this preview.');
++  if (!/\.(txt|md|markdown|csv|json|log|html?|pdf|docx|xlsx|pptx|png|jpe?g|gif|webp|zip|wav|mp3|m4a|aac|ogg|flac|mp4|mov|webm)$/i.test(safe)) throw new Error('This file type cannot be saved in this preview.');
+   return safe;
+ }
+ const isHTML = file => /^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || '');
+diff --git a/apps/desktop/reference-targets.js b/apps/desktop/reference-targets.js
+index cae4853..b6713cb 100644
+--- a/apps/desktop/reference-targets.js
++++ b/apps/desktop/reference-targets.js
+@@ -111,6 +111,7 @@
+       offset++;
+     }
+   }
+-  const api = {id,openable,url,resolve,entity,tokens,decorate};
++  const isMarkdown = file => /\.(md|markdown)$/i.test(file.name || '') || /^text\/(?:x-)?markdown\s*(;|$)/i.test(file.mediaType || '');
++  const api = {id,openable,url,resolve,entity,tokens,decorate,isMarkdown};
+   if (typeof module !== 'undefined') module.exports=api; else root.ReferenceTargets=api;
+ })(globalThis);
+diff --git a/apps/desktop/reference-view.js b/apps/desktop/reference-view.js
+index a47a6d0..f5c5789 100644
+--- a/apps/desktop/reference-view.js
++++ b/apps/desktop/reference-view.js
+@@ -135,6 +135,75 @@ function showPage(dialog,status,html,label) {
+   dialog.classList.add('page-viewer');
+   dialog.append(frame);
+ }
++function showMarkdown({dialog, heading, close, status, save, target, valid, text}) {
++  const toolbar=document.createElement('div'), toggle=document.createElement('button');
++  const preview=document.createElement('div'), editor=document.createElement('textarea');
++  const discard=document.createElement('button');
++  toolbar.className='markdown-tools';
++  preview.className='markdown';
++  preview.tabIndex=0;
++  editor.setAttribute('aria-label','Markdown source');
++  editor.value=text;
++  editor.setSelectionRange(0,0);
++  editor.hidden=discard.hidden=true;
++  let saved=editor.value;
++  const hint='Save a copy to keep your edits. The attachment stays unchanged.';
++  status.textContent=hint;
++  const render=()=>{
++    try {
++      if(editor.value.length>200000)throw Error('Preview supports up to 200,000 characters.');
++      preview.replaceChildren(richText.markdownFragment(editor.value));
++      return true;
++    } catch(error) {
++      status.textContent='Could not preview Markdown. '+error.message;
++      return false;
++    }
++  };
++  if(!render())return;
++  toggle.textContent='Edit';
++  toggle.onclick=()=>{
++    if(!editor.hidden && !render())return;
++    preview.hidden=editor.hidden;
++    editor.hidden=!preview.hidden;
++    toggle.textContent=editor.hidden?'Edit':'Preview';
++    (editor.hidden?preview:editor).focus();
++  };
++  editor.oninput=()=>{
++    discard.hidden=true;
++    status.textContent=editor.value===saved?hint:'Unsaved changes';
++  };
++  save.textContent='Save a copy…';
++  save.onclick=async()=>{
++    const copy=editor.value;
++    save.disabled=true;
++    try {
++      const result=await desk.media(target.threadId,target.fileId,'save',copy);
++      if(!valid())return;
++      if(result.canceled){status.textContent='Save canceled.';return;}
++      saved=copy;
++      discard.hidden=true;
++      status.textContent=editor.value!==saved?'Unsaved changes':result.downloaded?'Download started.':'Copy saved.';
++    }catch(error){status.textContent='Could not save a copy. '+error.message;}
++    finally{save.disabled=false;}
++  };
++  discard.textContent='Discard changes';
++  const leave=close.onclick;
++  discard.onclick=leave;
++  close.onclick=()=>{
++    if(editor.value===saved)return leave();
++    status.textContent='Save a copy or discard your changes before closing.';
++    discard.hidden=false;
++  };
++  dialog.oncancel=event=>{event.preventDefault();close.click();};
++  dialog.onkeydown=event=>{
++    if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save.click();}
++  };
++  close.textContent='Close';
++  dialog.classList.add('markdown-viewer');
++  toolbar.append(heading,toggle,save,close);
++  dialog.replaceChildren(toolbar,preview,editor,status,discard);
++  preview.focus();
++}
+ async function showReferenceView(target, preview = false) {
+   const restore=preview ? globalThis.imagePreviewReturn?.() : null;
+   closeReferenceView();
+@@ -168,6 +237,14 @@ async function showReferenceView(target, preview = false) {
+   const save=document.createElement('button');save.type='button';save.textContent='Save file…';
+   save.onclick=async()=>{save.disabled=true;try{const result=await desk.media(target.threadId,target.fileId,'save');if(valid())status.textContent=result.canceled?'Save canceled.':'Saved.';}catch(error){if(valid())status.textContent='Could not save this file. '+error.message;}finally{save.disabled=false;}};
+   dialog.append(save);
++  if (target.markdown) {
++    status.textContent='Loading Markdown…';
++    try {
++      const {text}=await desk.media(target.threadId,target.fileId,'markdown');
++      if(valid())showMarkdown({dialog,heading,close,status,save,target,valid,text});
++    } catch(error) {if(valid())status.textContent='Could not open Markdown. '+error.message;}
++    return;
++  }
+   if (target.html) {
+     status.textContent='Loading page…';
+     try {
+diff --git a/apps/desktop/rich-entry.js b/apps/desktop/rich-entry.js
+index 7623ef3..f539cd6 100644
+--- a/apps/desktop/rich-entry.js
++++ b/apps/desktop/rich-entry.js
+@@ -71,6 +71,7 @@ function button(label, action, scope = () => true) {
+ }
+ 
+ const fileKinds = file => ({
++  markdown:ReferenceTargets.isMarkdown(file),
+   html:/^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || ''),
+   image:/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType),
+   audio:/^audio\/[a-z0-9.+-]+$/i.test(file.mediaType || ''),
+@@ -251,10 +252,23 @@ const liveRenderer = new marked.Renderer();
+ liveRenderer.html = ({text}) => escape(text);
+ liveRenderer.image = ({text}) => '<span>' + escape('[Image: ' + (text || 'image') + ']') + '</span>';
+ liveRenderer.link = function({tokens}) { return '<a>' + this.parser.parseInline(tokens) + '</a>'; };
+-function liveFragment(text) {
++const documentRenderer = new marked.Renderer();
++documentRenderer.html = liveRenderer.html;
++documentRenderer.image = liveRenderer.image;
++documentRenderer.checkbox = ({checked}) => checked ? '☑ ' : '☐ ';
++documentRenderer.link = function({href,tokens}) {
++  const url=httpsURL(href), label=this.parser.parseInline(tokens);
++  return url ? `<a href="${escape(url)}">${label}</a>` : label;
++};
++function liveFragment(text, renderer=liveRenderer) {
+   const template = document.createElement('template');
+-  template.innerHTML = sanitizeMarkdown(marked.parse(text, {...markdownOptions, renderer:liveRenderer}));
++  template.innerHTML = sanitizeMarkdown(marked.parse(text, {...markdownOptions, renderer}));
+   const {content} = template;
++  for(const link of content.querySelectorAll('a[href]')) {
++    const url=link.href;
++    link.removeAttribute('href');
++    referenceNavigation.bind(link,{kind:'external',url});
++  }
+   for (const node of [...content.childNodes]) if (node.nodeType === Node.TEXT_NODE && !node.data.trim()) node.remove();
+   for (const pre of content.querySelectorAll('pre')) codeBlock(pre, button);
+   for (const table of content.querySelectorAll('table')) scrollable(table,'Table · scroll with arrow keys');
+@@ -419,4 +433,4 @@ async function render(item, threadId, scope = () => true) {
+   for(const table of root.querySelectorAll('table'))scrollable(table,'Table · scroll with arrow keys');
+   return window.ConversationBuffer.wrapTool(root, item, threadId);
+ }
+-window.richText = {render,scrollable,live};
++window.richText = {render,scrollable,live,markdownFragment:text=>liveFragment(text,documentRenderer)};
+diff --git a/apps/desktop/style.css b/apps/desktop/style.css
+index e84bbb7..e33f485 100644
+--- a/apps/desktop/style.css
++++ b/apps/desktop/style.css
+@@ -131,6 +131,16 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
+ :is(#entries,.preview-entries) [data-reference].reference-candidate { color:var(--muted, #a2a7ab); text-decoration-style:dotted; }
+ .reference-unavailable { display:block; color:var(--muted, #a2a7ab); }
+ .reference-viewer { max-width:min(960px,90vw); }
++.markdown-viewer[open] { display:flex; flex-direction:column; height:84dvh; overflow:hidden; gap:14px; padding:16px; }
++.markdown-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
++.markdown-tools h2 { flex:1 1 200px; font-size:1em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
++.markdown-tools button { margin:0; }
++.markdown-viewer > :is(.markdown,textarea) { flex:1; min-height:0; width:100%; overflow:auto; background:var(--bg); padding:clamp(12px,3vw,36px); line-height:1.65; border:1px solid var(--line); }
++.markdown-viewer textarea { max-height:none; resize:none; font:inherit; color:var(--ink); }
++.markdown-viewer .markdown h1 { font-size:1.55em !important; }
++.markdown-viewer .markdown h2 { font-size:1.25em !important; }
++.markdown-viewer > p { margin:0; color:var(--muted); font-size:.9em; }
++.markdown-viewer button[hidden] { display:none; }
+ .reference-viewer.page-viewer[open] { width:min(1280px,96vw); max-width:none; height:92vh; max-height:none; display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+ .reference-viewer.diagram-viewer[open] { width:min(1600px,96vw); max-width:none; max-height:94vh; }
+ .diagram-viewer .diagram { height:72vh; box-sizing:border-box; margin-top:12px; }
+diff --git a/apps/desktop/web/desk.js b/apps/desktop/web/desk.js
+index 0441a13..da40185 100644
+--- a/apps/desktop/web/desk.js
++++ b/apps/desktop/web/desk.js
+@@ -220,11 +220,13 @@
+     return state;
+   };
+   const mediaInvoke = invoke('media');
+-  const media = async (id, fileId, action) => {
+-    const result = await mediaInvoke(id, fileId, action);
++  const media = async (id, fileId, action, ...args) => {
++    const result = await mediaInvoke(id, fileId, action, ...args);
+     if (action !== 'save') return result;
+-    const link = document.createElement('a'); link.href = result.download; link.download = result.name; document.body.append(link); link.click(); link.remove();
+-    return {saved:true};
++    const url = result.download ?? URL.createObjectURL(new Blob([args[0]], {type:'text/markdown;charset=utf-8'}));
++    const link = document.createElement('a'); link.href = url; link.download = result.name; document.body.append(link); link.click(); link.remove();
++    if (!result.download) setTimeout(()=>URL.revokeObjectURL(url), 60000);
++    return {saved:true,downloaded:true};
+   };
+   const methods = ['changelog','workspaceConfig','saveWorkspaceConfig','taskBoard','saveTaskBoard','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','messageAction','dev','conversationMetadata','capacity','providerLimits','usage','hostStats','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig','providerInfo','creationOptions','createCaptain'];
+   const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, notifyPermission, notify, media,
+diff --git a/apps/desktop/web/server.cjs b/apps/desktop/web/server.cjs
+index 0934f6a..f2f8767 100644
+--- a/apps/desktop/web/server.cjs
++++ b/apps/desktop/web/server.cjs
+@@ -41,7 +41,7 @@ const desk = createDesk({
+   directory:dataDirectory,
+   restart:'Restart the web host',
+   publish:(batch, page) => pages.get(page)?.write('event: stream\ndata: ' + JSON.stringify(batch) + '\n\n'),
+-  saveFile:({id, fileId, file}) => ({download:'/desk/download?id=' + encodeURIComponent(id) + '&file=' + encodeURIComponent(fileId), name:saveName(file.name)}),
++  saveFile:({id, fileId, file, edited}) => ({download:edited ? null : '/desk/download?id=' + encodeURIComponent(id) + '&file=' + encodeURIComponent(fileId), name:saveName(file.name)}),
+   platform:shared => ({
+     dev:() => { throw Error('Dev reload is a desktop feature. The web client reloads from the server.'); },
+     status:() => ({...shared.status(), web:{version, watch:live}}),
+diff --git a/changelog/2027-01-01-markdown-attachments.md b/changelog/2027-01-01-markdown-attachments.md
+new file mode 100644
+index 0000000..6ab339c
+--- /dev/null
++++ b/changelog/2027-01-01-markdown-attachments.md
+@@ -0,0 +1 @@
++Open Markdown attachments in Jetstream, edit the source, preview changes and save a copy.

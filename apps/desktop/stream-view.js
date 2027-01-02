@@ -53,8 +53,18 @@ const liveStream = {
   project(state,id) {if(id!==this.id)return state.items;state.streamRecord=this.record;return this.record.visible(state.items);},
   hydrated() {conversationControls.paintSoon();this.needsCommit=true;this.revision++;this.health();if (this.dirty || this.record.live.size || this.record.committed.size) this.schedule();if(typeof readState!=='undefined')readState.schedule();},
   schedule() {this.dirty = true;if (!this.timer) this.timer = setTimeout(()=>{this.timer=null;this.render().catch(()=>{this.dirty=false;});},100);},
+  preview(call) {return [...$('entries').children].find(node=>node.dataset.preview===call);},
+  landing() {return [...$('entries').children].some(node=>node.typing?.landing);},
+  async landed() {while(this.landing())await new Promise(resolve=>setTimeout(resolve,50));},
+  type(frame) {
+    const node=frame.event==='assistant'&&this.preview(frame.data.callId),item=this.record.live.get(frame.data.callId);
+    if(!node?.typing||!item)return false;
+    node.typing.feed(item.text);
+    return true;
+  },
   async render() {
     if (this.rendering || !thread || thread.id !== this.id) return;
+    if (this.landing()) {this.schedule();return;}
     this.rendering = true; this.dirty = false;
     const token = this.token, revision = this.revision, id = this.id;
     try {
@@ -82,15 +92,17 @@ const liveStream = {
       for (const node of [...entries.children]) if (!node.dataset.preview && !keep.has(node)) node.remove();
       if(referenceControl&&document.activeElement===document.body)restoreReferenceFocus(referenceControl);
       for (const [call,item] of this.record.live) {
-        if (!visibleMessage(item)) { [...entries.children].find(node=>node.dataset.preview===call)?.remove(); continue; }
-        let node = [...entries.children].find(n=>n.dataset.preview === call);
+        if (!visibleMessage(item)) { this.preview(call)?.remove(); continue; }
+        let node = this.preview(call);
         if (!node) {
           node = document.createElement('article'); node.dataset.preview=call; node.dataset.messageId=item.id; node.dataset.role='assistant';node.dataset.source=item.source;
-          const header=document.createElement('header'); const role=document.createElement('span'),status=document.createElement('span');role.className='message-role';role.textContent=item.source==='tool'?'TOOL':'AI';status.className='send-status';status.textContent=item.source==='tool'?'live summary':'writing · source preview';header.append(role,status);
-          const body=document.createElement('div');body.className='markdown stream-source';const pre=document.createElement('pre');body.append(pre);node.append(header,window.ConversationBuffer?.wrapTool(body,item,id) ?? body);entries.append(node);
+          const header=document.createElement('header'); const role=document.createElement('span'),status=document.createElement('span');role.className='message-role';role.textContent=item.source==='tool'?'TOOL':'AI';status.className='send-status';if(item.source==='tool'){status.textContent='live summary';header.append(role,status);}
+          else {const menu=document.createElement('span');menu.className='message-menu';menu.textContent='⋯';menu.setAttribute('aria-hidden','true');header.append(role,timeLabel(new Date()),menu);}
+          const body=document.createElement('div');body.className='markdown';if(item.source==='tool'){body.classList.add('stream-source');body.append(document.createElement('pre'));}node.append(header,window.ConversationBuffer?.wrapTool(body,item,id) ?? body);entries.append(node);
+          if(item.source==='assistant')node.typing=window.richText.live(node,body);
         }
-        const pre=node.querySelector('pre');
-        if (pre.textContent !== item.text) pre.textContent=item.text;
+        if(node.typing)node.typing.feed(item.text);
+        else {const pre=node.querySelector('pre');if(pre.textContent!==item.text)pre.textContent=item.text;}
         window.ConversationBuffer?.updateTool(node,item);
       }
       window.ConversationBuffer?.group();
@@ -156,14 +168,17 @@ client.onStream(batch=>{
     workActivity.observed(batch.id,frame);
     liveStream.phase?.accept(frame);
     if(frame.event==='agent')approvalBar.accept(batch.id,frame.data);
-    if(frame.event==='transcript')liveStream.needsCommit=true;
+    if(frame.event==='transcript'){
+      liveStream.needsCommit=true;
+      if(frame.data.source==='assistant'&&frame.data.callId)liveStream.preview(frame.data.callId)?.typing?.finish(frame.data.text);
+    }
     if(frame.event==='transcript' && typeof readState!=='undefined')readState.committed(batch.id,frame);
     if (frame.event==='connection') {
       liveStream.state=frame.data.state;liveStream.health();
       if(liveStream.suppressesPolling() && !messageState.next && messageState.started && messageState.caughtUp)scheduleMessages();
       else if(['polling','offline','reconnecting','limited','complete'].includes(liveStream.state) && messageState.started && !messageState.next && !messageBusy && !messagesDueWithin(15000))scheduleMessages(15000);
     }
-    changed=liveStream.record.accept(frame)||changed;
+    changed=liveStream.record.accept(frame)&&!liveStream.type(frame)||changed;
     liveStream.observe(frame);
   }
   outbox.render();

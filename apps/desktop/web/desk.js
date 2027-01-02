@@ -56,7 +56,7 @@
     if (name === 'providerInfo' && !providerContext) providerContext = result.value;
     return withPlatform(result.value);
   };
-  const providerMethods = {info:'providerInfo', workspace:'workspace', workspaceSettings:'workspaceConfig', saveWorkspaceSettings:'saveWorkspaceConfig', taskBoard:'taskBoard', saveTaskBoard:'saveTaskBoard', projects:'projects', conversations:'threads', content:'messages', send:'send', models:'models', creationOptions:'creationOptions', createConversation:'createThread', createCaptain:'createCaptain', metadata:'conversationMetadata', capacity:'capacity', usage:'usage', readState:'threadReadState', markRead:'threadReceipt', manage:'threadAction',messageAction:'messageAction', reference:'referenceContext', resolveLink:'resolveLink', agents:'agentList', answer:'answerApproval', activity:'activity', stream:'stream', ack:'streamAck', cancelContent:'cancelMessages'};
+  const providerMethods = {info:'providerInfo', workspace:'workspace', workspaceSettings:'workspaceConfig', saveWorkspaceSettings:'saveWorkspaceConfig', taskBoard:'taskBoard', saveTaskBoard:'saveTaskBoard', projects:'projects', conversations:'threads', content:'messages', send:'send', models:'models', creationOptions:'creationOptions', createConversation:'createThread', createCaptain:'createCaptain', metadata:'conversationMetadata', capacity:'capacity', usage:'usage', readState:'threadReadState', markRead:'threadReceipt', manage:'threadAction',messageAction:'messageAction', reference:'referenceContext', resolveLink:'resolveLink',agents:'agentList',answer:'answerApproval', pulls:'pullRequests', pullDiff:'pullRequestDiff', activity:'activity', stream:'stream', ack:'streamAck', cancelContent:'cancelMessages'};
   const providerInvoke = operation => async (...args) => {
     try {
       if (operation === 'providerInfo') return {value:await invoke(operation)()};
@@ -215,18 +215,20 @@
     const state = await notifyPermission(false);
     if (state !== 'granted') return state;
     let item;
-    try { item = new Notification(title, {body, tag:'jetstream ' + threadId, silent:true, icon:'web/icon.svg'}); } catch { return 'unsupported'; }
+    try { item = new Notification(title, {body, tag:'jetstream ' + threadId, silent:true, icon:'web/icon-192.png'}); } catch { return 'unsupported'; }
     item.onclick = () => { window.focus(); item.close(); dispatch('notification', threadId); };
     return state;
   };
   const mediaInvoke = invoke('media');
-  const media = async (id, fileId, action) => {
-    const result = await mediaInvoke(id, fileId, action);
+  const media = async (id, fileId, action, ...args) => {
+    const result = await mediaInvoke(id, fileId, action, ...args);
     if (action !== 'save') return result;
-    const link = document.createElement('a'); link.href = result.download; link.download = result.name; document.body.append(link); link.click(); link.remove();
-    return {saved:true};
+    const url = result.download ?? URL.createObjectURL(new Blob([args[0]], {type:'text/markdown;charset=utf-8'}));
+    const link = document.createElement('a'); link.href = url; link.download = result.name; document.body.append(link); link.click(); link.remove();
+    if (!result.download) setTimeout(()=>URL.revokeObjectURL(url), 60000);
+    return {saved:true,downloaded:true};
   };
-  const methods = ['changelog','workspaceConfig','saveWorkspaceConfig','taskBoard','saveTaskBoard','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','messageAction','dev','conversationMetadata','capacity','providerLimits','usage','hostStats','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig','providerInfo','agentList','answerApproval','creationOptions','createCaptain'];
+  const methods = ['changelog','pullRequests','pullRequestDiff','workspaceConfig','saveWorkspaceConfig','taskBoard','saveTaskBoard','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','messageAction','dev','conversationMetadata','capacity','providerLimits','usage','hostStats','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig','providerInfo','agentList','answerApproval','creationOptions','createCaptain'];
   const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, notifyPermission, notify, media,
     provider:{...Object.fromEntries(Object.entries(providerMethods).map(([name, operation]) => [name, providerInvoke(operation)])), onStream:listen('stream')},
     onStream:listen('stream'), onConfig:listen('config'), onZoom:listen('zoom'), onDev:listen('dev'), onNotification:listen('notification'), web};

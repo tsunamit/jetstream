@@ -11,6 +11,7 @@ for (const [name,prefix] of [['write','w'],['quit','q'],['wq','wq'],['xit','x']]
 }
 Vim.defineAction('writeAndQuit',cm=>{editorCommand(cm,'wq');});Vim.mapCommand('ZZ','action','writeAndQuit',{},{context:'normal'});
 Vim.defineAction('quitWithoutWriting',cm=>{editorCommand(cm,'quit',true);});Vim.mapCommand('ZQ','action','quitWithoutWriting',{},{context:'normal'});
+Vim.defineEx('preview','pre',cm=>{if(cm.cm6.dom.closest('#markdown-editor'))editorCommand(cm,'preview');});
 for (const [name,prefix] of [['read','r'],['edit','e'],['source','so'],['javascript','javascript'],['js','js'],['lua','lua'],['shell','sh'],['terminal','ter'],['file','f'],['saveas','sav']]) {
   Vim.defineEx(name,prefix,(cm,params) => {if(name==='edit'&&cm.cm6.dom.closest('#settings-file-editor')&&!params.args?.some(arg=>arg!=='!'))editorCommand(cm,name,/^\s*!/.test(params.argString||''));else document.getElementById('notice').textContent='Unavailable: this composer has no files, shell or scripts.';});
 }

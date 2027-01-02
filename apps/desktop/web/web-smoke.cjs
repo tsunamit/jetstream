@@ -50,6 +50,14 @@ async function latency(page, key, changed) {
   try {
     await waitForHost();
     assert.equal((await fetch(base + 'main.cjs')).status, 404);
+    const icons = JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.webmanifest'), 'utf8')).icons.map(icon => 'web/' + icon.src);
+    const linked = [...(await (await fetch(base)).text()).matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"/g)].map(match => match[1]);
+    assert.equal(linked.length, 2);
+    for (const icon of [...icons, ...linked]) {
+      const response = await fetch(base + icon);
+      assert.equal(response.status, 200, icon);
+      assert.match(response.headers.get('content-type'), /^image\//, icon);
+    }
     assert.equal((await fetch(base + 'desk/status', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{"args":[]}'})).status, 403);
     assert.equal((await fetch(base + 'desk/status', {method:'POST', headers:{'Content-Type':'application/json', 'X-Jetstream-Desk':'1', Origin:'https://evil.example'}, body:'{"args":[]}'})).status, 403);
     assert.equal((await fetch(base + 'desk/status', {method:'POST', headers:{'Content-Type':'application/json', 'X-Jetstream-Desk':'1', 'Sec-Fetch-Site':'cross-site'}, body:'{"args":[]}'})).status, 403);
@@ -63,6 +71,7 @@ async function latency(page, key, changed) {
     let now = await state(page);
     assert.equal(now.open, 0);
     const firstTitle = now.title;
+    assert.equal(await page.evaluate(() => document.getAnimations().filter(item => item.animationName?.startsWith('start-mark')).length), 0, 'the start mark stops once a thread is open');
 
     results.treeMoveMs = await latency(page, 'j', () => document.querySelectorAll('#threads button')[1] === document.activeElement);
     now = await state(page);
