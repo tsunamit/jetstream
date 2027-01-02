@@ -206,7 +206,6 @@ function chatSelected() {
 function chatMove(motion,count=1) {
   const origin = chatPosition;
   let panned = false;
-  window.ConversationBuffer?.pause();
   const projection = chatText(), {text} = projection;
   if(['Down','Up'].includes(motion)) {
     for(let index=0;index<count;index++){
@@ -223,6 +222,7 @@ function chatMove(motion,count=1) {
   chatPosition = chatOffset(projection,chatPosition,['Left','BackWord','Up','Start','First'].includes(motion));
   paintChat(); keyboardMode();
   if (chatAnchor === null && (motion === 'Last' || motion === 'Down' && chatPosition === origin && !panned)) window.ConversationBuffer?.follow();
+  else window.ConversationBuffer?.navigated();
 }
 function chatVisual(line = false) {
   if (chatAnchor !== null && chatLineVisual === line) cancelChatVisual();
@@ -269,20 +269,20 @@ function pasteIntoReply() {
   composer.key('p'); composer.view.focus(); keyboardMode();
 }
 function chatMessage(delta) {
-  window.ConversationBuffer?.pause();
   const {pieces} = chatText();
   const starts = [...new Set(pieces.map(p => p.node.nodeType === Node.TEXT_NODE ? p.node.parentElement.closest('article') : p.node.closest('article')))].map(article => pieces.find(p => article.contains(p.node))?.start).filter(p => p !== undefined);
   chatPosition = delta > 0 ? starts.find(p => p > chatPosition) ?? chatPosition : starts.filter(p => p < chatPosition).at(-1) ?? 0;
   paintChat(); keyboardMode();
+  window.ConversationBuffer?.navigated();
 }
 function findChat(delta) {
-  window.ConversationBuffer?.pause();
   if (!chatQuery) return false;
   const text = chatText().text.toLocaleLowerCase(), query = chatQuery.toLocaleLowerCase();
   let next = delta > 0 ? text.indexOf(query,chatPosition + 1) : text.lastIndexOf(query,chatPosition - 1);
   if (next < 0) next = delta > 0 ? text.indexOf(query) : text.lastIndexOf(query);
   if (next < 0) { $('chat-search-status').textContent = 'No matches in loaded messages.'; say('No matches in loaded messages.'); return false; }
   $('chat-search').close(); $('conversation').focus(); chatPosition = next; paintChat();
+  window.ConversationBuffer?.navigated();
   keyboardMode();return true;
 }
 function openChatSearch() { clearKeySequence(); $('chat-query').value = chatQuery; $('chat-search-status').textContent = 'Search loaded visible text. Collapsed tool output is excluded; expand it to search its contents.'; $('chat-search').showModal(); $('chat-query').focus(); }
@@ -416,10 +416,7 @@ $('chat-copy').onclick = () => yank(true).catch(fail);
 draft.addEventListener('input',keyboardMode);
 draft.addEventListener('select',keyboardMode);
 document.addEventListener('focusin', event => {
-  if (['conversation','transcript'].includes(event.target.id)) {
-    if (draft.contains(event.relatedTarget)) window.ConversationBuffer?.pause();
-    reconcileChatCursor();
-  }
+  if (['conversation','transcript'].includes(event.target.id)) reconcileChatCursor();
   paintChat(false);
   keyboardMode();
 });
