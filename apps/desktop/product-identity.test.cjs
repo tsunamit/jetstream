@@ -67,6 +67,7 @@ test('package metadata and launchers use Jetstream without changing bundle or si
   assert.equal(metadata.productName,'Jetstream');
   assert.match(metadata.scripts.pack,/electron-packager \. 'Jetstream'/);
   assert.match(metadata.scripts.pack,/--app-bundle-id=local\.ryan\.capy-terminal(?: |$)/);
+  assert.match(metadata.scripts.pack,/--icon=assets\/icon\.icns /);
   assert.match(metadata.scripts.postpack,/codesign --force --deep --sign - 'dist\/Jetstream-darwin-arm64\/Jetstream\.app'/);
   const launcher = await fs.readFile(path.join(__dirname,'Jetstream Dev.command'),'utf8');
   assert.match(launcher,/exec node dev-launch\.cjs/);

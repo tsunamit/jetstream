@@ -58,11 +58,11 @@ const desk = createDesk({
 const {provider} = desk;
 const pageId = value => /^[a-f0-9-]{36}$/.test(value) ? value : '';
 
-const types = {'.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.json':'application/manifest+json', '.html':'text/html; charset=utf-8', '.woff2':'font/woff2', '.wav':'audio/wav'};
+const types = {'.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.png':'image/png', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.json':'application/manifest+json', '.html':'text/html; charset=utf-8', '.woff2':'font/woff2', '.wav':'audio/wav'};
 const security = {'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer', 'X-Frame-Options':'DENY', 'Cross-Origin-Opener-Policy':'same-origin'};
 function staticPath(pathname) {
   const name = decodeURIComponent(pathname.slice(1));
-  if (/^web\/(desk\.js|web\.css|manifest\.webmanifest|icon\.svg)$/.test(name)) return path.join(__dirname, name.slice(4));
+  if (/^web\/(desk\.js|web\.css|manifest\.webmanifest|favicon\.ico|(icon-192|icon-512|icon-maskable-512|apple-touch-icon)\.png)$/.test(name)) return path.join(__dirname, name.slice(4));
   if (/^assets\/[a-z0-9-]+\.png$/.test(name)) return path.join(root, name);
   if (/^fonts\/[a-z0-9-]+\.woff2$/.test(name)) return path.join(root, name);
   if (/^sounds\/[a-z0-9-]+\.wav$/.test(name)) return path.join(root, name);
@@ -74,7 +74,7 @@ async function page() {
   const html = await fsp.readFile(path.join(root, 'index.html'), 'utf8');
   return html
     .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '<meta http-equiv="Content-Security-Policy" content="' + csp.replace("; frame-ancestors 'none'", '') + '">')
-    .replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">\n  <meta name="apple-mobile-web-app-capable" content="yes">\n  <meta name="mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-title" content="Jetstream">\n  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n  <meta name="theme-color" content="#151819">\n  <link rel="manifest" href="web/manifest.webmanifest">\n  <link rel="icon" href="web/icon.svg">\n  <link rel="apple-touch-icon" href="web/icon.svg">')
+    .replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">\n  <meta name="apple-mobile-web-app-capable" content="yes">\n  <meta name="mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-title" content="Jetstream">\n  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n  <meta name="theme-color" content="#151819">\n  <link rel="manifest" href="web/manifest.webmanifest" crossorigin="use-credentials">\n  <link rel="icon" href="web/favicon.ico" sizes="16x16 32x32 48x48">\n  <link rel="apple-touch-icon" href="web/apple-touch-icon.png">')
     .replace('<link rel="stylesheet" href="workspace-theme.css">', '<link rel="stylesheet" href="workspace-theme.css">\n  <link rel="preload" href="fonts/iosevka-roomy-400-normal.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="web/web.css">\n  <script src="web/desk.js"></script>');
 }
 function sameOrigin(request) {

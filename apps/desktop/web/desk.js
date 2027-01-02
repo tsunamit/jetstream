@@ -215,7 +215,7 @@
     const state = await notifyPermission(false);
     if (state !== 'granted') return state;
     let item;
-    try { item = new Notification(title, {body, tag:'jetstream ' + threadId, silent:true, icon:'web/icon.svg'}); } catch { return 'unsupported'; }
+    try { item = new Notification(title, {body, tag:'jetstream ' + threadId, silent:true, icon:'web/icon-192.png'}); } catch { return 'unsupported'; }
     item.onclick = () => { window.focus(); item.close(); dispatch('notification', threadId); };
     return state;
   };

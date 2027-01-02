@@ -452,6 +452,7 @@ function displayThread(item, savedMessages) {
   before = null;
   $('thread-code').textContent = item?.code || item?.id || 'WORKSPACE';
   $('title').textContent = item ? titleOf(item) : 'Open a thread';
+  $('start-mark').hidden = Boolean(item);
   conversationControls.select(item);
   for (const button of $('threads').querySelectorAll('button')) {
     if (button.dataset.id === item?.id) button.setAttribute('aria-current', 'true');
