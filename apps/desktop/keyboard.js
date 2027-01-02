@@ -307,7 +307,7 @@ document.addEventListener('keydown', event => {
   if(dialog===referenceDialog && dialog) {
     const token=Keymaps.eventKey(event);
     const binding=keyBindings.find(b=>['back','forward'].includes(b.id)&&b.keys.length===1&&b.keys[0]===token);
-    if(binding){event.preventDefault();runKeyAction(binding.id);return;}
+    if(binding){event.preventDefault();if(dialog.classList.contains('markdown-viewer')){if(binding.id==='back')dialog.requestClose();return;}runKeyAction(binding.id);return;}
   }
   if(event.key==='Escape'&&layoutView.drag){event.preventDefault();layoutView.finish(true);clearKeySequence();return;}
   if(scope==='separator'){layoutView.key(event);if(event.defaultPrevented){clearKeySequence();return;}}

@@ -111,6 +111,7 @@
       offset++;
     }
   }
-  const api = {id,openable,url,resolve,entity,tokens,decorate};
+  const isMarkdown = file => /\.(md|markdown)$/i.test(file.name || '') || /^text\/(?:x-)?markdown\s*(;|$)/i.test(file.mediaType || '');
+  const api = {id,openable,url,resolve,entity,tokens,decorate,isMarkdown};
   if (typeof module !== 'undefined') module.exports=api; else root.ReferenceTargets=api;
 })(globalThis);

@@ -41,7 +41,7 @@ const desk = createDesk({
   directory:dataDirectory,
   restart:'Restart the web host',
   publish:(batch, page) => pages.get(page)?.write('event: stream\ndata: ' + JSON.stringify(batch) + '\n\n'),
-  saveFile:({id, fileId, file}) => ({download:'/desk/download?id=' + encodeURIComponent(id) + '&file=' + encodeURIComponent(fileId), name:saveName(file.name)}),
+  saveFile:({id, fileId, file, edited}) => ({download:edited ? null : '/desk/download?id=' + encodeURIComponent(id) + '&file=' + encodeURIComponent(fileId), name:saveName(file.name)}),
   platform:shared => ({
     dev:() => { throw Error('Dev reload is a desktop feature. The web client reloads from the server.'); },
     status:() => ({...shared.status(), web:{version, watch:live}}),

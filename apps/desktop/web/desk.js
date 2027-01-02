@@ -220,11 +220,13 @@
     return state;
   };
   const mediaInvoke = invoke('media');
-  const media = async (id, fileId, action) => {
-    const result = await mediaInvoke(id, fileId, action);
+  const media = async (id, fileId, action, ...args) => {
+    const result = await mediaInvoke(id, fileId, action, ...args);
     if (action !== 'save') return result;
-    const link = document.createElement('a'); link.href = result.download; link.download = result.name; document.body.append(link); link.click(); link.remove();
-    return {saved:true};
+    const url = result.download ?? URL.createObjectURL(new Blob([args[0]], {type:'text/markdown;charset=utf-8'}));
+    const link = document.createElement('a'); link.href = url; link.download = result.name; document.body.append(link); link.click(); link.remove();
+    if (!result.download) setTimeout(()=>URL.revokeObjectURL(url), 60000);
+    return {saved:true,downloaded:true};
   };
   const methods = ['changelog','workspaceConfig','saveWorkspaceConfig','taskBoard','saveTaskBoard','workspace','models','createThread','keymaps','saveKeymaps','status','connect','setMode','forgetKey','projects','threads','messages','send','activity','stashDrafts','cancelMessages','referenceContext','stream','streamAck','zoomState','layoutState','saveLayout','threadReceipt','threadReadState','threadAction','messageAction','dev','conversationMetadata','capacity','providerLimits','usage','hostStats','userConfig','reloadConfig','saveConfig','openConfig','migrateToolActivity','migratePreferences','configText','saveConfigText','completeConfig','providerInfo','creationOptions','createCaptain'];
   const surface = {...Object.fromEntries(methods.map(name => [name, invoke(name)])), copyText, openLink, notifyPermission, notify, media,

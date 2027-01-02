@@ -60,7 +60,7 @@ function videoType(bytes) {
 
 function saveName(name) {
   const safe = String(name || 'attachment').replace(/[^a-zA-Z0-9._ -]/g, '_').replace(/^\.+/, '').slice(-120);
-  if (!/\.(txt|md|csv|json|log|html?|pdf|docx|xlsx|pptx|png|jpe?g|gif|webp|zip|wav|mp3|m4a|aac|ogg|flac|mp4|mov|webm)$/i.test(safe)) throw new Error('This file type cannot be saved in this preview.');
+  if (!/\.(txt|md|markdown|csv|json|log|html?|pdf|docx|xlsx|pptx|png|jpe?g|gif|webp|zip|wav|mp3|m4a|aac|ogg|flac|mp4|mov|webm)$/i.test(safe)) throw new Error('This file type cannot be saved in this preview.');
   return safe;
 }
 const isHTML = file => /^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || '');
