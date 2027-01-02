@@ -36,6 +36,38 @@
     return paths;
   });
   const sparkEnds=sparkTrail.map((_,i)=>(i+1)*100);
+  function fleet(captain){
+    const planes=captain?[[2,1],[2,11],[8,3]]:[[6,2],[6,10]];
+    const layer=document.createElement('canvas');
+    layer.width=layer.height=16;
+    const ctx=layer.getContext('2d'),nose=new Path2D(cursor);
+    const sequence=Array.from({length:32},(_,frame)=>{
+      const canvas=layer.cloneNode(),out=canvas.getContext('2d');
+      out.globalCompositeOperation='lighter';
+      planes.forEach(([x,y],i)=>{
+        const lead=i===2,mid=lead?8:y+2,len=Math.min(x,lead?6:4);
+        ctx.clearRect(0,0,16,16);
+        for(let d=0;d<len;d++){
+          const heat=Math.cos((Math.floor(frame/2)+i*5-d)*Math.PI/4);
+          ctx.fillStyle=sparkColors[Math.max(0,Math.min(3,Math.round(2.45-2.1*d/len+.83*heat)))];
+          ctx.fillRect(x-1-d,mid-1,d===0?2:1,2);
+        }
+        ctx.fillStyle=lead?'#c3a3ff':sparkColors[4];
+        if(lead)ctx.fill(nose);
+        else{
+          ctx.fillRect(x,y,1,1);
+          ctx.fillRect(x+1,y+1,3,2);
+          ctx.fillRect(x,y+3,1,1);
+        }
+        const delay=lead?0:(i+1)*200;
+        const dy=(1-Math.cos((frame*50-delay)*Math.PI/800))/2;
+        out.globalAlpha=1-dy;out.drawImage(layer,0,0);
+        out.globalAlpha=dy;out.drawImage(layer,0,1);
+      });
+      return canvas;
+    });
+    return {sequence,ends:sequence.map((_,i)=>(i+1)*50)};
+  }
   const trailRows=[6,7,8,9];
   const embers=[
     [[2,3], [0,7], [4], [0,4,5]],
@@ -73,14 +105,17 @@
   }
   function render(record,elapsed){
     const {host,svg}=record;
-    const {sequence,ends,colors}=record.preview||current;
+    const {sequence,ends,colors}=record.fixed||current;
     const phase=elapsed%ends.at(-1);
     const index=ends.findIndex(end=>phase<end);
     const delay=ends[index]-phase;
     const frame=sequence[index];
     if(record.frame===frame)return delay;
     host.dataset.frame=index;
-    if(colors){
+    if(record.canvas){
+      record.canvas.clearRect(0,0,16,16);
+      record.canvas.drawImage(frame,0,0);
+    }else if(colors){
       if(record.paths?.length!==colors.length){
         record.paths=colors.map(color=>{
           const path=document.createElementNS(svg.namespaceURI,'path');
@@ -132,7 +167,7 @@
   function setStyle(style){
     current=animations[style]||animations['spark-trail'];
     for(const record of hosts.values()){
-      if(record.preview)continue;
+      if(record.fixed)continue;
       if(record.timer){
         clearTimeout(record.timer);
         tick(record);
@@ -149,12 +184,24 @@
       return dot;
     });
   }
-  function mount(host,key='agent-phase',preview){
-    if(hosts.has(host))return;
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 16 16');
-    host.replaceChildren(svg);
-    const record={host,svg,preview:animations[preview],offset:offsetFor(key),visible:false,timer:0};
+  function mount(host,key='agent-phase',style){
+    if(hosts.has(host)){
+      if(hosts.get(host).style===style)return;
+      unmount(host);
+    }
+    const record={host,style,offset:offsetFor(key),visible:false,timer:0};
+    if(style==='escorts'||style==='crew-only'){
+      record.fixed=animations[style]??=fleet(style==='escorts');
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=16;
+      record.canvas=canvas.getContext('2d');
+      host.replaceChildren(canvas);
+    }else{
+      record.fixed=animations[style];
+      record.svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      record.svg.setAttribute('viewBox','0 0 16 16');
+      host.replaceChildren(record.svg);
+    }
     hosts.set(host,record);
     render(record,motion.matches?0:performance.now()+record.offset);
     observer.observe(host);

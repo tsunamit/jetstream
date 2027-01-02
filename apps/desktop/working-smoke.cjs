@@ -108,6 +108,26 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
       assert.deepEqual(await page.evaluate(()=>({x:scrollX,y:scrollY,w:document.documentElement.scrollWidth<=innerWidth,h:document.documentElement.scrollHeight<=innerHeight})),{x:0,y:0,w:true,h:true});
     }
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+    await page.evaluate(()=>{
+      const captain={id:'cap',isCaptain:true,title:'Flight',status:'waiting',hasUnreads:true,projectId:'p'};
+      const threads=['one','two'].map(id=>({id,title:id,parentId:'cap',projectId:'p',status:'working'}));
+      workTree.enabled=true;
+      workTree.config={...WorkTree.defaults(),project:'all',sections:['captains'],mode:'tree'};
+      workTree.state.accept({projects:[{id:'p',name:'Test'}],captains:[captain],threads,activity:[]});
+      workTree.controls();
+      workTree.render();
+    });
+    const captain=page.locator('#threads button[data-id="cap"]');
+    assert.equal(await captain.locator('.fleet:not(.working)[data-frame="0"] canvas').count(),1);
+    assert.equal(await captain.locator('[data-state="waiting"]').count(),1);
+    const corner=await captain.locator('.unread-dot').boundingBox();
+    await page.evaluate(()=>{workTree.state.data.captains[0].status='working';workTree.render();});
+    assert.equal(await captain.locator('.fleet.working canvas').count(),1);
+    assert.deepEqual(await captain.locator('.unread-dot').boundingBox(),corner);
+    await page.evaluate(()=>{workTree.state.updated-=120000;workTree.render();});
+    assert.equal(await captain.locator('.fleet').count(),0);
+    await page.evaluate(()=>{workTree.state.updated=Date.now();workTree.state.data.threads[0].archived=true;workTree.render();});
+    assert.equal(await captain.locator('.working svg').count(),1);
     await page.evaluate(()=>$('open-settings').click());
     await wingtip.check();
     await page.reload();

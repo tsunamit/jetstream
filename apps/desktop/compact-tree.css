@@ -34,8 +34,9 @@
 #threads [data-kind=captain] .thread-meta[data-count]::after { order:1; }
 #threads .tree-pin { order:-1; }
 #threads .unread-label { display:flex; align-items:center; }
-#threads .tree-work-slot .working + .unread-label { position:absolute; top:-2px; right:-1px; }
-#threads .tree-work-slot .working + .unread-label .unread-dot { width:5px; height:5px; }
+#threads .tree-work-slot :is(.working,.fleet) + .unread-label { position:absolute; top:-2px; right:-1px; }
+#threads .tree-work-slot :is(.working,.fleet) + .unread-label .unread-dot { width:5px; height:5px; }
+#threads .fleet canvas { display:block; image-rendering:pixelated; }
 #threads .attention-indicator svg { display:block; width:16px; height:16px; fill:none; stroke:currentColor; }
 #threads button:focus .unread-label { color:var(--hl-comment); }
 #navigator #threads .tree-row[aria-level]::before,
