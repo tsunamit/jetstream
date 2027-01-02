@@ -71,6 +71,7 @@ function button(label, action, scope = () => true) {
 }
 
 const fileKinds = file => ({
+  markdown:ReferenceTargets.isMarkdown(file),
   html:/^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || ''),
   image:/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType),
   audio:/^audio\/[a-z0-9.+-]+$/i.test(file.mediaType || ''),
@@ -251,10 +252,23 @@ const liveRenderer = new marked.Renderer();
 liveRenderer.html = ({text}) => escape(text);
 liveRenderer.image = ({text}) => '<span>' + escape('[Image: ' + (text || 'image') + ']') + '</span>';
 liveRenderer.link = function({tokens}) { return '<a>' + this.parser.parseInline(tokens) + '</a>'; };
-function liveFragment(text) {
+const documentRenderer = new marked.Renderer();
+documentRenderer.html = liveRenderer.html;
+documentRenderer.image = liveRenderer.image;
+documentRenderer.checkbox = ({checked}) => checked ? '☑ ' : '☐ ';
+documentRenderer.link = function({href,tokens}) {
+  const url=httpsURL(href), label=this.parser.parseInline(tokens);
+  return url ? `<a href="${escape(url)}">${label}</a>` : label;
+};
+function liveFragment(text, renderer=liveRenderer) {
   const template = document.createElement('template');
-  template.innerHTML = sanitizeMarkdown(marked.parse(text, {...markdownOptions, renderer:liveRenderer}));
+  template.innerHTML = sanitizeMarkdown(marked.parse(text, {...markdownOptions, renderer}));
   const {content} = template;
+  for(const link of content.querySelectorAll('a[href]')) {
+    const url=link.href;
+    link.removeAttribute('href');
+    referenceNavigation.bind(link,{kind:'external',url});
+  }
   for (const node of [...content.childNodes]) if (node.nodeType === Node.TEXT_NODE && !node.data.trim()) node.remove();
   for (const pre of content.querySelectorAll('pre')) codeBlock(pre, button);
   for (const table of content.querySelectorAll('table')) scrollable(table,'Table · scroll with arrow keys');
@@ -419,4 +433,4 @@ async function render(item, threadId, scope = () => true) {
   for(const table of root.querySelectorAll('table'))scrollable(table,'Table · scroll with arrow keys');
   return window.ConversationBuffer.wrapTool(root, item, threadId);
 }
-window.richText = {render,scrollable,live};
+window.richText = {render,scrollable,live,markdownFragment:text=>liveFragment(text,documentRenderer)};

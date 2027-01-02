@@ -35,7 +35,8 @@ const entries = [
     '*Sample data, fully offline.* [API documentation](https://docs.capy.ai/api-reference/overview) is available in live mode.'
   ].join('\n\n'), attachments:[
     {file:{fileId:'demo-image',name:'release-preview.png',mediaType:'image/png',sizeBytes:40000,sourcePath:'demo:release-preview'},title:'Release checklist preview'},
-    {file:{fileId:'demo-checklist',name:'release-checklist.txt',mediaType:'text/plain',sizeBytes:90},title:'Release checklist · text copy'}
+    {file:{fileId:'demo-checklist',name:'release-checklist.txt',mediaType:'text/plain',sizeBytes:90},title:'Release checklist · text copy'},
+    {file:{fileId:'demo-markdown',name:'release-checklist.md',mediaType:'text/markdown'}}
   ] }
 ];
 

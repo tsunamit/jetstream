@@ -3,6 +3,7 @@ const path = require('node:path');
 const {capyProvider} = require('./provider-capy.cjs');
 const {ProviderSession, ProviderError, opaque} = require('./provider.cjs');
 const {demo} = require('./demo.cjs');
+const {isMarkdown} = require('./reference-targets.js');
 const {MAX_BYTES, download, videoType, isHTML, isAudio, isVideo, Previews} = require('./media.cjs');
 const changelog = require('./changelog.cjs');
 const {LinkIndex} = require('./link-index.cjs');
@@ -115,6 +116,7 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       if (mock) {
         if (fileId === 'demo-image') return fs.readFile(path.join(__dirname, 'assets/release-preview.png'));
         if (fileId === 'demo-checklist') return Buffer.from('Release checklist\n1. Open the packaged app\n2. Run the smoke tests\n3. Confirm rollback steps\n');
+        if (fileId === 'demo-markdown') return Buffer.from('# Release checklist\n\nRun these checks **before publishing** the new build.\n\n| Check | What to verify |\n| --- | --- |\n| Packaged app | Open the app and start a thread. |\n| Smoke tests | Run `npm run smoke`. |\n| Rollback | Confirm the previous build is available. |\n\n## If a check fails\n\nStop the release. Keep the last known-good build until all three checks pass.\n');
         throw Error('Sample attachment unavailable.');
       }
       const ticket = await provider.call('attachment', id, fileId, signal);
@@ -230,9 +232,20 @@ function createDesk({directory, restart, publish, saveFile, platform, onChange =
       for (const item of page.items) remember(id, item.attachments);
       return page;
     },
-    media: async (id, fileId, action) => {
-      if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','document','audio','video','save'].includes(action)) throw Error('Invalid media request.');
+    media: async (id, fileId, action, edits) => {
+      if (typeof id !== 'string' || typeof fileId !== 'string' || !['preview','auto-preview','document','markdown','audio','video','save'].includes(action)) throw Error('Invalid media request.');
       const {file, load} = attachment(id, fileId);
+      if (action === 'markdown' || action === 'save' && edits !== undefined) {
+        if (!isMarkdown(file)) throw Error('This file is not Markdown.');
+        if (action === 'save') {
+          if (typeof edits !== 'string' || edits.length > 200000) throw Error('Invalid Markdown copy.');
+          const name = (file.name || 'attachment').replace(/\.(md|markdown)$/i,'') + '-copy.md';
+          return saveFile({id, fileId, file:{...file,name}, load:async()=>Buffer.from(edits), edited:true});
+        }
+        const text = new TextDecoder('utf-8',{fatal:true}).decode(await load());
+        if (text.length > 200000) throw Error('Over 200,000 characters. Save the original to read it in full.');
+        return {text};
+      }
       if (action === 'save') return saveFile({id, fileId, file, load});
       if (action === 'document') {
         if (!isHTML(file)) throw Error('This file is not an HTML page.');

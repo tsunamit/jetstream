@@ -131,6 +131,16 @@ body[data-layout] #transcript>:not(#entries){margin-left:var(--content-gutter,24
 :is(#entries,.preview-entries) [data-reference].reference-candidate { color:var(--muted, #a2a7ab); text-decoration-style:dotted; }
 .reference-unavailable { display:block; color:var(--muted, #a2a7ab); }
 .reference-viewer { max-width:min(960px,90vw); }
+.markdown-viewer[open] { display:flex; flex-direction:column; height:84dvh; overflow:hidden; gap:14px; padding:16px; }
+.markdown-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.markdown-tools h2 { flex:1 1 200px; font-size:1em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.markdown-tools button { margin:0; }
+.markdown-viewer > :is(.markdown,textarea) { flex:1; min-height:0; width:100%; overflow:auto; background:var(--bg); padding:clamp(12px,3vw,36px); line-height:1.65; border:1px solid var(--line); }
+.markdown-viewer textarea { max-height:none; resize:none; font:inherit; color:var(--ink); }
+.markdown-viewer .markdown h1 { font-size:1.55em !important; }
+.markdown-viewer .markdown h2 { font-size:1.25em !important; }
+.markdown-viewer > p { margin:0; color:var(--muted); font-size:.9em; }
+.markdown-viewer button[hidden] { display:none; }
 .reference-viewer.page-viewer[open] { width:min(1280px,96vw); max-width:none; height:92vh; max-height:none; display:flex; flex-direction:column; gap:8px; overflow:hidden; }
 .reference-viewer.diagram-viewer[open] { width:min(1600px,96vw); max-width:none; max-height:94vh; }
 .diagram-viewer .diagram { height:72vh; box-sizing:border-box; margin-top:12px; }

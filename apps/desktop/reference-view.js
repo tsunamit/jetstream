@@ -135,6 +135,75 @@ function showPage(dialog,status,html,label) {
   dialog.classList.add('page-viewer');
   dialog.append(frame);
 }
+function showMarkdown({dialog, heading, close, status, save, target, valid, text}) {
+  const toolbar=document.createElement('div'), toggle=document.createElement('button');
+  const preview=document.createElement('div'), editor=document.createElement('textarea');
+  const discard=document.createElement('button');
+  toolbar.className='markdown-tools';
+  preview.className='markdown';
+  preview.tabIndex=0;
+  editor.setAttribute('aria-label','Markdown source');
+  editor.value=text;
+  editor.setSelectionRange(0,0);
+  editor.hidden=discard.hidden=true;
+  let saved=editor.value;
+  const hint='Save a copy to keep your edits. The attachment stays unchanged.';
+  status.textContent=hint;
+  const render=()=>{
+    try {
+      if(editor.value.length>200000)throw Error('Preview supports up to 200,000 characters.');
+      preview.replaceChildren(richText.markdownFragment(editor.value));
+      return true;
+    } catch(error) {
+      status.textContent='Could not preview Markdown. '+error.message;
+      return false;
+    }
+  };
+  if(!render())return;
+  toggle.textContent='Edit';
+  toggle.onclick=()=>{
+    if(!editor.hidden && !render())return;
+    preview.hidden=editor.hidden;
+    editor.hidden=!preview.hidden;
+    toggle.textContent=editor.hidden?'Edit':'Preview';
+    (editor.hidden?preview:editor).focus();
+  };
+  editor.oninput=()=>{
+    discard.hidden=true;
+    status.textContent=editor.value===saved?hint:'Unsaved changes';
+  };
+  save.textContent='Save a copy…';
+  save.onclick=async()=>{
+    const copy=editor.value;
+    save.disabled=true;
+    try {
+      const result=await desk.media(target.threadId,target.fileId,'save',copy);
+      if(!valid())return;
+      if(result.canceled){status.textContent='Save canceled.';return;}
+      saved=copy;
+      discard.hidden=true;
+      status.textContent=editor.value!==saved?'Unsaved changes':result.downloaded?'Download started.':'Copy saved.';
+    }catch(error){status.textContent='Could not save a copy. '+error.message;}
+    finally{save.disabled=false;}
+  };
+  discard.textContent='Discard changes';
+  const leave=close.onclick;
+  discard.onclick=leave;
+  close.onclick=()=>{
+    if(editor.value===saved)return leave();
+    status.textContent='Save a copy or discard your changes before closing.';
+    discard.hidden=false;
+  };
+  dialog.oncancel=event=>{event.preventDefault();close.click();};
+  dialog.onkeydown=event=>{
+    if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save.click();}
+  };
+  close.textContent='Close';
+  dialog.classList.add('markdown-viewer');
+  toolbar.append(heading,toggle,save,close);
+  dialog.replaceChildren(toolbar,preview,editor,status,discard);
+  preview.focus();
+}
 async function showReferenceView(target, preview = false) {
   const restore=preview ? globalThis.imagePreviewReturn?.() : null;
   closeReferenceView();
@@ -168,6 +237,14 @@ async function showReferenceView(target, preview = false) {
   const save=document.createElement('button');save.type='button';save.textContent='Save file…';
   save.onclick=async()=>{save.disabled=true;try{const result=await desk.media(target.threadId,target.fileId,'save');if(valid())status.textContent=result.canceled?'Save canceled.':'Saved.';}catch(error){if(valid())status.textContent='Could not save this file. '+error.message;}finally{save.disabled=false;}};
   dialog.append(save);
+  if (target.markdown) {
+    status.textContent='Loading Markdown…';
+    try {
+      const {text}=await desk.media(target.threadId,target.fileId,'markdown');
+      if(valid())showMarkdown({dialog,heading,close,status,save,target,valid,text});
+    } catch(error) {if(valid())status.textContent='Could not open Markdown. '+error.message;}
+    return;
+  }
   if (target.html) {
     status.textContent='Loading page…';
     try {
