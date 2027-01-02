@@ -135,10 +135,57 @@ function showPage(dialog,status,html,label) {
   dialog.classList.add('page-viewer');
   dialog.append(frame);
 }
+let markdownSidecar=null;
+async function openMarkdownSidecar(target) {
+  if(markdownSidecar){
+    const current=markdownSidecar.target;
+    if(current.threadId===target.threadId&&current.fileId===target.fileId)return markdownSidecar.focus();
+    if(markdownSidecar.dirty()){
+      markdownSidecar.focus();
+      markdownSidecar.close.click();
+      return;
+    }
+    markdownSidecar.remove(false);
+  }
+  const dialog=document.createElement('div'), heading=document.createElement('h2');
+  const close=document.createElement('button'), save=document.createElement('button'), status=document.createElement('p');
+  dialog.id='markdown-sidecar';
+  dialog.dataset.workspacePane='markdown';
+  dialog.setAttribute('role','complementary');
+  dialog.setAttribute('aria-label',target.label||'Markdown');
+  heading.textContent=target.label||'Markdown';
+  close.textContent='Close';
+  status.setAttribute('role','status');
+  status.textContent='Loading Markdown…';
+  const valid=()=>markdownSidecar?.dialog===dialog;
+  const remove=(restore=true)=>{
+    if(!valid())return;
+    markdownSidecar=null;
+    dialog.dispatchEvent(new Event('close'));
+    dialog.remove();
+    layoutView.apply();
+    if(restore)focusWindow('conversation');
+  };
+  markdownSidecar={dialog,target,close,remove,dirty:()=>false,focus:()=>close.focus()};
+  close.onclick=()=>remove();
+  dialog.append(heading,close,status);
+  document.querySelector('main').append(dialog);
+  layoutView.apply();
+  close.focus();
+  try {
+    const {text}=await desk.media(target.threadId,target.fileId,'markdown');
+    if(valid())showMarkdown({dialog,heading,close,status,save,target,valid,text});
+  }catch(error){if(valid())status.textContent='Could not open Markdown. '+error.message;}
+}
 function showMarkdown({dialog, heading, close, status, save, target, valid, text}) {
   const toolbar=document.createElement('div'), toggle=document.createElement('button');
   const preview=document.createElement('div'), editor=document.createElement('div');
   const mode=document.createElement('span');
+  const panes=document.createElement('div'), split=document.createElement('button');
+  panes.className='markdown-panes';
+  panes.append(editor,preview);
+  preview.setAttribute('aria-label','Markdown preview');
+  let live=false, refresh, prefixTimer, prefix='', previewCommand=false;
   const discard=document.createElement('button');
   toolbar.className='markdown-tools';
   preview.className='markdown';
@@ -149,16 +196,24 @@ function showMarkdown({dialog, heading, close, status, save, target, valid, text
     discard.hidden=true;
     status.textContent='';
     draw();
+    if(live){
+      clearTimeout(refresh);
+      refresh=setTimeout(()=>{if(live&&valid())render();},100);
+    }
   },{inputId:'markdown-input',label:()=>'Markdown source',placeholder:()=>'',lineNumbers:true,limit:200000});
   const source=()=>vim.view?editor.value:text;
   let saved=text;
+  markdownSidecar.dirty=()=>source()!==saved;
+  markdownSidecar.focus=()=> (editor.hidden?preview:editor).focus();
+  status.textContent='';
   function draw() {
-    mode.textContent=(editor.hidden?'PREVIEW':vim.mode().toUpperCase())+(source()!==saved?' [+]':'');
-    if(!status.textContent)status.textContent=editor.hidden?'j/k scroll · / search source · e edit · i insert · q close':':preview render · :w save a copy · :wq save and close · :q close';
+    mode.textContent=(editor.hidden||preview.contains(document.activeElement)?'PREVIEW':vim.mode().toUpperCase())+(source()!==saved?' [+]':'');
+    if(!status.textContent)status.textContent=live?'Leader w h/l focus · Leader w c close pane · Leader w o keep only · :w save a copy':
+      'Leader w h chat · '+(editor.hidden?'j/k scroll · e edit · q close':':preview render · :w save a copy · :q close');
   }
   editor.addEventListener('editor-mode-change',draw);
   editor.addEventListener('limit',()=>{status.textContent='200,000 character limit. Change canceled.';});
-  dialog.addEventListener('close',()=>vim.remove('markdown'),{once:true});
+  dialog.addEventListener('close',()=>{clearTimeout(refresh);clearTimeout(prefixTimer);vim.remove('markdown');},{once:true});
   const render=()=>{
     try {
       preview.replaceChildren(richText.markdownFragment(source()));
@@ -169,11 +224,15 @@ function showMarkdown({dialog, heading, close, status, save, target, valid, text
     }
   };
   if(!render())return;
-  toggle.textContent='Edit';
-  toggle.onclick=()=>{
-    if(!editor.hidden && !render())return;
-    preview.hidden=editor.hidden;
-    editor.hidden=!preview.hidden;
+  function layout(view){
+    if(view!=='edit'&&!render())return;
+    live=view==='split';
+    dialog.classList.toggle('markdown-split',live);
+    layoutView.schedule();
+    preview.hidden=view==='edit';
+    editor.hidden=view==='preview';
+    split.textContent=live?'Close preview':'Live split';
+    toggle.hidden=live;
     toggle.textContent=editor.hidden?'Edit':'Preview';
     if(editor.hidden)preview.focus();
     else {
@@ -186,9 +245,14 @@ function showMarkdown({dialog, heading, close, status, save, target, valid, text
     }
     status.textContent='';
     draw();
-  };
+  }
+  toggle.textContent='Edit';
+  toggle.onclick=()=>layout(editor.hidden?'edit':'preview');
+  split.textContent='Live split';
+  split.onclick=()=>layout(live?'edit':'split');
+  panes.addEventListener('focusin',draw);
   save.textContent='Save a copy…';
-  const write=async(quit=false)=>{
+  const write=async(quit=false,fromPreview=false)=>{
     if(save.disabled)return;
     const copy=source();
     save.disabled=true;
@@ -200,7 +264,7 @@ function showMarkdown({dialog, heading, close, status, save, target, valid, text
       discard.hidden=true;
       status.textContent=source()!==saved?'Unsaved changes':result.downloaded?'Download started.':'Copy saved.';
       draw();
-      if(quit && source()===saved)leave();
+      if(quit && source()===saved)closePane(fromPreview);
     }catch(error){status.textContent='Could not save a copy. '+error.message;}
     finally{save.disabled=false;}
   };
@@ -210,20 +274,56 @@ function showMarkdown({dialog, heading, close, status, save, target, valid, text
   discard.onclick=leave;
   close.onclick=()=>{
     if(source()===saved)return leave();
+    if(!dialog.contains(document.activeElement))markdownSidecar.focus();
     status.textContent='Unsaved changes. :w saves a copy · :q! discards.';
     discard.hidden=false;
   };
+  function closePane(fromPreview,force=false){
+    if(live)layout(fromPreview?'edit':'preview');
+    else if(force)leave();
+    else close.click();
+  }
   editor.addEventListener('editor-command',event=>{
     event.preventDefault();
     const {name,bang}=event.detail;
+    const fromPreview=previewCommand;
+    previewCommand=false;
     setTimeout(()=>{
       if(!valid())return;
-      if(name==='preview')toggle.click();
-      else if(name==='quit')bang?leave():close.click();
-      else if(name==='xit' && source()===saved)leave();
-      else write(name!=='write');
+      if(name==='preview')layout('preview');
+      else if(name==='vsplit')layout('split');
+      else if(name==='only')layout(fromPreview?'preview':'edit');
+      else if(name==='quit'||name==='close')closePane(fromPreview,bang);
+      else if(name==='xit' && source()===saved)closePane(fromPreview);
+      else write(name!=='write',fromPreview);
     });
   });
+  dialog.addEventListener('keydown',event=>{
+    const fromPreview=preview.contains(event.target);
+    if(!fromPreview&&!vim.prompt())previewCommand=false;
+    if(event.isComposing||event.metaKey||event.altKey||event.defaultPrevented||editor.contains(event.target)&&(vim.prompt()||!vim.idle()))return;
+    if(event.target.closest('button')&&event.key===' ')return;
+    const key=Keymaps.eventKey(event);
+    if(['Control','Shift','Alt','Meta'].includes(event.key))return;
+    const leader=Keymaps.parse(keyConfig.leader,'',keyMac)[0];
+    const previous=prefix;
+    prefix='';
+    clearTimeout(prefixTimer);
+    if(previous==='window'){
+      if(key==='v')layout('split');
+      else if(key==='c'||key==='q')closePane(fromPreview);
+      else if(key==='o'&&live)layout(fromPreview?'preview':'edit');
+      else if((key==='h'||key==='w')&&(!live||!fromPreview))focusWindow('conversation');
+      else if(live&&['h','l','w'].includes(key))(key==='l'?preview:editor).focus();
+    }else if(key==='C:h'&&(!live||!fromPreview))focusWindow('conversation');
+    else if(live&&(key==='C:h'||key==='C:l'))(key==='C:h'?editor:preview).focus();
+    else if(previous==='leader'&&key==='w'||key==='C:w')prefix='window';
+    else if(key===leader)prefix='leader';
+    else return;
+    if(prefix)prefixTimer=setTimeout(()=>{prefix='';},keyConfig.timeout);
+    event.preventDefault();
+    event.stopPropagation();
+  },true);
   let pendingG=false;
   preview.onkeydown=event=>{
     if(event.metaKey||event.altKey||event.isComposing)return;
@@ -234,26 +334,30 @@ function showMarkdown({dialog, heading, close, status, save, target, valid, text
     else if(key==='G')preview.scrollTop=preview.scrollHeight;
     else if(key==='j'||key==='k')preview.scrollTop+=(key==='j'?1:-1)*parseFloat(getComputedStyle(preview).lineHeight);
     else if(key==='Ctrl-d'||key==='Ctrl-u')preview.scrollTop+=(key==='Ctrl-d'?1:-1)*preview.clientHeight/2;
-    else if(key==='q')close.click();
+    else if(key==='q')closePane(true);
     else if(['e','i','/',':'].includes(key)){
-      toggle.click();
+      previewCommand=live&&key===':';
+      if(live)editor.focus();else toggle.click();
       if(key==='i')vim.insert();
       else if(key!=='e')vim.key(key);
     }
     else if(!pendingG)return;
     event.preventDefault();
   };
-  dialog.oncancel=event=>{event.preventDefault();if(!vim.focused())close.click();};
   dialog.onkeydown=event=>{
-    if(event.key==='Escape'&&editor.contains(event.target))event.preventDefault();
+    if(event.key==='Escape'){
+      event.preventDefault();
+      if(!editor.contains(event.target))focusWindow('conversation');
+    }
     if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save.click();}
   };
   close.textContent='Close';
   dialog.classList.add('markdown-viewer');
-  toolbar.append(mode,heading,toggle,save,close);
-  dialog.replaceChildren(toolbar,preview,editor,status,discard);
+  const focused=dialog.contains(document.activeElement);
+  toolbar.append(mode,heading,toggle,split,save,close);
+  dialog.replaceChildren(toolbar,panes,status,discard);
   draw();
-  preview.focus();
+  if(focused)preview.focus();
 }
 async function showReferenceView(target, preview = false) {
   const restore=preview ? globalThis.imagePreviewReturn?.() : null;
@@ -288,14 +392,6 @@ async function showReferenceView(target, preview = false) {
   const save=document.createElement('button');save.type='button';save.textContent='Save file…';
   save.onclick=async()=>{save.disabled=true;try{const result=await desk.media(target.threadId,target.fileId,'save');if(valid())status.textContent=result.canceled?'Save canceled.':'Saved.';}catch(error){if(valid())status.textContent='Could not save this file. '+error.message;}finally{save.disabled=false;}};
   dialog.append(save);
-  if (target.markdown) {
-    status.textContent='Loading Markdown…';
-    try {
-      const {text}=await desk.media(target.threadId,target.fileId,'markdown');
-      if(valid())showMarkdown({dialog,heading,close,status,save,target,valid,text});
-    } catch(error) {if(valid())status.textContent='Could not open Markdown. '+error.message;}
-    return;
-  }
   if (target.html) {
     status.textContent='Loading page…';
     try {
@@ -357,6 +453,7 @@ async function hydrateReferenceContext(target, request) {
 }
 async function openReference(target) {
   if (changingConnection) return;
+  if(target.markdown)return openMarkdownSidecar(target);
   if(target.kind==='external'){await desk.openLink(target.url);return;}
   if(target.kind==='unavailable'){say(target.reason);return;}
   if(['thread','captain','code'].includes(target.kind)) {
@@ -381,6 +478,13 @@ async function openReference(target) {
   history=RecentViews.visit(history,historyIndex,captureView());
   historyIndex=history.length-1;historyControls();
   return showReferenceView(target);
+}
+function openChatDocument(){
+  const node=currentReference()??lineReference();
+  const target=referenceNodes.get(node);
+  if(target?.markdown)return openMarkdownSidecar(target);
+  if(markdownSidecar)return markdownSidecar.focus();
+  say('Move to a Markdown attachment and press gd.');
 }
 function openCurrentReference() {
   const node=currentReference() ?? lineReference();

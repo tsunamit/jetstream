@@ -10,6 +10,8 @@ const keyHandlers = {
   attentionList:()=>{newThread.leave();return workActivity.openSplit?.('needs');},
   conversationModel:()=>newThread.active?newThread.pick('model'):conversationControls.open(),
   chatReference:openCurrentReference,
+  chatDocument:openChatDocument,
+  closeDocument:()=>markdownSidecar?.close.click(),
   resetLayout:()=>layoutView.reset(),
   toggleSidebar:()=>toggleSidebar(),
   changelog:()=>changelogView.open(),
@@ -87,6 +89,7 @@ function moveWindow(direction) {
     else if(pane!=='navigator'||direction==='l')newThread.focus();
     return;
   }
+  if(markdownSidecar&&direction==='l'&&['conversation','composer','crew-pane'].includes(pane))return markdownSidecar.focus();
   const destinations={navigator:{l:'conversation'},'crew-pane':{h:'navigator',j:'conversation'},conversation:{h:'navigator',j:'composer',...(crewPane.visible()?{k:'crew-pane'}:{})},composer:{h:'navigator',k:'conversation'}};
   focusWindow(destinations[pane]?.[direction] ?? pane);
 }
@@ -264,6 +267,7 @@ function runKeyAction(id,count=1) {
 function actionAvailable(id) {
   if (id.startsWith('tree') && !globalThis.TreeActions?.available(id)) return false;
   if (typeof keyHandlers[id] !== 'function') return false;
+  if(id==='closeDocument'&&!markdownSidecar)return false;
   if (id === 'attentionList' && typeof workActivity.openSplit !== 'function') return false;
   if (['chatFold','chatFoldOpen','chatFoldClose','chatFoldOpenAll','chatFoldCloseAll','chatFollow'].includes(id) && (!globalThis.ConversationBuffer || !thread || referenceTarget)) return false;
   if (['chatFold','chatFoldOpen','chatFoldClose'].includes(id) && !ConversationBuffer.canFold()) return false;
@@ -303,7 +307,7 @@ document.addEventListener('keydown', event => {
   if(localFind.key(event))return;
   const target = event.target;
   let {dialog,inComposer,scope} = effectiveScope(target);
-  if(settingsFile.editor.host.contains(target) || target.closest('#markdown-editor')) {clearKeySequence();return;}
+  if(settingsFile.editor.host.contains(target) || target.closest('#markdown-sidecar')) {clearKeySequence();return;}
   if(dialog===referenceDialog && dialog) {
     const token=Keymaps.eventKey(event);
     const binding=keyBindings.find(b=>['back','forward'].includes(b.id)&&b.keys.length===1&&b.keys[0]===token);
