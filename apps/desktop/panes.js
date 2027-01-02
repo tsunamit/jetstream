@@ -413,9 +413,21 @@ $('chat-cursor').onclick = () => { $('conversation').focus(); paintChat(); };
 $('edit-reply').onclick = () => { if (!draft.disabled) insertDraft(); };
 $('chat-select').onclick = () => { $('conversation').focus(); chatVisual(); };
 $('chat-copy').onclick = () => yank(true).catch(fail);
-draft.addEventListener('input',keyboardMode);
+draft.addEventListener('input', event => {
+  keyboardMode();
+  if (event.target === draft && composer.focused() && !chatSelected() && !window.ConversationBuffer?.canFollow()) {
+    window.ConversationBuffer?.follow();
+  }
+});
 draft.addEventListener('select',keyboardMode);
-document.addEventListener('focusin', event => { if(['conversation','transcript'].includes(event.target.id))reconcileChatCursor();paintChat(false); keyboardMode(); });
+document.addEventListener('focusin', event => {
+  if (['conversation','transcript'].includes(event.target.id)) {
+    if (draft.contains(event.relatedTarget)) window.ConversationBuffer?.pause();
+    reconcileChatCursor();
+  }
+  paintChat(false);
+  keyboardMode();
+});
 $('entries').addEventListener('pointerdown', () => { chatAnchor = null; chatLineVisual = false; paintChat(false); keyboardMode(); });
 let chatPaintPending = false;
 new MutationObserver(() => {
