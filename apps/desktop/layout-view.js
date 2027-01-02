@@ -24,7 +24,7 @@ const layoutView={
     const main=document.querySelector('main'),size=LayoutState.replySize(this.config.replyHeight,this.naturalHeight,main.clientHeight,this.limits,this.drag?.key==='replyHeight');
     if($('reply-resize').getAttribute('aria-valuemin')!==String(size.min))$('reply-resize').setAttribute('aria-valuemin',size.min);
     if(size.height===Math.round($('composer').getBoundingClientRect().height)||this.frame!==null)return;
-    this.frame=requestAnimationFrame(()=>{this.frame=null;this.apply(this.restore||(()=>{}));});
+    this.frame=requestAnimationFrame(()=>{this.frame=null;this.apply();});
   },
   schedule(){if(this.frame!==null)return;this.frame=requestAnimationFrame(()=>{this.frame=null;this.apply();});},
   async save(){

@@ -1,1 +1,1 @@
-Chat follows new replies as you type and holds your place when you switch to the transcript to read.
+Chat follows new replies at the bottom and keeps your place when you scroll up, even while you type.

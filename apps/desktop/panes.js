@@ -413,12 +413,7 @@ $('chat-cursor').onclick = () => { $('conversation').focus(); paintChat(); };
 $('edit-reply').onclick = () => { if (!draft.disabled) insertDraft(); };
 $('chat-select').onclick = () => { $('conversation').focus(); chatVisual(); };
 $('chat-copy').onclick = () => yank(true).catch(fail);
-draft.addEventListener('input', event => {
-  keyboardMode();
-  if (event.target === draft && composer.focused() && !chatSelected() && !window.ConversationBuffer?.canFollow()) {
-    window.ConversationBuffer?.follow();
-  }
-});
+draft.addEventListener('input',keyboardMode);
 draft.addEventListener('select',keyboardMode);
 document.addEventListener('focusin', event => {
   if (['conversation','transcript'].includes(event.target.id)) {

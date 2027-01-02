@@ -219,7 +219,7 @@
       record();
       if (!previous || seen.top === previous.top) return;
       const gap = distance();
-      if (gap <= 2 || gap < 40 && seen.top > previous.top) {
+      if (gap <= 2) {
         current().following = true;
         if (!adapter.selected() && current().pending.size) { current().pending.clear(); api.status(); }
       } else if (seen.top < previous.top && seen.height === previous.height && seen.client === previous.client) current().following = false;
@@ -227,7 +227,7 @@
     tail() {
       if (!adapter?.id() || !adapter.viewport.clientHeight || !current().following) return;
       if (!adapter.selected()) toTail();
-      else if (distance() >= 40) current().following = false;
+      else if (distance() > 2) current().following = false;
     },
     canFollow() {
       api.scrolled();
@@ -259,7 +259,7 @@
         } else {
           restore();
           record();
-          if (!older && adapter.selected() && distance() >= 40) current().following = false;
+          if (!older && adapter.selected() && distance() > 2) current().following = false;
           if (!older) for (const node of adapter.entries.children) {
             const key = identity(node);
             if (key && before.get(key) !== (node.entryValue || node.textContent)) current().pending.add(key);
