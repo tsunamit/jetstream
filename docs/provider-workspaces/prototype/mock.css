@@ -2,22 +2,25 @@
 #threads button:focus .agent-tag, #threads [aria-current=true] .agent-tag { color:inherit; }
 .where { color:var(--hl-comment); white-space:nowrap; }
 .where b { color:var(--hl-info); font-weight:400; }
-#status-needs { color:var(--hl-warn); white-space:nowrap; }
+#status-needs { border:0; padding:0; background:none; color:var(--hl-warn); white-space:nowrap; }
 .proposal-facts { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:3px 2ch; margin:0 0 14px; }
 .proposal-facts dt { color:var(--hl-comment); }
-.proposal-facts dd { margin:0; overflow-wrap:anywhere; }
+.proposal-facts dd { margin:0; overflow-wrap:anywhere; white-space:pre-line; }
 .proposal-label { margin:0 0 3px; color:var(--hl-comment); }
 .proposal-pane { display:flex; justify-content:space-between; gap:1ch; padding:3px 1ch; border:1px solid var(--hl-border); margin-bottom:6px; }
 .proposal-pane span:last-child { color:var(--hl-comment); white-space:nowrap; }
 .proposal-ask { margin:0 0 10px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .proposal-ask strong { color:var(--hl-warn); font-weight:700; }
+.proposal-question { margin:0 0 10px; white-space:pre-wrap; }
 #preview-text pre.proposal-detail { margin:0 0 10px; padding:7px 14px; background:var(--hl-winbar-nc); white-space:pre-wrap; overflow-wrap:anywhere; }
-#statusline #status-context.proposal-space { flex:0 0 auto !important; max-width:none; color:var(--hl-info); }
-#create-buffer.proposal-new-space #create-editor { display:none; }
-#create-buffer:not(.proposal-new-space) .proposal-explain { display:none; }
-.proposal-explain { grid-row:3; padding:14px 24px; max-width:80ch; }
-.proposal-explain p { margin:0 0 14px; }
-.proposal-explain p.warn, #create-fields .create-why.warn { color:var(--hl-warn) !important; white-space:normal; }
-#preview-text .approval-actions { gap:8px; margin-bottom:10px; }
+#create-fields .create-why.warn { color:var(--hl-warn); }
+#preview-text .approval-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
 #picker #preview-text .approval-actions button { padding:2px 1ch; border:1px solid var(--hl-border); color:var(--hl-fg); }
-#picker-list .proposal-first { margin-top:8px; }
+#picker #preview-text .approval-actions button:disabled { color:var(--hl-comment); opacity:1; }
+#status-device { display:none !important; }
+#statusline { flex-wrap:nowrap !important; }
+#statusline #mode { flex:0 1 auto; min-width:8ch; max-width:38ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#statusline > * { white-space:nowrap; }
+#statusline #status-context { flex:1 1 auto; max-width:none; min-width:8ch; }
+#statusline #status-needs { flex:none; margin-inline:1ch; }
+body:has(#create-picker[open]) :is(#pane,#status-position) { display:none; }
