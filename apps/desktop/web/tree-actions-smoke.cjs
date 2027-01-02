@@ -89,7 +89,7 @@ if (process.argv[2] === '--host') {
       .filter(node => node.getClientRects().length)
       .sort((a,b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map(node => node.title || node.parentNode.title));
     assert.deepEqual(await signals('b'), ['Unread','Pinned','Queued (last poll)','Failed','Needs input']);
-    assert.deepEqual(await signals('cap'), ['Working','Pinned','Queued (last poll)','Needs input']);
+    assert.deepEqual(await signals('cap'), ['Working','Unread','Pinned','Queued (last poll)','Needs input']);
     assert.deepEqual(await signals('c'), ['Unread','Last known working · not live','Queued (last poll)','Needs input']);
     assert.equal(await row('cap').locator('.thread-meta').getAttribute('data-count'), '1');
     assert.equal(await row('cap').locator('.tree-work-slot .working').count(), 1);
@@ -107,10 +107,16 @@ if (process.argv[2] === '--host') {
     await shot('crowded');
     const update = status => row('c').evaluate((button,status) => workIndicator(button,{id:'c',status}),status);
     await update('working');
-    assert.deepEqual(await signals('c'), ['Working']);
+    assert.deepEqual(await signals('c'), ['Working','Unread']);
+    const spinner = await row('c').locator('.working').boundingBox();
+    assert.deepEqual(await row('c').locator('.unread-dot').boundingBox(), {x:spinner.x+12, y:spinner.y-2, width:5, height:5});
     assert.equal(await row('c').locator('.thread-name').evaluate(node => getComputedStyle(node).fontWeight), '800');
     await update('idle');
     assert.deepEqual(await signals('c'), ['Unread']);
+    assert.equal((await row('c').locator('.unread-dot').boundingBox()).width, 8);
+    await page.evaluate(() => { readState.model.get('e').value=false; readState.paint(); });
+    assert.deepEqual(await signals('e'), ['Working']);
+    assert.equal(await titleX('e'), await titleX('d'));
     await page.evaluate(() => { readState.model.get('c').value=false; readState.paint(); });
     await update('idle');
     assert.deepEqual(await signals('c'), []);
