@@ -116,7 +116,7 @@ The list is a normal picker: newest first, with the chat in the preview. Unseen 
 
 ## Icon
 
-The master SVGs are in [`docs/icon`](../../docs/icon). The 16, 24, 32 and 64 px versions are separate drawings, because the lines blur when the large one is scaled down. The Mac app uses `assets/icon.icns` when packaged and `assets/icon.png` in the Dock when run from source. The web app uses the icon files in `web/`. The mark in the empty chat pane is inline in `index.html` and takes its color from the theme.
+The master SVGs are in [`docs/icon`](../../docs/icon). The 16, 24, 32 and 64 px versions are separate drawings, because the lines blur when the large one is scaled down. The Mac app uses `assets/icon.icns` when packaged and `assets/icon.png` in the Dock when run from source. The web app uses the icon files in `web/`. The mark in the empty chat pane takes its color from the theme. `start-mark.js` holds the moving version, and `index.html` has the still one for reduced motion.
 
 ## macOS standalone preview
 
