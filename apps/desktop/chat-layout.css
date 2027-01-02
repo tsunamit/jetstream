@@ -1,5 +1,5 @@
 main { --content-gutter: var(--pane-gutter); }
-#transcript[data-at-bottom] #entries > article:not(:nth-last-child(1 of article:not([hidden],[data-source=tool])),:focus-within,.jump-target,.message-editing) {
+#entries > article:not(:nth-last-child(1 of article:not([hidden],[data-source=tool])),:focus-within,.jump-target,.message-editing) {
   opacity: .68;
 }
 :root[data-limit-reader] main {

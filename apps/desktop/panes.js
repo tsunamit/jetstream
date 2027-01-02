@@ -509,12 +509,7 @@ window.ConversationBuffer?.configure({
   },
   announce:say
 });
-function updateTranscriptPosition(resized) {
-  window.ConversationBuffer?.scrolled();
-  if (resized) window.ConversationBuffer?.tail();
-  transcript.toggleAttribute('data-at-bottom', transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight <= 2);
-}
-transcript.addEventListener('scroll', () => updateTranscriptPosition(false), {passive:true});
-const tailObserver = new ResizeObserver(() => updateTranscriptPosition(true));
+transcript.addEventListener('scroll', () => window.ConversationBuffer?.scrolled(), {passive:true});
+const tailObserver = new ResizeObserver(() => { window.ConversationBuffer?.scrolled(); window.ConversationBuffer?.tail(); });
 tailObserver.observe(transcript);
 tailObserver.observe($('entries'));
