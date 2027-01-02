@@ -69,7 +69,7 @@ function staticPath(pathname) {
   if (/^[a-z0-9-]+(\.bundle)?\.(js|css)$/.test(name) && !name.endsWith('-entry.js') && !name.startsWith('dev-')) return path.join(root, name);
   return null;
 }
-const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; base-uri 'none'; form-action 'none'; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'";
+const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; base-uri 'none'; form-action 'none'; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'";
 async function page() {
   const html = await fsp.readFile(path.join(root, 'index.html'), 'utf8');
   return html

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {EventEmitter} = require('node:events');
-const {download, rasterType, safeURL, saveName} = require('./media.cjs');
+const {download, rasterType, videoType, isVideo, safeURL, saveName} = require('./media.cjs');
 const {Previews} = require('./media.cjs');
 
 test('automatic previews coalesce, cache, bound concurrency and attempts, and allow explicit retry', async () => {
@@ -108,4 +108,12 @@ test('download returns bytes and enforces advertised and streamed limits', async
     if (kind === 'success') assert.equal((await result).toString(), 'file bytes');
     else await assert.rejects(result, /12 MiB/);
   }
+});
+
+test('clips are recognised by their bytes, not their name or type', () => {
+  assert.equal(videoType(Buffer.from('\0\0\0\x20ftypisom', 'latin1')), 'video/mp4');
+  assert.equal(videoType(Buffer.from([26,69,223,163,1])), 'video/webm');
+  for (const bytes of ['', '<script>', 'RIFF1234WAVE']) assert.throws(() => videoType(Buffer.from(bytes)), /supported clip/);
+  assert.equal(isVideo({mediaType:'video/mp4; codecs=avc1'}), true);
+  for (const mediaType of ['video/x-matroska', 'text/html', undefined]) assert.equal(isVideo({mediaType}), false);
 });

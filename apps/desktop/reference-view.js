@@ -188,6 +188,16 @@ async function showReferenceView(target, preview = false) {
     } catch(error) {if(valid())status.textContent='Could not play this file. '+error.message;}
     return;
   }
+  if (target.video) {
+    status.textContent='Loading clip…';
+    try {
+      const video=await window.openClip(target.threadId,target.fileId,{valid});
+      if(!video)return;
+      dialog.append(video);status.textContent='';video.focus();
+      video.play().catch(()=>{});
+    } catch(error) {if(valid())status.textContent='Could not play this clip. '+error.message;}
+    return;
+  }
   if (!target.image) {status.textContent='This file cannot be navigated internally. Use Save file to open it in another app.';return;}
   status.textContent='Loading image…';
   try {

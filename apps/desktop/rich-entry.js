@@ -73,7 +73,8 @@ function button(label, action, scope = () => true) {
 const fileKinds = file => ({
   html:/^text\/html\s*(;|$)/i.test(file.mediaType || '') || /\.html?$/i.test(file.name || ''),
   image:/^image\/(png|jpeg|gif|webp)$/.test(file.mediaType),
-  audio:/^audio\/[a-z0-9.+-]+$/i.test(file.mediaType || '')
+  audio:/^audio\/[a-z0-9.+-]+$/i.test(file.mediaType || ''),
+  video:/^video\/(mp4|webm|quicktime)\s*(;|$)/i.test(file.mediaType || '')
 });
 let playing = null;
 function stopAudio() {
@@ -88,6 +89,7 @@ function playButton(threadId, fileId, scope) {
     const stopping = playing?.node === node;
     stopAudio();
     if (stopping) return;
+    clip?.video.pause();
     const current = playing = {node};
     try {
       data ??= (await window.desk.media(threadId, fileId, 'audio')).data;
@@ -103,6 +105,97 @@ function playButton(threadId, fileId, scope) {
       throw error;
     }
   }, scope);
+}
+
+const MAX_CLIP = 12 * 1024 * 1024;
+const fileSize = size => size < 1048576 ? Math.max(1, Math.round(size / 1024)) + ' KB' : (size / 1048576).toFixed(1) + ' MB';
+const changeLayout = update => globalThis.preserveMediaLayout ? globalThis.preserveMediaLayout(update) : update();
+let clip = null, clipRequest = 0;
+function closeClip() {
+  const current = clip;
+  clip = null;
+  if (!current) return;
+  current.video.pause();
+  current.closed?.();
+  current.video.removeAttribute('src');
+  URL.revokeObjectURL(current.url);
+}
+async function openClip(threadId, fileId, {valid = () => true, closed} = {}) {
+  const request = ++clipRequest;
+  closeClip();
+  stopAudio();
+  const loaded = await loadClip(threadId, fileId, () => request === clipRequest && valid());
+  if (!loaded) return null;
+  const {video} = loaded;
+  video.controls = true;
+  clip = {...loaded, closed};
+  return video;
+}
+window.openClip = openClip;
+async function loadClip(threadId, fileId, valid) {
+  const {data} = await window.desk.media(threadId, fileId, 'video');
+  if (!valid()) return null;
+  const [, type, encoded] = data.match(/^data:([^;]+);base64,(.*)$/s);
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], {type}));
+  const video = document.createElement('video');
+  video.playsInline = true;
+  video.preload = 'auto';
+  try {
+    await new Promise((resolve, reject) => { video.onloadeddata = resolve; video.onerror = () => reject(Error('This clip format cannot be played here.')); video.src = url; video.load(); });
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    if (!valid()) return null;
+    throw error;
+  }
+  if (valid()) return {video, url};
+  URL.revokeObjectURL(url);
+  return null;
+}
+const MAX_POSTER = 2 * 1024 * 1024, POSTER_BUDGET = 24 * 1024 * 1024;
+let posters = Promise.resolve(), posterThread = null, posterBytes = 0;
+async function loadPoster(threadId, file, box, scope, play) {
+  const owner = scope(), valid = () => owner !== null && scope() === owner && box.isConnected;
+  if (!valid() || box.dataset.attempted) return;
+  box.dataset.attempted = 'true';
+  if (posterThread !== threadId) { posterThread = threadId; posterBytes = 0; }
+  if (posterBytes + file.sizeBytes > POSTER_BUDGET) return;
+  posterBytes += file.sizeBytes;
+  const loaded = await loadClip(threadId, file.fileId, valid);
+  if (!loaded) return;
+  await Promise.race([new Promise(resolve => loaded.video.requestVideoFrameCallback(resolve)), new Promise(resolve => setTimeout(resolve, 250))]);
+  const {video, url} = loaded, scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+  const picture = document.createElement('canvas'), poster = document.createElement('button');
+  picture.width = Math.max(1, Math.round(video.videoWidth * scale));
+  picture.height = Math.max(1, Math.round(video.videoHeight * scale));
+  picture.getContext('2d').drawImage(video, 0, 0, picture.width, picture.height);
+  video.removeAttribute('src');
+  URL.revokeObjectURL(url);
+  poster.type = 'button';
+  poster.className = 'image-button clip-poster';
+  poster.dataset.loaded = 'true';
+  poster.setAttribute('aria-label', 'Play ' + (file.name || 'clip'));
+  poster.onclick = () => play.click();
+  const frame = document.createElement('span');
+  frame.append(picture);
+  poster.append(frame);
+  changeLayout(() => box.prepend(poster));
+}
+function clipButton(threadId, file, box, scope) {
+  const label = 'Play clip' + (file.sizeBytes > 0 ? ' · ' + fileSize(file.sizeBytes) : '');
+  const play = button(label, async (node, valid) => {
+    node.textContent = 'Loading clip…';
+    const frame = document.createElement('div');
+    frame.className = 'clip';
+    const video = await openClip(threadId, file.fileId, {valid:() => valid() && box.isConnected, closed:() => changeLayout(() => { frame.remove(); box.classList.remove('playing'); })});
+    node.textContent = label;
+    if (!video) return;
+    const focused = document.activeElement === node || document.activeElement === document.body;
+    frame.append(video);
+    changeLayout(() => { box.prepend(frame); box.classList.add('playing'); });
+    if (focused) document.getElementById('conversation').focus({preventScroll:true});
+    video.play().catch(() => {});
+  }, scope);
+  return play;
 }
 
 const automaticImages = new WeakMap();
@@ -249,6 +342,21 @@ async function render(item, threadId, scope = () => true) {
       box.dataset.autoImage = '';
     }
     if (target.audio) box.append(playButton(threadId, file.fileId, scope));
+    if (target.video && file.sizeBytes > MAX_CLIP) {
+      const note = document.createElement('span');
+      note.textContent = fileSize(file.sizeBytes) + ' · over the 12 MB limit, open it in Capy';
+      box.append(note);
+      return box;
+    }
+    if (target.video) {
+      const play = clipButton(threadId, file, box, scope);
+      play.classList.add('clip-play');
+      box.append(play);
+      if (file.sizeBytes > 0 && file.sizeBytes <= MAX_POSTER) {
+        automaticImages.set(box, () => { posters = posters.then(() => loadPoster(threadId, file, box, scope, play)).catch(() => {}); });
+        box.dataset.autoImage = '';
+      }
+    }
     box.append(renderButton('Save file…', async (node, valid) => {
       const result = await window.desk.media(threadId, file.fileId, 'save');
       if (!valid()) return;
