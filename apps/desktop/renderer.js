@@ -100,6 +100,7 @@ const outgoing = {
     this.queued++;pending=true;entry.state='sending';entry.started=false;entry.error='';this.items.set(entry.clientKey,entry);
     updateSend();this.paint(entry);
     if(thread?.id===entry.threadId){
+      if (chatSelected()) cancelChatVisual();
       window.ConversationBuffer?.follow();
       if(['complete','offline'].includes(liveStream.state))liveStream.select(thread);
     }

@@ -211,17 +211,20 @@
       if (fold.open) api.setFold(fold, false);
       else if (run) api.setRun(run, false);
     },
-    moveMessage(delta) { api.pause(); adapter?.moveMessage(delta); },
+    moveMessage(delta) { adapter?.moveMessage(delta); },
+    navigated() {
+      if (distance() > 2 || adapter.selected()) api.pause();
+      else api.follow();
+    },
     pause() { if (adapter?.id()) { current().following = false; record(); } },
     scrolled() {
       if (!adapter?.id() || !adapter.viewport.clientHeight) return;
       const previous = seen?.id === adapter.id() && seen.scope === scope() ? seen : null;
       record();
-      if (!previous || seen.top === previous.top) return;
-      const gap = distance();
-      if (gap <= 2) {
+      if (!previous || seen.top === previous.top && seen.height === previous.height && seen.client === previous.client) return;
+      if (distance() <= 2 && !adapter.selected()) {
         current().following = true;
-        if (!adapter.selected() && current().pending.size) { current().pending.clear(); api.status(); }
+        if (current().pending.size) { current().pending.clear(); api.status(); }
       } else if (seen.top < previous.top && seen.height === previous.height && seen.client === previous.client) current().following = false;
     },
     tail() {
